@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Bygninger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d3557}a:hover{color:#0f2440}
+.c{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-sizing:border-box;height:236px;padding:0 0 12px;border-radius:24px;background:#ffffff;border:3px solid #e3ecd8}
+.c img{width:200px;height:180px;display:block;object-fit:contain}
+.c span{font-size:18px;font-weight:800}
+.new{position:absolute;left:10px;top:10px;padding:2px 10px;border-radius:999px;background:#ffd23f;color:#1d3557;font-size:13px;font-weight:900}
+.foe{border-color:#ffc9c3;background:#fff6f5}
+</style>
+</helmet>
+<div style="width: 1194px; height: 900px; box-sizing: border-box; padding: 40px 44px; background: #f4f9ee; font-family: Nunito, ui-rounded, sans-serif; color: #1d3557; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Bygninger</h1>
+<p style="margin: 0; font-size: 18px; font-weight: 700; color: #3d5470">Står på 1x1, 2x2 eller 3x3 tern. Tag og flag i holdets farve.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<div class="c"><img src="art/byg-borg.svg" alt=""><span>Borg</span></div>
+<div class="c"><img src="art/byg-hus.svg" alt=""><span>Hus</span></div>
+<div class="c"><img src="art/byg-moelle.svg" alt=""><span>Mølle</span></div>
+<div class="c"><img src="art/byg-mur.svg" alt=""><span>Mur med port</span></div>
+<div class="c"><img src="art/byg-taarn.svg" alt=""><span>Tårn</span></div>
+<div class="c"><img src="art/byg-kaserne.svg" alt=""><span>Kaserne</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-troldmandstaarn.svg" alt=""><span>Troldmandstårn</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-kattecafe.svg" alt=""><span>Kattecafé</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-dinorede.svg" alt=""><span>Dinorede</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-markedsplads.svg" alt=""><span>Markedsplads</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-dyrehospital.svg" alt=""><span>Dyrehospital</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-bistade.svg" alt=""><span>Bistade</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-udkigstaarn.svg" alt=""><span>Udkigstårn</span></div>
+<div class="c"><span class="new">NY</span><img src="art/byg-trampolin.svg" alt=""><span>Trampolin</span></div>
+<div class="c foe"><span class="new">NY</span><img src="art/byg-fjendeport.svg" alt=""><span>Fjendeport (hold stand)</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

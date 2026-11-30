@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Byggeri med fingeren</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d3557}a:hover{color:#0f2440}
+.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:68px;height:68px;padding:0;border:4px solid #fff;border-radius:999px;background:#fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16);cursor:pointer}
+.btn img{width:40px;height:40px;display:block}
+.bt{display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-start;box-sizing:border-box;width:100px;height:124px;padding:4px 0 0;border:4px solid #fff;border-radius:24px;background:#fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16);cursor:pointer;font-family:Nunito,sans-serif;color:#1d3557}
+.bt img.pic{width:84px;height:78px;display:block;object-fit:contain}
+.price{display:flex;align-items:center;gap:2px;font-weight:900;font-size:19px;line-height:1;margin-top:2px}
+.price img{width:22px;height:22px}
+.on{background:#ffd23f;border-color:#1d3557}
+.off{opacity:.45}
+</style>
+</helmet>
+<div style="width: 1194px; height: 834px; position: relative; overflow: hidden; background: #8fd15c; font-family: Nunito, ui-rounded, sans-serif; color: #1d3557">
+<img src="art/scene-byg.svg" alt="Tættere på: en grøn skygge viser, hvor kattecaféen kan stå, en rød skygge over floden viser, at der ikke er plads, og en finger trækker en mur" style="position: absolute; left: 0; top: 0; width: 1194px; height: 834px">
+
+<div style="position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; gap: 12px; align-items: center">
+<a class="btn" href="#" aria-label="Til portalens kort"><img src="art/ico-hjem.svg" alt=""></a>
+<button class="btn" type="button" aria-label="Pause"><img src="art/ico-pause.svg" alt=""></button>
+</div>
+<div style="display: flex; gap: 10px; align-items: center; background: #ffffff; border: 4px solid #fff; border-radius: 999px; padding: 6px 22px 6px 12px; box-shadow: 0 4px 0 rgba(29,53,87,.28), 0 6px 14px rgba(0,0,0,.16)">
+<img src="art/ico-trae.svg" alt="Træ" style="width: 44px; height: 44px">
+<span style="font-size: 32px; font-weight: 900; min-width: 64px">120</span>
+<img src="art/ico-guld.svg" alt="Guld" style="width: 44px; height: 44px">
+<span style="font-size: 32px; font-weight: 900">85</span>
+</div>
+<div style="display: flex; gap: 12px; align-items: center">
+<button class="btn" type="button" aria-label="Lyd til og fra"><img src="art/ico-lyd.svg" alt=""></button>
+<button class="btn" type="button" aria-label="Spiller" style="background: #ffd9ae"><img src="art/fig-kat.svg" alt="" style="width: 54px; height: 54px"></button>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 168px; background: rgba(29,53,87,.18); display: flex; align-items: center; gap: 12px; padding: 0 16px; box-sizing: border-box">
+<button class="btn" type="button" aria-label="Tilbage" style="width: 76px; height: 76px; flex: none"><img src="art/ico-tilbage.svg" alt="" style="width: 46px; height: 46px"></button>
+<div style="display: flex; gap: 10px; flex: 1 1 auto; min-width: 0; overflow: hidden">
+<button class="bt" type="button" aria-label="Hus"><img class="pic" src="art/byg-hus.svg" alt=""><span class="price">30<img src="art/ico-trae.svg" alt=""></span></button>
+<button class="bt" type="button" aria-label="Mølle"><img class="pic" src="art/byg-moelle.svg" alt=""><span class="price">60<img src="art/ico-trae.svg" alt=""></span></button>
+<button class="bt" type="button" aria-label="Mur"><img class="pic" src="art/byg-mur.svg" alt=""><span class="price">5<img src="art/ico-trae.svg" alt=""></span></button>
+<button class="bt" type="button" aria-label="Tårn"><img class="pic" src="art/byg-taarn.svg" alt=""><span class="price">40<img src="art/ico-guld.svg" alt=""></span></button>
+<button class="bt" type="button" aria-label="Kaserne"><img class="pic" src="art/byg-kaserne.svg" alt=""><span class="price">80<img src="art/ico-trae.svg" alt=""></span></button>
+<button class="bt on" type="button" aria-label="Kattecafé, valgt"><img class="pic" src="art/byg-kattecafe.svg" alt=""><span class="price">50<img src="art/ico-guld.svg" alt=""></span></button>
+<button class="bt" type="button" aria-label="Troldmandstårn"><img class="pic" src="art/byg-troldmandstaarn.svg" alt=""><span class="price">70<img src="art/ico-guld.svg" alt=""></span></button>
+<button class="bt off" type="button" aria-label="Dinorede, for dyr endnu"><img class="pic" src="art/byg-dinorede.svg" alt=""><span class="price">120<img src="art/ico-guld.svg" alt=""></span></button>
+<button class="bt off" type="button" aria-label="Markedsplads, for dyr endnu"><img class="pic" src="art/byg-markedsplads.svg" alt=""><span class="price">150<img src="art/ico-trae.svg" alt=""></span></button>
+</div>
+</div>
+
+<div style="position: absolute; right: 16px; top: 100px; display: flex; flex-direction: column; gap: 14px; align-items: flex-end">
+<button class="btn" type="button" aria-label="Fjern bygning" style="width: 76px; height: 76px"><img src="art/ico-skrald.svg" alt="" style="width: 46px; height: 46px"></button>
+<button class="btn" type="button" aria-label="Opgradér" style="width: 76px; height: 76px"><img src="art/ico-op.svg" alt="" style="width: 46px; height: 46px"></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
