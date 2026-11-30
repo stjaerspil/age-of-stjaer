@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Startskærm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d3557}a:hover{color:#0f2440}
+.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:68px;height:68px;padding:0;border:4px solid #fff;border-radius:999px;background:#fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16);cursor:pointer}
+.btn img{width:40px;height:40px;display:block}
+.card{position:relative;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;width:232px;height:186px;padding:0;border:4px solid #fff;border-radius:26px;background:#fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16);cursor:pointer;overflow:hidden}
+.card img.map{width:224px;height:138px;display:block;object-fit:cover;background:#cfe9f5}
+.stars{display:flex;gap:4px;align-items:center;height:40px}
+.stars img{width:30px;height:30px}
+.mode{position:absolute;left:8px;top:8px;width:46px;height:46px;border-radius:999px;background:#fff;border:3px solid #fff;box-shadow:0 2px 0 rgba(29,53,87,.28);display:flex;align-items:center;justify-content:center}
+.mode img{width:34px;height:34px}
+.on{background:#ffd23f;border-color:#1d3557}
+.lock{position:absolute;left:0;top:0;right:0;height:138px;background:rgba(213,219,208,.78);display:flex;align-items:center;justify-content:center}
+.side{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:96px;height:96px;padding:0;border:4px solid #fff;border-radius:28px;background:#fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16);cursor:pointer}
+.side img{width:64px;height:64px}
+.diff{display:inline-flex;align-items:center;justify-content:center;gap:0;box-sizing:border-box;height:76px;padding:0 14px;border:4px solid #fff;border-radius:999px;background:#fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16);cursor:pointer}
+.diff img{width:36px;height:36px}
+</style>
+</helmet>
+<div style="width: 1194px; height: 834px; position: relative; overflow: hidden; background: #8fd15c; font-family: Nunito, ui-rounded, sans-serif; color: #1d3557">
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 230px; background: #7fd3ee"></div>
+<div style="position: absolute; left: 0; right: 0; top: 200px; height: 60px; background: #8fd15c; border-radius: 50% 50% 0 0"></div>
+
+<div style="position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; justify-content: space-between">
+<a class="btn" href="#" aria-label="Til portalens kort"><img src="art/ico-hjem.svg" alt=""></a>
+<div style="display: flex; gap: 12px">
+<button class="btn" type="button" aria-label="Lyd til og fra"><img src="art/ico-lyd.svg" alt=""></button>
+<button class="btn" type="button" aria-label="Spiller" style="background: #ffd9ae"><img src="art/fig-kat.svg" alt="" style="width: 54px; height: 54px"></button>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 70px; height: 190px; display: flex; align-items: flex-end; justify-content: center; gap: 6px">
+<img src="art/fig-arbejder.svg" alt="" style="width: 150px; height: 155px">
+<img src="art/fig-ridder.svg" alt="" style="width: 170px; height: 175px">
+<img src="art/byg-borg.svg" alt="" style="width: 240px; height: 190px">
+<img src="art/fig-trex.svg" alt="" style="width: 190px; height: 190px">
+<img src="art/fig-enhjoerning.svg" alt="" style="width: 160px; height: 165px">
+<img src="art/fig-flyveoegle.svg" alt="" style="width: 130px; height: 135px; align-self: flex-start">
+</div>
+
+<div style="position: absolute; left: 24px; top: 280px; display: flex; flex-direction: column; gap: 14px">
+<button class="side on" type="button" aria-label="Spillets egne baner"><img src="art/byg-borg.svg" alt=""></button>
+<button class="side" type="button" aria-label="Børnenes baner"><img src="art/ico-ansigt1.svg" alt=""></button>
+</div>
+
+<div style="position: absolute; left: 148px; top: 278px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 26px; width: 748px">
+<button class="card on" type="button" aria-label="Skoven, vælt borgen, tre stjerner"><img class="map" src="art/bane-skov.svg" alt=""><span class="mode"><img src="art/ico-vaelt.svg" alt=""></span><span class="stars"><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne.svg" alt=""></span></button>
+<button class="card" type="button" aria-label="Floden, hold stand, to stjerner"><img class="map" src="art/bane-flod.svg" alt=""><span class="mode"><img src="art/ico-holdstand.svg" alt=""></span><span class="stars"><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne-tom.svg" alt=""></span></button>
+<button class="card" type="button" aria-label="Vulkanen, vælt borgen"><img class="map" src="art/bane-vulkan.svg" alt=""><span class="mode"><img src="art/ico-vaelt.svg" alt=""></span><span class="stars"><img src="art/ico-stjerne-tom.svg" alt=""><img src="art/ico-stjerne-tom.svg" alt=""><img src="art/ico-stjerne-tom.svg" alt=""></span></button>
+<button class="card" type="button" aria-label="Sne og is, hold stand"><img class="map" src="art/bane-sne.svg" alt=""><span class="mode"><img src="art/ico-holdstand.svg" alt=""></span><span class="stars"><img src="art/ico-stjerne-tom.svg" alt=""><img src="art/ico-stjerne-tom.svg" alt=""><img src="art/ico-stjerne-tom.svg" alt=""></span></button>
+<button class="card" type="button" aria-label="Junglen, låst"><img class="map" src="art/bane-jungle.svg" alt=""><span class="lock"><img src="art/ico-laas.svg" alt="" style="width: 64px; height: 64px"></span><span class="stars"></span></button>
+<button class="card" type="button" aria-label="Øen, låst"><img class="map" src="art/bane-oe.svg" alt=""><span class="lock"><img src="art/ico-laas.svg" alt="" style="width: 64px; height: 64px"></span><span class="stars"></span></button>
+</div>
+
+<div style="position: absolute; right: 24px; top: 280px; display: flex; flex-direction: column; gap: 14px; align-items: center">
+<button class="side" type="button" aria-label="Lav din egen bane" style="background: #ffd23f"><img src="art/ico-pensel.svg" alt=""></button>
+<button class="side" type="button" aria-label="Sandkasse uden fjender"><img src="art/ico-sandkasse.svg" alt=""></button>
+<button class="side" type="button" aria-label="Album med dyr"><img src="art/ico-album.svg" alt=""></button>
+</div>
+
+<div style="position: absolute; left: 148px; right: 24px; bottom: 26px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; gap: 14px">
+<button class="diff" type="button" aria-label="Let"><img src="art/ico-stjerne.svg" alt=""></button>
+<button class="diff on" type="button" aria-label="Normal"><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne.svg" alt=""></button>
+<button class="diff" type="button" aria-label="Svær"><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne.svg" alt=""><img src="art/ico-stjerne.svg" alt=""></button>
+</div>
+<div style="display: flex; gap: 18px; align-items: center">
+<button class="btn" type="button" aria-label="Fortsæt det gemte spil" style="width: auto; height: 92px; padding: 0 18px; gap: 4px; background: #7fd3ee"><img src="art/byg-borg.svg" alt="" style="width: 72px; height: 60px"><img src="art/ico-play.svg" alt="" style="width: 34px; height: 34px"></button>
+<button class="btn" type="button" aria-label="Spil" style="width: 116px; height: 116px; background: #2e9e4f"><img src="art/ico-play.svg" alt="" style="width: 60px; height: 60px; margin-left: 8px"></button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

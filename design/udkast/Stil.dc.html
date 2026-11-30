@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Farver, kontur og ikoner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d3557}a:hover{color:#0f2440}
+.sw{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:800}
+.chip{height:64px;border-radius:16px;border:3px solid #2b2420}
+.ic{display:flex;align-items:center;justify-content:center;width:76px;height:76px;border-radius:999px;background:#fff;border:4px solid #fff;box-shadow:0 4px 0 rgba(29,53,87,.28),0 6px 14px rgba(0,0,0,.16)}
+.ic img{width:46px;height:46px}
+.tt{display:flex;align-items:center;justify-content:center;width:100px;height:80px;border-radius:20px;background:#fff;border:3px solid #e3ecd8}
+.tt img{width:88px;height:70px}
+h2{margin:0;font-size:22px;font-weight:900}
+p{margin:0}
+</style>
+</helmet>
+<div style="width: 1194px; height: 900px; box-sizing: border-box; padding: 40px 44px; background: #f4f9ee; font-family: Nunito, ui-rounded, sans-serif; color: #1d3557; display: flex; flex-direction: column; gap: 26px">
+<h1 style="margin: 0; font-size: 40px; font-weight: 900">Farver, kontur og ikoner</h1>
+
+<div style="display: flex; gap: 40px">
+<div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 12px">
+<h2>Farver</h2>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
+<div class="sw"><div class="chip" style="background: #8fd15c"></div>Græs</div>
+<div class="sw"><div class="chip" style="background: #2f8a4a"></div>Skov</div>
+<div class="sw"><div class="chip" style="background: #4fb6ea"></div>Vand</div>
+<div class="sw"><div class="chip" style="background: #f2d98e"></div>Vadested</div>
+<div class="sw"><div class="chip" style="background: #ff7a2e"></div>Lava</div>
+<div class="sw"><div class="chip" style="background: #dcd7cd"></div>Sten</div>
+<div class="sw"><div class="chip" style="background: #3b8cff"></div>Dig</div>
+<div class="sw"><div class="chip" style="background: #ff5a4d"></div>Fjende</div>
+<div class="sw"><div class="chip" style="background: #8c5ad8"></div>Trylleri</div>
+<div class="sw"><div class="chip" style="background: #ffcf33"></div>Guld</div>
+<div class="sw"><div class="chip" style="background: #b0733f"></div>Træ</div>
+<div class="sw"><div class="chip" style="background: #2b2420"></div>Kontur</div>
+</div>
+</div>
+<div style="flex: 0 0 380px; display: flex; flex-direction: column; gap: 10px; font-size: 17px; font-weight: 700; line-height: 1.4">
+<h2>Regler for tegningerne</h2>
+<p>Flade farver med en mørkebrun kontur på 2,5 punkter. Ingen skygger i figurerne, kun en blød skygge på jorden.</p>
+<p>Landskabet er et ternkort set skråt oppefra, så ternene kan ses svagt. Figurer står oprejst og vender mod os.</p>
+<p>Alt eget har blå, alt fjendens har rød. Knapper og topbjælke følger portalen: hvide, runde, mindst 64 punkter.</p>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2>Knapper uden tekst</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<span class="ic"><img src="art/ico-hjem.svg" alt="Hjem"></span>
+<span class="ic"><img src="art/ico-pause.svg" alt="Pause"></span>
+<span class="ic"><img src="art/ico-lyd.svg" alt="Lyd"></span>
+<span class="ic"><img src="art/ico-tilbage.svg" alt="Tilbage"></span>
+<span class="ic"><img src="art/ico-op.svg" alt="Opgradér"></span>
+<span class="ic"><img src="art/ico-skrald.svg" alt="Fjern"></span>
+<span class="ic"><img src="art/ico-alle.svg" alt="Alle soldater"></span>
+<span class="ic"><img src="art/ico-hurtig.svg" alt="Hurtigere"></span>
+<span class="ic"><img src="art/ico-langsom.svg" alt="Langsommere"></span>
+<span class="ic"><img src="art/ico-gem.svg" alt="Gem"></span>
+<span class="ic"><img src="art/ico-noegle.svg" alt="Log ind"></span>
+<span class="ic"><img src="art/ico-laas.svg" alt="Låst"></span>
+<span class="ic"><img src="art/ico-album.svg" alt="Album"></span>
+<span class="ic"><img src="art/ico-sandkasse.svg" alt="Sandkasse"></span>
+<span class="ic"><img src="art/ico-vaelt.svg" alt="Vælt borgen"></span>
+<span class="ic"><img src="art/ico-holdstand.svg" alt="Hold stand"></span>
+<span class="ic"><img src="art/ico-trae.svg" alt="Træ"></span>
+<span class="ic"><img src="art/ico-guld.svg" alt="Guld"></span>
+<span class="ic"><img src="art/ico-stjerne.svg" alt="Stjerne"></span>
+<span class="ic"><img src="art/ico-ok.svg" alt="Ok"></span>
+<span class="ic"><img src="art/ico-nej.svg" alt="Nej"></span>
+<span class="ic" style="background: #2e9e4f"><img src="art/ico-play.svg" alt="Spil"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2>Landskab til editoren</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<span class="tt"><img src="art/terr-graes.svg" alt="Græs"></span>
+<span class="tt"><img src="art/terr-skov.svg" alt="Skov"></span>
+<span class="tt"><img src="art/terr-vand.svg" alt="Vand"></span>
+<span class="tt"><img src="art/terr-vadested.svg" alt="Vadested"></span>
+<span class="tt"><img src="art/terr-bjerg.svg" alt="Bjerg"></span>
+<span class="tt"><img src="art/terr-lava.svg" alt="Lava"></span>
+<span class="tt"><img src="art/terr-guld.svg" alt="Guld"></span>
+<span class="tt"><img src="art/terr-sne.svg" alt="Sne"></span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

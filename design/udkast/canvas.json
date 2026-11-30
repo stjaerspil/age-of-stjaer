@@ -1,0 +1,26 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-30T23:40:00Z"},
+  "title": "Age Of Stjær designudkast",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1194, "h": 834, "title": "1 Spillet: skoven på iPad"},
+    "Byg.dc.html": {"x": 1274, "y": 0, "w": 1194, "h": 834, "title": "2 Byggeri med fingeren"},
+    "Start.dc.html": {"x": 2548, "y": 0, "w": 1194, "h": 834, "title": "3 Startskærm og baner"},
+    "Editor.dc.html": {"x": 0, "y": 1234, "w": 1194, "h": 834, "title": "4 Baneeditor"},
+    "Faelles.dc.html": {"x": 1274, "y": 1234, "w": 1194, "h": 834, "title": "5 Børnenes baner"},
+    "Figurer.dc.html": {"x": 0, "y": 2468, "w": 1194, "h": 900, "title": "6 Figurer og dyr"},
+    "Bygninger.dc.html": {"x": 1274, "y": 2468, "w": 1194, "h": 900, "title": "7 Bygninger"},
+    "Stil.dc.html": {"x": 2548, "y": 2468, "w": 1194, "h": 900, "title": "8 Farver, kontur og ikoner"}
+  },
+  "order": ["Main.dc.html", "Byg.dc.html", "Start.dc.html", "Editor.dc.html", "Faelles.dc.html", "Figurer.dc.html", "Bygninger.dc.html", "Stil.dc.html"],
+  "notes": {
+    "t1": {"x": 0, "y": -300, "text": "Age Of Stjær: sådan ser det ud på en iPad", "kind": "title1", "maxW": 3742},
+    "t2": {"x": 0, "y": 934, "text": "Børnene laver selv baner", "kind": "title1", "maxW": 2468},
+    "t3": {"x": 0, "y": 2168, "text": "Grafikstilen", "kind": "title1", "maxW": 3742},
+    "n1": {"x": 2548, "y": 1234, "w": 420, "text": "Udkast til godkendelse, 30/11-2026. Bygget på planen, ikke på version 1.\n\nAlt er tegnet af os selv som vektor. Intet er købt eller lånt.\n\nTeksterne på tavlerne 6-8 er kun til Martin. Inde i spillet er der ingen tekst, kun billeder, tal og tale.", "fill": "yellow", "size": "m"},
+    "n2": {"x": 3048, "y": 1234, "w": 420, "text": "Stadig åbent:\n\n1. Begge banetyper (vælt borgen og hold stand)? Udkastet viser begge.\n\n2. Hvilken iPad, og skal telefon med? Udkastet er tegnet til en 11\" iPad på langs (1194 x 834).\n\n3. Hvem indtaler stemmen?", "fill": "orange", "size": "m"}
+  },
+  "designSystems": []
+}
