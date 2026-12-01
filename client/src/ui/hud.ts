@@ -113,6 +113,8 @@ export interface HudHandlinger {
   aabnByg(): void;
   lukByg(): void;
   vaelgByg(navn: string): void;
+  /** Hammeren på skyggen: byg der, hvor skyggen ligger. */
+  hammer(): void;
   fjern(): void;
 }
 
@@ -137,6 +139,10 @@ export class Hud {
   private readonly bygStrimmel: HTMLElement;
   private readonly bygKnapper: HTMLElement;
   private readonly fjernKnap: HTMLButtonElement;
+  private readonly hammerKnap: HTMLButtonElement;
+  /** Menuens størrelse, læst kun når vinduet ændrer sig (ikke i hvert billede). */
+  private stoerrelse = { b: 0, h: 0 };
+  private readonly maal = () => (this.stoerrelse = { b: this.rod.clientWidth, h: this.rod.clientHeight });
 
   constructor(
     forælder: HTMLElement,
@@ -214,8 +220,14 @@ export class Hud {
     this.fjernKnap.hidden = true;
     this.sideKnapper.append(this.fjernKnap);
 
-    this.rod = el('div', 'hud', top, this.sideKnapper, this.bund, this.strimmel, this.bygStrimmel);
+    // Hammeren følger skyggen på kortet. Først et tryk på den bygger.
+    this.hammerKnap = knap('rund hammer', 'hammer', [billede(ikon('byg'))], () => h.hammer());
+    this.hammerKnap.hidden = true;
+
+    this.rod = el('div', 'hud', top, this.sideKnapper, this.bund, this.strimmel, this.bygStrimmel, this.hammerKnap);
     forælder.append(this.rod);
+    this.maal();
+    window.addEventListener('resize', this.maal);
   }
 
   /** Vis det, der er nyt. */
@@ -289,6 +301,22 @@ export class Hud {
     }
   }
 
+  /** Flyt hammeren hen over skyggen (hvert billede), eller skjul den. Grå, når der ikke kan bygges. */
+  hammer(p: { x: number; y: number; ok: boolean } | null): void {
+    const k = this.hammerKnap;
+    const { b, h } = this.stoerrelse;
+    // Ligger skyggen uden for skærmen, er der ingen hammer: man skal kunne se, hvor der bygges.
+    const synlig = !!p && p.x >= 0 && p.x <= b && p.y >= 0 && p.y <= h + 100;
+    k.hidden = !synlig;
+    if (!p || !synlig) return;
+    // Hammeren holdes fri af menuen foroven, knapperne til højre og strimlen forneden.
+    const x = Math.min(Math.max(p.x, 60), b - 160);
+    const y = Math.max(Math.min(p.y, h - 260), 150);
+    k.style.left = `${Math.round(x)}px`;
+    k.style.top = `${Math.round(y)}px`;
+    k.classList.toggle('off', !p.ok);
+  }
+
   /** Lad en knap ryste kort (fx når der ikke er råd). */
   ryst(navn: string): void {
     const k = this.rod.querySelector<HTMLElement>(`[data-knap="${navn}"]`);
@@ -307,6 +335,7 @@ export class Hud {
   }
 
   luk(): void {
+    window.removeEventListener('resize', this.maal);
     this.rod.remove();
   }
 }

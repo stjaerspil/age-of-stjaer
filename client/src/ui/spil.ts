@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { SPILLER, type Resultat } from '../core/indhold';
 import { TRIN, type Verden } from '../core/verden';
 import type { KortScene } from '../render/KortScene';
-import { tileToScreen } from '../render/iso';
+import { tileToScreen, TILE_H } from '../render/iso';
 import { SpilLag } from '../render/SpilLag';
 import { Hud, visPause, visSlut, type HudData } from './hud';
 import { Styring, type TrykSvar } from './styring';
@@ -43,16 +43,16 @@ export class Spil {
   /** Skyggens tern: grunden for en bygning, eller hele linjen for en mur, der trækkes. */
   private skyggeTern: Tern[] = [];
   private linjeStart: Tern | null = null;
+  /** En finger flytter skyggen lige nu (så er hammeren skjult). */
+  private fingerNede = false;
   private readonly tegner: Tegner = {
     ned: (wx, wy) => this.tegnNed(wx, wy),
     flyt: (wx, wy) => this.tegnFlyt(wx, wy),
     op: (wx, wy) => this.tegnOp(wx, wy),
     annuller: () => {
+      this.fingerNede = false;
       this.linjeStart = null;
       if (this.traekkes()) this.skyggeTern = [];
-    },
-    svaev: (wx, wy) => {
-      if (this.bygValgt) this.skyggeTern = [this.styring.grund(this.bygValgt, wx, wy)];
     },
     kantGlid: () => this.traekkes(),
   };
@@ -91,6 +91,7 @@ export class Spil {
       },
       lukByg: () => this.lukByg(),
       vaelgByg: (navn) => this.vaelgByg(navn),
+      hammer: () => this.bekraeftByg(),
       fjern: () => {
         if (this.styring.fjern()) window.StjaerLyd?.tryk();
         else window.StjaerLyd?.forkert();
@@ -133,6 +134,7 @@ export class Spil {
 
   private fravaelgByg(): void {
     this.bygValgt = null;
+    this.fingerNede = false;
     this.skyggeTern = [];
     this.linjeStart = null;
     this.scene.saetTegner(null);
@@ -145,6 +147,7 @@ export class Spil {
 
   private tegnNed(wx: number, wy: number): void {
     if (!this.bygValgt) return;
+    this.fingerNede = true;
     const t = this.styring.grund(this.bygValgt, wx, wy);
     if (this.traekkes()) this.linjeStart = t;
     this.skyggeTern = [t];
@@ -156,16 +159,24 @@ export class Spil {
     this.skyggeTern = this.traekkes() && this.linjeStart ? Styring.linje(this.linjeStart, t) : [t];
   }
 
+  /** Fingeren slipper: skyggen bliver liggende, og hammeren viser sig. Først hammeren bygger. */
   private tegnOp(wx: number, wy: number): void {
-    const navn = this.bygValgt;
-    if (!navn || this.pause || this.slut) return;
+    this.fingerNede = false;
+    if (!this.bygValgt) return;
     this.tegnFlyt(wx, wy);
+    this.linjeStart = null;
+  }
+
+  /** Hammeren er trykket: byg der, hvor skyggen ligger. */
+  bekraeftByg(): void {
+    const navn = this.bygValgt;
+    if (!navn || this.pause || this.slut || this.skyggeTern.length === 0 || this.fingerNede) return;
     if (this.traekkes()) {
       const antal = this.styring.bygLinje(navn, this.skyggeTern);
-      this.linjeStart = null;
-      this.skyggeTern = [];
-      if (antal > 0) window.StjaerLyd?.tryk();
-      else this.forkertByg(navn);
+      if (antal > 0) {
+        window.StjaerLyd?.tryk();
+        this.skyggeTern = [];
+      } else this.forkertByg(navn);
       return;
     }
     const [kol, raek] = this.skyggeTern[0];
@@ -178,6 +189,7 @@ export class Spil {
 
   private forkertByg(navn: string): void {
     window.StjaerLyd?.forkert();
+    this.hud.ryst('hammer');
     const d = this.v.katalog.bygninger.get(navn);
     const r = this.v.ressourcer(SPILLER);
     if (d && d.pris.trae > r.trae) this.hud.blink('trae');
@@ -192,6 +204,18 @@ export class Spil {
       ? this.styring.linjeSkygge(navn, this.skyggeTern)
       : this.skyggeTern.map(([kol, raek]) => ({ kol, raek, ok: this.styring.kanBygge(navn, kol, raek) }));
     return { navn, grunde };
+  }
+
+  /** Hvor hammeren står (CSS-pixel), og om der kan bygges. Ingen hammer, mens fingeren tegner. */
+  hammerNu(): { x: number; y: number; ok: boolean } | null {
+    const navn = this.bygValgt;
+    if (!navn || this.fingerNede || this.scene.kortFingre > 0 || this.skyggeTern.length === 0 || this.pause || this.slut) return null;
+    const s = this.v.katalog.bygninger.get(navn)?.stoerrelse ?? 1;
+    const [kol, raek] = this.skyggeTern[this.skyggeTern.length - 1];
+    const p = tileToScreen(kol + (s - 1) / 2, raek + (s - 1) / 2);
+    // Over bygningen, så fingeren ikke dækker den.
+    const side = this.scene.tilSide(p.x, p.y - TILE_H * (s + 2.5));
+    return { ...side, ok: this.skyggeNu().grunde.some((g) => g.ok) };
   }
 
   private tegnSkygge(): void {
@@ -297,6 +321,7 @@ export class Spil {
     this.lag.tegn(this.pause || this.slut ? 1 : Math.min(1, this.akk / trin), this.valgtSaet());
     this.tegnSkygge();
     this.hud.opdater(this.hudData());
+    this.hud.hammer(this.hammerNu());
   }
 
   private valgtSaet(): Set<number> {

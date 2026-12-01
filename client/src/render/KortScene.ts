@@ -47,8 +47,6 @@ export interface Tegner {
   op(wx: number, wy: number): void;
   /** Fingeren blev til et knib (en finger mere), eller iPad tog den: intet bygges. */
   annuller(): void;
-  /** Musen svæver over kortet uden at trykke (kun en hjælp på PC, aldrig nødvendig). */
-  svaev?(wx: number, wy: number): void;
   /** Glider kortet med, når fingeren tegner tæt på kanten? Kun for mure, der trækkes, ikke når et hus sættes. */
   kantGlid?(): boolean;
 }
@@ -210,11 +208,6 @@ export class KortScene extends Phaser.Scene {
         this.tegner?.flyt(w.x, w.y);
         return;
       }
-      if (this.tegner?.svaev && e.pointerType === 'mouse' && e.buttons === 0 && !this.tegnFinger) {
-        const w = this.kamera.tilVerden(p.x, p.y);
-        this.tegner.svaev(w.x, w.y);
-        return;
-      }
       this.gester.flyt(e.pointerId, p.x, p.y, e.timeStamp);
     };
     const op = (e: PointerEvent) => {
@@ -256,6 +249,19 @@ export class KortScene extends Phaser.Scene {
       canvas.removeEventListener('lostpointercapture', annuller);
       canvas.removeEventListener('wheel', hjul);
     });
+  }
+
+  /** Fingre, der flytter eller zoomer kortet lige nu. */
+  get kortFingre(): number {
+    return this.gester.antalFingre;
+  }
+
+  /** Et punkt i verden som CSS-pixel på siden (til knapper, der skal følge kortet, fx hammeren). */
+  tilSide(wx: number, wy: number): { x: number; y: number } {
+    const canvas = this.game.canvas;
+    const r = canvas.getBoundingClientRect();
+    const p = this.kamera.tilSkaerm(wx, wy);
+    return { x: (p.x * r.width) / canvas.width, y: (p.y * r.height) / canvas.height };
   }
 
   /** Slå byggemodus til eller fra. En finger, der er i gang med at tegne, glemmes. */

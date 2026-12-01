@@ -535,3 +535,17 @@ img.fig {
     height: 64px;
   }
 }
+
+/* Hammeren over skyggen: et tryk på den bygger. Den følger kortet, så den står midt om sit punkt. */
+.rund.hammer {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  background: var(--gul);
+  z-index: 2;
+}
+.rund.hammer img {
+  width: 64px;
+  height: 64px;
+}
