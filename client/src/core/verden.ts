@@ -98,6 +98,8 @@ export type Haendelse =
   | { t: 'slag'; fra: number; til: number }
   | { t: 'heler'; fra: number; til: number }
   | { t: 'klap'; fra: number; til: number }
+  /** Udkigstårnets klokke ringer: en fjende (maal) nærmer sig. */
+  | { t: 'klokke'; id: number; maal: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
   | { t: 'tomt'; kol: number; raek: number }
   | { t: 'boelge'; hold: Hold; nr: number }
@@ -473,6 +475,16 @@ export class Verden {
     const m = this.indeks.get(maalId);
     if (!m) return;
     for (const f of this.figurerMed(ids)) if (this.egenskaber(f).angreb && fjendtlige(f.hold, m.hold)) this.saetOrdre(f, { t: 'angrib', maal: maalId });
+  }
+
+  /**
+   * Kald en figur til at angribe et mål og bagefter gøre `derefter` (fx gå tilbage til sin plads).
+   * Som når figuren selv får øje på målet, giver den hurtigt op, hvis målet ikke kan nås.
+   */
+  kald(f: Figur, maalId: number, derefter: Ordre): void {
+    const m = this.indeks.get(maalId);
+    if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold)) return;
+    this.saetOrdre(f, { t: 'angrib', maal: maalId, selv: true, derefter });
   }
 
   /** Hent træ eller guld fra et tern. */

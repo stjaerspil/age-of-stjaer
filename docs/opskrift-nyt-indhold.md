@@ -92,7 +92,7 @@ højst 4096 x 4096. Der kommer selv flere ark til, når der tegnes mere.
 
 Bygningerne tegnes i `design/tegnekode/endelig_bygninger.py`, figurerne i `endelig_figurer.py` og dinoreden med
 dinosaurerne i `endelig_dyr.py`, troldmandstårn, dyrehospital, troldmand og enhjørning i `endelig_magi.py`,
-dyrehulen med elefant, drage, abe og ørn i `endelig_hule.py`, værksted, katapult og kanontårn i `endelig_vaerk.py`, kattecaféen med katten i `endelig_katte.py`, pindsvin og pingvin i `endelig_smaadyr.py`, og bistadet i `endelig_bier.py`.
+dyrehulen med elefant, drage, abe og ørn i `endelig_hule.py`, værksted, katapult og kanontårn i `endelig_vaerk.py`, kattecaféen med katten i `endelig_katte.py`, pindsvin og pingvin i `endelig_smaadyr.py`, bistadet i `endelig_bier.py`, udkigstårnet i `endelig_udkig.py`, og kæmpetrolden i `endelig_kaempe.py`.
 `endelig.py` kalder dem alle.
 
 Mangler en figur en tegning (fx `slaa`), bruges den nærmeste, der findes (se `figurFil` i `client/src/render/billedark.ts`).

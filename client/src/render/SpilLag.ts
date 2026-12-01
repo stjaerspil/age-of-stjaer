@@ -28,6 +28,8 @@ const BYGNINGER: Record<string, number> = { hus: 1, kaserne: 2 };
 const BYG_PAD = 18;
 const BYG_TOP = 150;
 
+/** Så mange sekunder (spillets tid) ringer klokken. */
+const KLOKKE_TID = 2;
 const DYBDE = { ring: 5, ting: DYBDE_TING, liv: 100000, tegn: 100001 };
 
 /** Hvor mange billeder i sekundet figurerne går og arbejder med. */
@@ -145,6 +147,7 @@ export class SpilLag {
       set.add(f.id);
       this.tegnFigur(f, andel, valgt.has(f.id));
     }
+    this.tegnKlokker();
     for (const [id, s] of this.sprites) {
       if (set.has(id)) continue;
       s.billede.destroy();
@@ -300,6 +303,70 @@ export class SpilLag {
       const b = this.punkt(til);
       const pil = sc.add.circle(a.x * SKALA, (a.y - 40) * SKALA, 4 * SKALA, 0x2b2420).setDepth(DYBDE.tegn);
       sc.tweens.add({ targets: pil, x: b.x * SKALA, y: (b.y - 25) * SKALA, duration: 180, onComplete: () => pil.destroy() });
+    } else if (h.t === 'klokke') {
+      const taarn = this.v.ting(h.id);
+      if (!taarn) return;
+      this.klokker.set(h.id, this.v.tid);
+      // spillerens tårn viser også, hvilken fjende det har set
+      const maal = this.v.ting(h.maal);
+      if (maal && taarn.hold === SPILLER) {
+        const m = this.punkt(maal);
+        this.maerke(m.x, m.y, 0xff5a4a);
+      }
+    }
+  }
+
+  /** Udkigstårne, hvis klokke ringer nu, og hvornår den begyndte (spillets tid). */
+  private readonly klokker = new Map<number, number>();
+
+  /** En guldklokke, der svinger over udkigstårnet i to sekunder, tegnet hvert billede ligesom hjertet. */
+  private tegnKlokker(): void {
+    const nu = this.v.tid;
+    for (const [id, start] of this.klokker) {
+      const taarn = this.v.ting(id);
+      const alder = nu - start;
+      if (!taarn || alder > KLOKKE_TID) {
+        this.klokker.delete(id);
+        continue;
+      }
+      // over tårnets tegning, så den ses, uanset hvor højt tårnet er
+      const p = this.punkt(taarn);
+      const billede = this.sprites.get(id)?.billede;
+      const y = billede ? billede.getBounds().top / SKALA : p.y - 120;
+      this.klokke(p.x, y - 40, Math.sin((alder / 0.44) * Math.PI * 2) * 0.4);
+    }
+  }
+
+  /** Klokken med ophænget i (x, y), drejet vinkel (radianer) om det, og lydbølger til begge sider. */
+  private klokke(x: number, y: number, vinkel: number): void {
+    const g = this.liv;
+    const c = Math.cos(vinkel);
+    const s = Math.sin(vinkel);
+    const drej = (px: number, py: number) => new Phaser.Math.Vector2(x + px * c - py * s, y + px * s + py * c);
+    const form = (t: number) => {
+      const pkt = [];
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI + (Math.PI * i) / 10;
+        pkt.push(drej(Math.cos(a) * (11 + t), 12 + Math.sin(a) * (11 + t)));
+      }
+      pkt.push(drej(12 + t, 22), drej(17 + t, 26), drej(17 + t, 30 + t), drej(-17 - t, 30 + t), drej(-17 - t, 26), drej(-12 - t, 22));
+      return pkt;
+    };
+    g.fillStyle(0x2b2420, 1);
+    g.fillPoints(form(3), true);
+    g.fillStyle(0xffc83d, 1);
+    g.fillPoints(form(0), true);
+    g.fillStyle(0x2b2420, 1);
+    const k = drej(0, 33);
+    g.fillCircle(k.x, k.y, 4.5);
+    g.fillRect(x - 2, y - 4, 4, 6);
+    // lydbølger: tre korte streger til hver side (Graphics.arc i en Graphics, der tegnes forfra hvert billede,
+    // fik hele laget til at forsvinde, så det er lige streger)
+    g.lineStyle(3, 0x2b2420, 0.75);
+    for (const side of [-1, 1]) {
+      for (const [dx, dy] of [[24, 8], [30, 18], [24, 28]] as const) {
+        g.lineBetween(x + side * dx, y + dy, x + side * (dx + 8), y + dy + (dy - 18) * 0.6);
+      }
     }
   }
 

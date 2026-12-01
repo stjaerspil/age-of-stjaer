@@ -50,6 +50,8 @@ export interface FigurData {
   traeningstid: number;
   /** Hvor mange tern væk den ser fjender. Standard 6. */
   syn?: number;
+  /** Hvor meget større end en almindelig figur den er tegnet, så den kan rammes med fingeren overalt. Standard 1. */
+  stoerrelse?: number;
   evner: Evner;
 }
 
@@ -96,6 +98,8 @@ export interface Evne {
   bygger?(tal: EvneTal): { fart: number };
   /** Navnene på de figurer, bygningen laver. */
   laver?(tal: EvneTal): string[];
+  /** Den boss, bygningen sender med den sidste bølge (fx kæmpetrolden). */
+  boss?(tal: EvneTal): string;
   /** Egen opførsel hvert trin. */
   trin?(v: Verden, ting: Bygning | Figur, tal: EvneTal, dt: number): void;
 }
@@ -138,6 +142,8 @@ export interface Egenskaber {
   samler?: { baerer: number; tid: number };
   bygger?: { fart: number };
   laver: string[];
+  /** Bossen, bygningen sender med den sidste bølge. */
+  boss?: string;
   /** Evner med egen opførsel. */
   medTrin: { evne: Evne; tal: EvneTal }[];
 }
@@ -188,6 +194,7 @@ export class Katalog {
       if (evne.samler) e.samler = evne.samler(tal);
       if (evne.bygger) e.bygger = evne.bygger(tal);
       if (evne.laver) e.laver.push(...evne.laver(tal));
+      if (evne.boss) e.boss = evne.boss(tal);
       if (evne.trin) e.medTrin.push({ evne, tal });
     }
     this.cache.set(navn, e);

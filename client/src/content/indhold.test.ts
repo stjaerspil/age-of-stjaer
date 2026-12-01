@@ -50,6 +50,8 @@ describe.each([...katalog.bygninger.values()].map((d) => [d.navn, d] as const))(
       expect(e!.tjek(tal), `${navn}: ${evne}`).toBeNull();
     }
     for (const f of katalog.egenskaber(navn).laver) expect(katalog.figurer.has(f), `laver ukendt figur ${f}`).toBe(true);
+    const boss = katalog.egenskaber(navn).boss;
+    if (boss) expect(katalog.figurer.has(boss), `ukendt boss ${boss}`).toBe(true);
   });
 
   it('kan placeres, gemmes og indlæses igen', () => {
@@ -81,7 +83,10 @@ describe.each([...katalog.figurer.values()].map((d) => [d.navn, d] as const))('F
   });
 
   it('laves af en bygning', () => {
-    const af = [...katalog.bygninger.values()].filter((b) => katalog.egenskaber(b.navn).laver.includes(navn));
+    const af = [...katalog.bygninger.values()].filter((b) => {
+      const e = katalog.egenskaber(b.navn);
+      return e.laver.includes(navn) || e.boss === navn;
+    });
     expect(af.length).toBeGreaterThan(0);
   });
 
