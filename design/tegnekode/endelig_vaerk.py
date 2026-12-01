@@ -184,7 +184,7 @@ def u_katapult(team="blue", g=None, slag=None):
 def tegn(skriv):
     skriv("bygninger/kanontaarn", "kanontaarn", b_kanontaarn("blue"), (-44, -110, 88, 148))
     skriv("bygninger/vaerksted", "vaerksted", b_vaerksted("blue"), (-74, -118, 148, 192))
-    vb = (-48, -98, 96, 108)
+    vb = (-48, -98, 96, 112)
     m = "figurer/katapult"
     skriv(m, "staa", u_katapult(), vb)
     for i in range(4):

@@ -543,13 +543,15 @@ export class Verden {
    */
   private ram(hold: Hold, m: Ting, a: Angreb, grund: number): void {
     this.skade(m, grund * (m.slags === 'bygning' ? a.modBygning : 1));
-    if (!a.omraade) return;
-    const mx = m.slags === 'figur' ? m.x : m.kol + m.s / 2;
-    const my = m.slags === 'figur' ? m.y : m.raek + m.s / 2;
+    // Kuglen falder på jorden: rammer den en flyver, er der ingen andre at ramme.
+    if (!a.omraade || (m.slags === 'figur' && this.egenskaber(m).bevaegelse.flyver)) return;
     for (const f of this.t.figurer) {
       if (f === m || !fjendtlige(hold, f.hold) || f.liv <= 0) continue;
       if (this.egenskaber(f).bevaegelse.flyver) continue;
-      if (Math.hypot(f.x - mx, f.y - my) <= a.omraade) this.skade(f, grund);
+      // Fra en figur måles fra dens midte, fra en bygning fra dens kant (så store bygninger ikke er sikre).
+      const dx = m.slags === 'figur' ? f.x - m.x : Math.max(m.kol - f.x, 0, f.x - (m.kol + m.s));
+      const dy = m.slags === 'figur' ? f.y - m.y : Math.max(m.raek - f.y, 0, f.y - (m.raek + m.s));
+      if (Math.hypot(dx, dy) <= a.omraade) this.skade(f, grund);
     }
   }
 

@@ -272,7 +272,7 @@ describe('grafikstilen i spillet', () => {
       const ids = await page.evaluate(([k, r]) => [
         window.aos.saet('vaerksted', 0, k + 3, r - 3),
         window.aos.saet('kanontaarn', 0, k + 4, r + 1),
-        window.aos.skab('katapult', 0, k + 3, r + 3),
+        window.aos.skab('katapult', 0, k - 2, r + 5),
         window.aos.skab('trold', 1, k + 8, r + 1),
         window.aos.skab('trold', 1, k + 8, r + 2),
       ], [k, r]);
@@ -292,7 +292,9 @@ describe('grafikstilen i spillet', () => {
       await screenshot(page, 'fase6h-kanontaarn-ipad-kamp');
       const efter = await page.evaluate(() => window.aos.spil());
       const fjender = efter.figurer.filter((x) => x.hold === 1);
-      assert.ok(fjender.length < 2 || fjender.every((x) => x.liv < x.maksLiv), 'kuglen har ikke ramt begge trolde');
+      // katapulten står for langt væk til at skyde: kun kanontårnet kan ramme, og én kugle rammer begge trolde
+      assert.equal(fjender.length, 2, 'begge trolde lever stadig');
+      assert.ok(fjender.every((x) => x.liv < x.maksLiv), 'kuglen har ikke ramt begge trolde');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

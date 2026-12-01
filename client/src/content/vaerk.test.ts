@@ -68,5 +68,40 @@ describe('Fase 6h: værksted, katapult og kanontårn', () => {
     v.koer(40);
     expect(v.bygninger).not.toContain(taarn);
     expect(kat.liv).toBe(kat.maksLiv);
+    expect(katalog.egenskaber('kanontaarn').angreb!.raekkevidde).toBeGreaterThan(k.raekkevidde);
+  });
+
+  it('kanontårnet rammer en katapult, der beskyder det', () => {
+    const v = verden();
+    const taarn = v.saetBygning('kanontaarn', 1, 18, 10, true)!;
+    const kat = skabt(v, 'katapult', 0, 8, 10);
+    v.angrib([kat.id], taarn.id);
+    v.koer(20);
+    expect(ramt(kat) || !v.figurer.includes(kat)).toBe(true);
+  });
+
+  it('stenen mod en stor bygning rammer også fjender, der står op ad den', () => {
+    const v = verden();
+    const vaerksted = v.saetBygning('vaerksted', 1, 16, 10, true)!;
+    const vagt = skabt(v, 'trold', 1, 15, 10);
+    const kat = skabt(v, 'katapult', 0, 9, 10);
+    // vagten går med mod samme sted som katapulten, så den bliver stående tæt ved bygningen et øjeblik
+    v.flyt([vagt.id], 15, 11);
+    v.angrib([kat.id], vaerksted.id);
+    const foer = vaerksted.liv;
+    v.koer(1);
+    expect(vaerksted.liv).toBeLessThan(foer);
+    expect(ramt(vagt)).toBe(true);
+  });
+
+  it('rammer kuglen en flyver, rammes ingen på jorden under den', () => {
+    const v = verden();
+    v.saetBygning('kanontaarn', 0, 10, 10, true);
+    const flyver = skabt(v, 'flyveoegle', 1, 14, 10);
+    const under = skabt(v, 'trold', 1, 15, 10);
+    v.flyt([flyver.id, under.id], 22, 10);
+    v.koer(0.5);
+    expect(ramt(flyver)).toBe(true);
+    expect(ramt(under)).toBe(false);
   });
 });
