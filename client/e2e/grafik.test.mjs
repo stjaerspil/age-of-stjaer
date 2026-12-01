@@ -205,4 +205,43 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6f: dyrehulen med elefant, drage, abe og ørn, mens de går og slås', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const hule = await page.evaluate(([k, r]) => window.aos.saet('dyrehule', 0, k + 3, r - 3), [k, r]);
+      assert.ok(hule !== null, 'dyrehulen kunne sættes');
+      const ids = await page.evaluate(([k, r]) => {
+        const ud = [];
+        for (const [n, h, dk, dr] of [['elefant', 0, 4, 0], ['drage', 0, 3, 2], ['abe', 0, 4, 3], ['oern', 0, 5, 2], ['fjenderidder', 1, 7, 0], ['trold', 1, 7, 2]]) {
+          ud.push(window.aos.skab(n, h, k + dk, r + dr));
+        }
+        return ud;
+      }, [k, r]);
+      for (const id of ids) assert.ok(id !== null, 'figuren kunne skabes');
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/dyrehule/dyrehule'));
+      for (const navn of ['elefant', 'drage', 'abe', 'oern']) {
+        for (const fil of ['staa', 'gaa-0', 'gaa-1', 'gaa-2', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+      }
+      // vælg hulen med fingeren: strimlen viser de fire dyr
+      const f = await fingre(page);
+      await trykPaaTern(page, f, k + 4, r - 2);
+      for (const navn of ['elefant', 'drage', 'abe', 'oern']) await page.waitForSelector(`[data-knap="laver-${navn}"]`, { state: 'visible', timeout: 5000 });
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6f-dyrehule-ipad');
+      await page.evaluate(() => window.aos.spol(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6f-dyrehule-ipad-kamp');
+      const efter = await page.evaluate(() => window.aos.spil());
+      const fjender = efter.figurer.filter((x) => x.hold === 1);
+      assert.ok(fjender.length < 2 || fjender.some((x) => x.liv < x.maksLiv), 'fjenderne er ikke blevet ramt');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
 });
