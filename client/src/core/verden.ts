@@ -532,6 +532,11 @@ export class Verden {
     return bedst;
   }
 
+  /** Holdets styrke: alle holdets slag og skud ganges med dette (sværere baner giver fjenden mere). */
+  skadeStyrke(hold: Hold): number {
+    return this.t.styrke[hold].skade;
+  }
+
   /** Gør skade. Bygninger med 0 liv (fx fjendeporte) kan ikke skades. */
   skade(m: Ting, maengde: number): void {
     if (m.liv <= 0 || (m.slags === 'bygning' && m.maksLiv === 0)) return;
