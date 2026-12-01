@@ -160,7 +160,12 @@ export const lydspiller = new Lydspiller();
  * Ord ud over tingenes navne (bygninger og figurer hedder det samme som deres mappe, fx `trex`).
  * Hvert ord er filnavnet uden endelse: `let.mp3`, `vaelt-borgen.mp3` osv.
  */
-export const EKSTRA_ORD = ['let', 'normal', 'svaer', 'sandkasse', 'vaelt-borgen', 'hold-stand', 'fortsaet', 'album', 'vundet', 'tabt'] as const;
+export const EKSTRA_ORD = [
+  'let', 'normal', 'svaer', 'sandkasse', 'vaelt-borgen', 'hold-stand', 'fortsaet', 'album', 'vundet', 'tabt',
+  // baneeditoren (fase 9): terrænet, størrelserne og landskaberne
+  'graes', 'skov', 'vand', 'vadested', 'bjerg', 'guld', 'lava', 'lille', 'mellem', 'stor',
+  'skoven', 'flod', 'vulkan', 'sne', 'jungle', 'oe',
+] as const;
 
 /** Navnene på de indtalte ord (til tests). */
 export const taleNavne = (): string[] => Object.keys(TALEFILER);

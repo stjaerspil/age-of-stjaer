@@ -78,6 +78,25 @@ function figurRamme(navn: string, tilstand: Tilstand, billede: number, last?: st
   return fil ? RAMMER.get(`figurer/${navn}/${fil}`) : undefined;
 }
 
+
+/**
+ * Giv et billede en bygnings tegning: den endelige fra billedarket, ellers reserven (hus til 1x1, kaserne til 2x2).
+ * Billedets punkt (0, 0) skal sættes på grundens øverste hjørne (tileToScreen(kol - 0,5, raek - 0,5)).
+ * Bruges også af baneeditoren.
+ */
+export function saetBygningsbillede(billede: Phaser.GameObjects.Image, navn: string, fil: string | undefined, s: number): void {
+  const ramme = bygningsRamme(navn, fil ?? navn);
+  if (ramme) {
+    billede.setTexture(ramme.ark, ramme.navn).setOrigin(ramme.ax / ramme.w, ramme.ay / ramme.h).setScale(1);
+    return;
+  }
+  const n = s === 2 ? 'kaserne' : 'hus';
+  const ts = BYGNINGER[n];
+  const w = ts * 64 + 2 * BYG_PAD;
+  const h = ts * 32 + BYG_TOP + 20;
+  billede.setTexture('byg-' + n).setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h).setScale(1);
+}
+
 export class SpilLag {
   private readonly sprites = new Map<number, Sprite>();
   /** Figurernes plads ved forrige trin, så de glider jævnt mellem trinene. */
@@ -194,16 +213,7 @@ export class SpilLag {
    * Ankeret er det øverste hjørne af bygningens første tern.
    */
   private saetBygningsbillede(billede: Phaser.GameObjects.Image, navn: string, fil: string | undefined, s: number): void {
-    const ramme = bygningsRamme(navn, fil ?? navn);
-    if (ramme) {
-      billede.setTexture(ramme.ark, ramme.navn).setOrigin(ramme.ax / ramme.w, ramme.ay / ramme.h).setScale(1);
-      return;
-    }
-    const n = s === 2 ? 'kaserne' : 'hus';
-    const ts = BYGNINGER[n];
-    const w = ts * 64 + 2 * BYG_PAD;
-    const h = ts * 32 + BYG_TOP + 20;
-    billede.setTexture('byg-' + n).setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h).setScale(1);
+    saetBygningsbillede(billede, navn, fil, s);
   }
 
   /** Den tegning, en bygning skal vises med: fjendens udgave, og mure og voldgrave efter naboerne. */

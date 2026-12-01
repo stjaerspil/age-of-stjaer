@@ -384,6 +384,28 @@ export class KortScene extends Phaser.Scene {
     this.fyldBid(b);
   }
 
+  /**
+   * Mange tern er ændret (baneeditorens pensel): tegn hver bid, de ligger i, igen én gang. Naboernes bidder tegnes
+   * også, fordi kysten på et tern afhænger af naboen.
+   */
+  tegnTerneneIgen(tern: Iterable<readonly [number, number]>): void {
+    const bidder = new Set<Bid>();
+    for (const [kol, raek] of tern) {
+      for (const [dk, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = kol + dk;
+        const r = raek + dr;
+        const b = this.bidder.find((x) => k >= x.k0 && k <= x.k1 && r >= x.r0 && r <= x.r1);
+        if (b) bidder.add(b);
+      }
+    }
+    for (const b of bidder) {
+      b.jord.clear();
+      b.pynt.clear();
+      for (const h of b.hoej.values()) h.clear();
+      this.fyldBid(b);
+    }
+  }
+
   /** Tegn en bids jord og pynt. Pynten er tilfældig, men den samme hver gang for den samme bid. */
   private fyldBid(b: Bid): void {
     const rnd = tilfaeldig(11 + b.r0 * 1000 + b.k0);

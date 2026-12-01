@@ -23,6 +23,27 @@ Talen er små lydfiler i `client/tale/`, én fil pr. ord, med filnavnet herunder
 | `vundet` | du vandt |
 | `tabt` | øv, prøv igen |
 
+### Baneeditoren
+
+| Fil | Siges |
+|---|---|
+| `graes` | græs |
+| `skov` | skov |
+| `vand` | vand |
+| `vadested` | vadested |
+| `bjerg` | bjerg |
+| `guld` | guld |
+| `lava` | lava |
+| `lille` | lille |
+| `mellem` | mellem |
+| `stor` | stor |
+| `skoven` | skoven |
+| `flod` | floden |
+| `vulkan` | vulkanen |
+| `sne` | sne og is |
+| `jungle` | junglen |
+| `oe` | øen |
+
 ### Bygninger
 
 | Fil | Siges |
