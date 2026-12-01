@@ -7,6 +7,8 @@ import { INDBYGGEDE_BANER } from './content/baner';
 import { laesTiled } from './core/bane';
 import { aabnBane } from './core/validering';
 import { hentGrafik } from './render/SpilLag';
+import { alleVektorer, hentBilleder } from './render/billedark';
+import { RAMMER, SKALA } from './render/tegninger';
 import { tileToScreen } from './render/iso';
 import { fodpunkt } from './ui/styring';
 import { Spil } from './ui/spil';
@@ -39,6 +41,9 @@ const stoerrelse = () => ({
 });
 const start = stoerrelse();
 
+// Den endelige grafik (vektortegningerne i indholdets mapper) gøres klar, før kortet tegnes første gang.
+const billeder = await hentBilleder(alleVektorer(), SKALA);
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent,
@@ -52,7 +57,12 @@ const game = new Phaser.Game({
   // Fingre og mus læses af KortScene direkte fra lærredet (pointer-hændelser med capture).
   input: { mouse: false, touch: false, keyboard: false, gamepad: false },
   render: { antialias: true, mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
-  callbacks: { preBoot: (g) => g.registry.set('dpr', dpr) },
+  callbacks: {
+    preBoot: (g) => {
+      g.registry.set('dpr', dpr);
+      g.registry.set('billeder', billeder);
+    },
+  },
   scene: [KortScene],
 });
 
@@ -98,6 +108,7 @@ function visBaner(): void {
   // Bag banevalget vises prøvekortet igen, uden den gamle banes rester.
   if (varISpil) {
     game.registry.remove('kort');
+    game.registry.remove('landskab');
     scene().scene.restart();
   }
   banevalg?.remove();
@@ -117,6 +128,7 @@ function startBane(navn: string): void {
   spil = null;
   delete document.body.dataset.spil;
   game.registry.set('kort', aaben.verden.kort);
+  game.registry.set('landskab', aaben.verden.bane.landskab);
   game.events.once('aos-ready', () => {
     const sc = scene();
     void hentGrafik(sc).then(() => {
@@ -149,6 +161,7 @@ declare global {
       terraen: (kol: number, raek: number) => string | null;
       giv: (trae: number, guld: number) => void;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
+      grafik: () => { bredde: number; hoejde: number; endelige: string[] };
     };
   }
 }
@@ -196,5 +209,9 @@ window.aos = {
   spol: (s) => spil?.spol(s),
   skygge: () => spil?.skyggeNu() ?? null,
   giv: (trae, guld) => spil?.v.giv(0, { trae, guld }),
+  grafik: () => {
+    const ark = game.textures.get('ark').getSourceImage() as HTMLCanvasElement;
+    return { bredde: ark.width, hoejde: ark.height, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')) };
+  },
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
 };

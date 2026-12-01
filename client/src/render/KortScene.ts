@@ -3,6 +3,8 @@ import { lavProevekort, tilfaeldig, type Kort, type Terraen } from '../core/kort
 import { mapCorners, screenToTile, tileToScreen, TILE_H, TILE_W } from './iso';
 import { Gester, Kamera } from './kamera';
 import { SKALA, tegnBilledark, type Ramme } from './tegninger';
+import { pyntDybde } from './dybde';
+import type { Billede } from './billedark';
 
 /** Kortet deles i bidder på 16 x 16 tern. Kun de bidder, der kan ses, tegnes. */
 const BID = 16;
@@ -17,7 +19,13 @@ const OVERHOEJDE = 90;
 
 interface Bid {
   jord: Phaser.GameObjects.Blitter;
+  /** Flad pynt på jorden (kyst, bølger, blomster), som figurerne altid går hen over. */
   pynt: Phaser.GameObjects.Blitter;
+  /**
+   * Høj pynt (træer, bjerge, guld), ét lag pr. skrå række af tern (kol + raek), så figurer og bygninger
+   * kan stå både foran og bagved. Lagene laves først, når der er noget at tegne.
+   */
+  hoej: Map<number, Phaser.GameObjects.Blitter>;
   /** Bidden dækker tern k0..k1 og r0..r1. */
   k0: number;
   r0: number;
@@ -75,6 +83,7 @@ export class KortScene extends Phaser.Scene {
   private dpr = 1;
   private bidder: Bid[] = [];
   private rammer = new Map<string, Ramme>();
+  private landskab = 'skoven';
   private markoer?: Phaser.GameObjects.Image;
   /** Byggemodus (sat af spillet). Så tegner én finger, mens to fingre flytter kortet. */
   tegner: Tegner | null = null;
@@ -90,7 +99,10 @@ export class KortScene extends Phaser.Scene {
     this.kort = (this.registry.get('kort') as Kort | undefined) ?? lavProevekort();
     this.bidder = [];
 
-    const { canvas, rammer } = tegnBilledark();
+    // Landskabets egne tegninger (fx "landskaber/skoven/fyr") bruges før den gamle grafik med samme navn.
+    this.landskab = (this.registry.get('landskab') as string | undefined) ?? 'skoven';
+    this.rammer.clear();
+    const { canvas, rammer } = tegnBilledark((this.registry.get('billeder') as Billede[] | undefined) ?? []);
     if (this.textures.exists('ark')) this.textures.remove('ark');
     const tekstur = this.textures.addCanvas('ark', canvas)!;
     for (const r of rammer) {
@@ -305,6 +317,7 @@ export class KortScene extends Phaser.Scene {
       if (b.jord.visible !== synlig) {
         b.jord.setVisible(synlig);
         b.pynt.setVisible(synlig);
+        for (const h of b.hoej.values()) h.setVisible(synlig);
       }
     }
   }
@@ -343,6 +356,7 @@ export class KortScene extends Phaser.Scene {
     if (!b) return;
     b.jord.clear();
     b.pynt.clear();
+    for (const h of b.hoej.values()) h.clear();
     this.fyldBid(b);
   }
 
@@ -353,7 +367,7 @@ export class KortScene extends Phaser.Scene {
       for (let k = b.k0; k <= b.k1; k++) {
         const t = this.kort.hent(k, r);
         this.saet(b.jord, `jord-${t}-${(k + r) % 2}`, k, r);
-        this.pynt(b.pynt, t, k, r, rnd);
+        this.pynt(b, t, k, r, rnd);
       }
     }
   }
@@ -362,7 +376,6 @@ export class KortScene extends Phaser.Scene {
     const n = this.kort.stoerrelse;
     const antal = Math.ceil(n / BID);
     const jordLag: Phaser.GameObjects.Blitter[] = [];
-    const pyntLag: { b: Bid; dybde: number }[] = [];
     for (let br = 0; br < antal; br++) {
       for (let bk = 0; bk < antal; bk++) {
         const jord = this.add.blitter(0, 0, 'ark');
@@ -374,6 +387,7 @@ export class KortScene extends Phaser.Scene {
         const b: Bid = {
           jord,
           pynt,
+          hoej: new Map(),
           k0,
           r0,
           k1,
@@ -385,20 +399,37 @@ export class KortScene extends Phaser.Scene {
         };
         this.fyldBid(b);
         this.bidder.push(b);
-        jordLag.push(jord);
-        pyntLag.push({ b, dybde: bk + br });
+        jordLag.push(jord, pynt);
       }
     }
-    // Al jord nederst, så pynten (træer, bjerge) bagfra og frem, så det forreste står foran.
+    // Al jord og flad pynt nederst. Den høje pynt har sin egen dybde (se hoejtLag).
     for (const j of jordLag) this.children.bringToTop(j);
-    pyntLag.sort((a, b) => a.dybde - b.dybde);
-    for (const p of pyntLag) this.children.bringToTop(p.b.pynt);
+  }
+
+  /** Navnet på tegningen på arket: landskabets egen, hvis den findes, ellers den gamle. */
+  private tegning(navn: string): string | null {
+    const egen = `landskaber/${this.landskab}/${navn}`;
+    if (this.rammer.has(egen)) return egen;
+    return this.rammer.has(navn) ? navn : null;
   }
 
   private saet(lag: Phaser.GameObjects.Blitter, navn: string, kol: number, raek: number, dx = 0, dy = 0): void {
-    const f = this.rammer.get(navn)!;
+    const frame = this.tegning(navn);
+    if (!frame) return;
+    const f = this.rammer.get(frame)!;
     const p = tileToScreen(kol, raek);
-    lag.create((p.x + dx) * SKALA - f.ax, (p.y + dy) * SKALA - f.ay, navn);
+    lag.create(Math.round((p.x + dx) * SKALA - f.ax), Math.round((p.y + dy) * SKALA - f.ay), frame);
+  }
+
+  /** Laget til høj pynt på ternets skrå række. Dybden er som for bygninger og figurer på samme tern. */
+  private hoejtLag(b: Bid, kol: number, raek: number): Phaser.GameObjects.Blitter {
+    const d = kol + raek;
+    let lag = b.hoej.get(d);
+    if (!lag) {
+      lag = this.add.blitter(0, 0, 'ark').setDepth(pyntDybde(kol, raek)).setVisible(b.jord.visible);
+      b.hoej.set(d, lag);
+    }
+    return lag;
   }
 
   private vaad(kol: number, raek: number): boolean {
@@ -408,25 +439,28 @@ export class KortScene extends Phaser.Scene {
   }
 
   /** Træer, blomster, bølger og kystlinjer på et tern. Tilfældigt, men det samme hver gang. */
-  private pynt(lag: Phaser.GameObjects.Blitter, t: Terraen, k: number, r: number, rnd: () => number): void {
+  private pynt(b: Bid, t: Terraen, k: number, r: number, rnd: () => number): void {
     const u = (a: number) => (rnd() * 2 - 1) * a;
+    const lag = b.pynt;
+    const hoej = () => this.hoejtLag(b, k, r);
     switch (t) {
       case 'skov':
-        if (rnd() < 0.45) this.saet(lag, 'fyr', k, r, u(6), 6 + u(3));
-        else this.saet(lag, `trae-${[0, 0, 1, 2][Math.floor(rnd() * 4)]}`, k, r, u(6), 6 + u(3));
+        if (rnd() < 0.45) this.saet(hoej(), 'fyr', k, r, u(6), 6 + u(3));
+        else this.saet(hoej(), `trae-${[0, 0, 1, 2][Math.floor(rnd() * 4)]}`, k, r, u(6), 6 + u(3));
         break;
       case 'graes': {
         const x = rnd();
-        if (x < 0.05) this.saet(lag, rnd() < 0.5 ? 'busk' : 'busk-baer', k, r, u(10), 4);
+        if (x < 0.05) this.saet(hoej(), rnd() < 0.5 ? 'busk' : 'busk-baer', k, r, u(10), 4);
         else if (x < 0.15) this.saet(lag, `blomst-${Math.floor(rnd() * 4)}`, k, r, u(14), u(4));
+        else if (x < 0.25) this.saet(lag, `tot-${Math.floor(rnd() * 3)}`, k, r, u(16), u(5));
         break;
       }
       case 'bjerg':
         // Ikke en top på hvert tern, ellers ligner bjerget en savklinge.
-        if ((k + r) % 2 === 0 || rnd() < 0.3) this.saet(lag, 'bjerg', k, r, u(4), 8);
+        if ((k + r) % 2 === 0 || rnd() < 0.3) this.saet(hoej(), 'bjerg', k, r, u(4), 8);
         break;
       case 'guld':
-        this.saet(lag, 'guld', k, r, 0, 6);
+        this.saet(hoej(), 'guld', k, r, 0, 6);
         break;
       case 'lava':
         if ((k * 5 + r) % 3 === 0) this.saet(lag, 'lava-boble', k, r);

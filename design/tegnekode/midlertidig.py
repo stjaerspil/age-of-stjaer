@@ -1,6 +1,8 @@
 """
 Midlertidig grafik til fase 4 (touch-menu og byggeri), tegnet med designudkastets tegnekode.
-Den endelige grafik tegnes i fase 5. Så slettes dette script og mappen client/public/midlertidig.
+Den endelige grafik tegnes af endelig.py (fase 5 og 6) og ligger i indholdets mapper. Menuens knapper bruger
+stadig disse tegninger. Når alt har sin endelige tegning, flyttes knapperne over, og så slettes dette script
+og mappen client/public/midlertidig.
 
     python3 design/tegnekode/midlertidig.py client/public/midlertidig
 

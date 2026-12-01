@@ -18,7 +18,7 @@ Regler:
 - Mappens navn er tingens navn, med små bogstaver, tal og bindestreg (ingen æ, ø, å). Gemte spil og baner henviser
   til ting ved navn, så et navn må aldrig ændres, når det først er brugt.
 - Typerne står i `client/src/core/indhold.ts`. Kernen (`client/src/core/`) må ikke importere indhold, Phaser eller DOM.
-- Grafik kommer i fase 5 og lyd i fase 8. Så får hver mappe også en tegning og en lyd, og den fælles test tjekker dem.
+- Grafikken ligger i mappens `grafik/` (se nedenfor). Lyd kommer i fase 8.
 
 ## En ny figur
 
@@ -63,6 +63,30 @@ const udkigstaarn: BygningsData = {
 };
 export default udkigstaarn;
 ```
+
+## Grafik
+
+Hver ting har sine vektortegninger (SVG) i `grafik/` i sin mappe. De tegnes med `design/tegnekode/endelig.py`
+(Python, kun standardbiblioteket) i designudkastets stil og med hjælperne fra `art.py`:
+
+```
+python3 design/tegnekode/endelig.py
+```
+
+Scriptet skriver filerne, og de lægges i git sammen med koden. Spillet finder dem selv: Vite samler dem ind, når
+spillet bygges, og når spillet starter, tegnes de alle på ét billedark i fire gange designets pixel, så de er skarpe
+ved største zoom på en iPad. Fast regel: viewBox'ens (0, 0) er ankeret, det punkt der lægges på kortet.
+
+| Slags | Filer i `grafik/` | Anker (0, 0) |
+|---|---|---|
+| bygning | `<navn>.svg` | øverste hjørne af bygningens første tern (som `P(0, 0)` i art.py) |
+| figur | `staa`, `gaa-0..3`, og gerne `arbejd-0..1`, `slaa-0..1`, `trae-staa`, `trae-gaa-0..3`, `guld-...` | midt mellem fødderne, tegnet vendt mod højre |
+| landskab | `jord-<terræn>-0` og `-1` for alt sit terræn, og pynt: `trae-0..2`, `fyr`, `busk`, `bjerg`, `guld`, `kyst-n/o/s/v`, `tot-0..2`, ... | ternets midte |
+
+Mangler en figur en tegning (fx `slaa`), bruges den nærmeste, der findes (se `figurFil` i `client/src/render/billedark.ts`).
+Har en ting endnu ingen `grafik/`, tegnes den midlertidige grafik fra `client/public/midlertidig/`.
+Den fælles test (`client/src/render/billedark.test.ts`) tjekker navne, ankre og at tegningerne intet henter udefra.
+Menuens knapper bruger endnu de midlertidige tegninger.
 
 ## Evnerne, der findes
 

@@ -1,14 +1,23 @@
 /**
- * Midlertidig grafik til fase 2, tegnet i browseren på ét billedark (canvas).
- * Former og farver er taget fra det godkendte designudkast (design/tegnekode/art.py og scenes.py).
- * Den endelige grafik tegnes i fase 5.
+ * Billedarket: alt på kortet tegnes fra ét billede (canvas), så grafikkortet kan tegne det hele i få omgange.
  *
- * Alt tegnes i dobbelt opløsning (SKALA), så kortet er skarpt på en iPad med retina-skærm og når man zoomer ind.
+ * På arket ligger
+ * - den endelige grafik: vektortegningerne fra indholdets mapper (billedark.ts), fx "landskaber/skoven/fyr",
+ * - den gamle grafik fra fase 2 nedenfor (former og farver fra designudkastet), som bruges til det,
+ *   der endnu ikke har fået sin endelige tegning (fase 6).
+ *
+ * Alt tegnes i fire gange designets pixel (SKALA): ved største zoom på en iPad med retina-skærm (2 x 2) svarer
+ * én pixel på arket til én pixel på skærmen, så intet bliver uskarpt. Zoomes der ud, bruger grafikkortet
+ * mindre kopier af arket (mipmaps), så det heller ikke flimrer.
  */
 import type { Terraen } from '../core/kort';
+import type { Billede } from './billedark';
 import { TILE_H, TILE_W } from './iso';
 
-export const SKALA = 2;
+export const SKALA = 4;
+
+/** Dybden for bygninger, figurer og høj pynt (træer, bjerge): over den er det forreste foran (DYBDE_TING + kol + raek). */
+export const DYBDE_TING = 10;
 const INK = '#2b2420';
 
 export const FARVE = {
@@ -38,7 +47,9 @@ interface Opskrift {
   navn: string;
   /** Rammen i verdenspixel omkring ankeret: venstre, top, højre, bund. */
   boks: [number, number, number, number];
-  tegn: Tegn;
+  tegn?: Tegn;
+  /** En vektortegning, der allerede er gjort klar i SKALA. */
+  billede?: HTMLImageElement;
 }
 
 function sti(c: CanvasRenderingContext2D, d: string, fyld?: string, streg?: string, bredde = 2.5): void {
@@ -224,12 +235,29 @@ function opskrifter(): Opskrift[] {
 }
 
 /** Afstand mellem tegningerne på arket, så de ikke smitter af på hinanden, når kortet er zoomet langt ud. */
-const LUFT = 16;
+const LUFT = 32;
 
-/** Tegn hele billedarket. Bredden og højden er potenser af 2, så grafikkortet kan lave mipmaps. */
-export function tegnBilledark(): { canvas: HTMLCanvasElement; rammer: Ramme[] } {
-  const liste = opskrifter();
-  const bredde = 1024;
+/** Alle rammer på det seneste billedark, efter navn. */
+export const RAMMER = new Map<string, Ramme>();
+
+/**
+ * Tegn hele billedarket med den gamle grafik og vektortegningerne (`billeder`, gjort klar i SKALA).
+ * Bredden og højden er potenser af 2, så grafikkortet kan lave mipmaps.
+ */
+export function tegnBilledark(billeder: Billede[] = []): { canvas: HTMLCanvasElement; rammer: Ramme[] } {
+  // Den gamle tegning springes over, når et landskab har sin egen med samme navn (så arket ikke bliver større end nødvendigt).
+  const egne = new Set(billeder.filter(({ v }) => v.navn.startsWith('landskaber/')).map(({ v }) => v.navn.split('/')[2]));
+  const liste: Opskrift[] = [
+    ...opskrifter().filter((o) => !egne.has(o.navn)),
+    ...billeder.map(({ v, billede }) => ({
+      navn: v.navn,
+      boks: [v.venstre, v.top, v.venstre + v.bredde, v.top + v.hoejde] as [number, number, number, number],
+      billede,
+    })),
+  ];
+  // De højeste først, så rækkerne på arket bliver tætte.
+  liste.sort((a, b) => b.boks[3] - b.boks[1] - (a.boks[3] - a.boks[1]));
+  const bredde = 4096;
   const rammer: Ramme[] = [];
   let x = LUFT;
   let y = LUFT;
@@ -260,10 +288,16 @@ export function tegnBilledark(): { canvas: HTMLCanvasElement; rammer: Ramme[] } 
     c.beginPath();
     c.rect(f.x, f.y, f.w, f.h);
     c.clip();
-    c.translate(f.x + f.ax, f.y + f.ay);
-    c.scale(SKALA, SKALA);
-    o.tegn(c);
+    if (o.billede) {
+      c.drawImage(o.billede, f.x, f.y, f.w, f.h);
+    } else if (o.tegn) {
+      c.translate(f.x + f.ax, f.y + f.ay);
+      c.scale(SKALA, SKALA);
+      o.tegn(c);
+    }
     c.restore();
   });
+  RAMMER.clear();
+  for (const r of rammer) RAMMER.set(r.navn, r);
   return { canvas, rammer };
 }
