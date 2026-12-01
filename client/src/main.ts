@@ -182,7 +182,7 @@ function spilStatus() {
     valgt: [...spil.styring.valgt],
     valgtBygning: spil.styring.valgtBygning,
     grupper: spil.styring.grupper.map((g) => [...g]),
-    figurer: v.figurer.map((f) => ({ id: f.id, navn: f.navn, hold: f.hold, x: f.x, y: f.y, ordre: f.ordre.t })),
+    figurer: v.figurer.map((f) => ({ id: f.id, navn: f.navn, hold: f.hold, x: f.x, y: f.y, ordre: f.ordre.t, liv: f.liv, maksLiv: f.maksLiv })),
     bygninger: v.bygninger.map((b) => ({ id: b.id, navn: b.navn, hold: b.hold, kol: b.kol, raek: b.raek, s: b.s, faerdig: b.faerdig, koe: b.koe.length })),
   };
 }
