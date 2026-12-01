@@ -169,7 +169,7 @@ declare global {
       saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
-      grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[] };
+      grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[]; webgl: boolean };
     };
   }
 }
@@ -229,7 +229,7 @@ window.aos = {
       // `laerred`: de punkter, lærredet stadig holder i hukommelsen (0, når arket kun ligger på grafikkortet).
       return { navn, bredde: kilde.width, hoejde: kilde.height, laerred: c.width * c.height * 4 };
     });
-    return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')) };
+    return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')), webgl: game.renderer.type === Phaser.WEBGL };
   },
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
 };

@@ -85,6 +85,7 @@ export async function hentBilleder(vektorer: Vektor[], skala: number): Promise<B
         await indlaes(billede);
         return { v, billede };
       } catch (e) {
+        URL.revokeObjectURL(billede.src);
         console.warn(`Tegningen ${v.navn} kunne ikke indlæses`, e);
         return null;
       }
