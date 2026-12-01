@@ -43,7 +43,8 @@ const vagt: Evne = {
     let maal: Figur | undefined;
     let bedst = r;
     for (const f of v.figurer) {
-      if (f.liv <= 0 || !fjendtlige(ting.hold, f.hold) || f.ordre.t === 'hvil') continue;
+      // en jordhaj under jorden kan ingen se eller ramme
+      if (f.liv <= 0 || !fjendtlige(ting.hold, f.hold) || f.ordre.t === 'hvil' || v.egenskaber(f).usaarlig) continue;
       if ((ting.ur['ringet:' + f.id] ?? 0) > nu) continue;
       const d = Math.hypot(f.x - mx, f.y - my);
       if (d <= bedst) [maal, bedst] = [f, d];

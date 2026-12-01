@@ -129,10 +129,12 @@ export class Styring {
     const arbejdere = valgte.filter((f) => v.egenskaber(f).bygger || v.egenskaber(f).samler);
 
     if (ting && fjendtlige(SPILLER, ting.hold)) {
-      // En fjende: angrib den, hvis det kan lade sig gøre (en fjendeport kan ikke væltes).
-      if (soldater.length > 0 && ting.maksLiv > 0) {
+      // En fjende: angrib den, hvis det kan lade sig gøre (en fjendeport kan ikke væltes, og jordhajen
+      // spilder ikke sit ene slag på en bygning).
+      const kan = soldater.filter((f) => !(v.egenskaber(f).engangs && ting.slags === 'bygning'));
+      if (kan.length > 0 && ting.maksLiv > 0) {
         v.angrib(
-          soldater.map((f) => f.id),
+          kan.map((f) => f.id),
           ting.id,
         );
         return { t: 'angrib', id: ting.id };

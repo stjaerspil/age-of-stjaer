@@ -504,7 +504,13 @@ export class Verden {
   angrib(ids: Iterable<number>, maalId: number): void {
     const m = this.indeks.get(maalId);
     if (!m) return;
-    for (const f of this.figurerMed(ids)) if (this.egenskaber(f).angreb && fjendtlige(f.hold, m.hold)) this.saetOrdre(f, { t: 'angrib', maal: maalId });
+    // Ingen angriber det, der ikke kan rammes, og den, der kun slår én gang, spilder ikke slaget på en bygning.
+    if (m.slags === 'figur' && this.egenskaber(m).usaarlig) return;
+    for (const f of this.figurerMed(ids)) {
+      const e = this.egenskaber(f);
+      if (!e.angreb || !fjendtlige(f.hold, m.hold) || (e.engangs && m.slags === 'bygning')) continue;
+      this.saetOrdre(f, { t: 'angrib', maal: maalId });
+    }
   }
 
   /**
@@ -514,6 +520,7 @@ export class Verden {
   kald(f: Figur, maalId: number, derefter: Ordre): void {
     const m = this.indeks.get(maalId);
     if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold) || this.iLuften(f)) return;
+    if (m.slags === 'figur' && this.egenskaber(m).usaarlig) return;
     this.saetOrdre(f, { t: 'angrib', maal: maalId, selv: true, derefter });
   }
 
@@ -554,7 +561,7 @@ export class Verden {
     let bedst: Ting | undefined;
     let bd = afstand;
     for (const f of this.t.figurer) {
-      if (f.liv <= 0 || !fjendtlige(fra.hold, f.hold) || (ok && !ok(f))) continue;
+      if (f.liv <= 0 || !fjendtlige(fra.hold, f.hold) || (ok && !ok(f)) || this.egenskaber(f).usaarlig) continue;
       const d = Math.hypot(f.x - fra.x, f.y - fra.y);
       if (d <= bd) {
         bd = d;
@@ -582,6 +589,7 @@ export class Verden {
   /** Gør skade. Bygninger med 0 liv (fx fjendeporte) kan ikke skades. */
   skade(m: Ting, maengde: number): void {
     if (m.liv <= 0 || (m.slags === 'bygning' && m.maksLiv === 0)) return;
+    if (m.slags === 'figur' && this.egenskaber(m).usaarlig) return;
     m.liv -= maengde;
   }
 
@@ -767,6 +775,8 @@ export class Verden {
         this.ram(f.hold, m, a, a.skade * this.t.styrke[f.hold].skade);
         this.haendelse({ t: 'slag', fra: f.id, til: m.id });
         f.pause = a.pause;
+        // Jordhajen har slugt sin fjende og er væk.
+        if (e.engangs) f.liv = 0;
       }
       return;
     }

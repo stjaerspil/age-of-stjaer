@@ -94,6 +94,10 @@ export interface Evne {
   lager?: boolean;
   /** Holdets hjerte: vælter alle hjerter, har holdet tabt. */
   hjerte?: boolean;
+  /** Kan ikke rammes og ses ikke som mål (jordhajen under jorden). */
+  usaarlig?: boolean;
+  /** Er væk efter sit første slag (jordhajen sluger én fjende). */
+  engangs?: boolean;
   samler?(tal: EvneTal): { baerer: number; tid: number };
   bygger?(tal: EvneTal): { fart: number };
   /** Navnene på de figurer, bygningen laver. */
@@ -143,6 +147,8 @@ export interface Egenskaber {
   husly: number;
   lager: boolean;
   hjerte: boolean;
+  usaarlig?: boolean;
+  engangs?: boolean;
   samler?: { baerer: number; tid: number };
   bygger?: { fart: number };
   laver: string[];
@@ -199,6 +205,8 @@ export class Katalog {
       if (evne.husly) e.husly += evne.husly(tal);
       if (evne.lager) e.lager = true;
       if (evne.hjerte) e.hjerte = true;
+      if (evne.usaarlig) e.usaarlig = true;
+      if (evne.engangs) e.engangs = true;
       if (evne.samler) e.samler = evne.samler(tal);
       if (evne.bygger) e.bygger = evne.bygger(tal);
       if (evne.laver) e.laver.push(...evne.laver(tal));

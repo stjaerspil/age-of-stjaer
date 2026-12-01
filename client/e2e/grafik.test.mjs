@@ -533,6 +533,36 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6p: jordhajen og lavabamsen er tegnet, og jordhajen sluger en trold', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const navn of ['jordhaj', 'lavabamse']) for (const fil of ['staa', 'gaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+      await page.evaluate(() => window.aos.zoom(2));
+      const s = await page.evaluate(([k, r]) => {
+        const haj = window.aos.skab('jordhaj', 0, k + 4, r + 1);
+        const bamse = window.aos.skab('lavabamse', 0, k + 4, r + 3);
+        const trold = window.aos.skab('trold', 1, k + 9, r + 1);
+        window.aos.spol(0.5);
+        return { haj, bamse, trold };
+      }, [k, r]);
+      assert.ok(s.haj !== null && s.bamse !== null && s.trold !== null, 'kunne skabes');
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6p-jordhaj-lavabamse-ipad');
+      const efter = await page.evaluate(([haj, trold]) => {
+        window.aos.spol(6);
+        const f = window.aos.spil().figurer;
+        return { haj: f.some((x) => x.id === haj), trold: f.some((x) => x.id === trold) };
+      }, [s.haj, s.trold]);
+      assert.deepEqual(efter, { haj: false, trold: false }, 'jordhajen slugte ikke trolden');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
