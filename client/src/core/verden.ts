@@ -598,7 +598,7 @@ export class Verden {
       case 'hvil': {
         if (!e.angreb) return;
         const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
-        const m = this.findFjende(f, syn, true, this.ikkeOpgivet(f, dt));
+        const m = this.findFjende(f, syn, angriberBygninger(e), this.ikkeOpgivet(f, dt));
         if (m) f.ordre = { t: 'angrib', maal: m.id, selv: true };
         return;
       }
@@ -633,7 +633,7 @@ export class Verden {
   private gaa(f: Figur, o: Extract<Ordre, { t: 'gaa' }>, e: Egenskaber, dt: number): void {
     if (o.jagt && e.angreb) {
       const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
-      const m = this.findFjende(f, syn, true, this.ikkeOpgivet(f, dt));
+      const m = this.findFjende(f, syn, angriberBygninger(e), this.ikkeOpgivet(f, dt));
       if (m) {
         this.saetOrdre(f, { t: 'angrib', maal: m.id, selv: true, derefter: kortOrdre(o) });
         return;
@@ -1056,4 +1056,12 @@ function kortOrdre(o: Ordre, dybde = 3): Ordre {
 function klem(x: number | undefined, min: number, maks: number, standard: number): number {
   if (x === undefined || !Number.isFinite(x)) return standard;
   return Math.round(Math.max(min, Math.min(maks, x)));
+}
+
+/**
+ * Går en figur selv efter fjendens bygninger? Ikke hvis den næsten intet gør ved dem (fx ørnen),
+ * for så står den bare og bliver skudt. Barnet kan stadig sende den mod en bygning.
+ */
+export function angriberBygninger(e: Egenskaber): boolean {
+  return (e.angreb?.modBygning ?? 1) >= 0.5;
 }

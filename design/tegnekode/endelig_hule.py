@@ -252,10 +252,10 @@ def b_dyrehule(team="blue"):
 def tegn(skriv):
     skriv("bygninger/dyrehule", "dyrehule", b_dyrehule("blue"), (-80, -150, 160, 224))
     for navn, f, vb in [
-        ("elefant", u_elefant, (-56, -96, 144, 104)),
-        ("drage", u_drage, (-60, -110, 150, 116)),
-        ("abe", u_abe, (-40, -66, 90, 72)),
-        ("oern", u_oern, (-60, -116, 124, 122)),
+        ("elefant", u_elefant, (-56, -96, 144, 112)),
+        ("drage", u_drage, (-60, -110, 150, 120)),
+        ("abe", u_abe, (-40, -66, 90, 76)),
+        ("oern", u_oern, (-60, -116, 124, 124)),
     ]:
         m = "figurer/" + navn
         skriv(m, "staa", f(), vb)

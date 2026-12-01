@@ -3,7 +3,7 @@ import type { FigurData } from '../../../core/indhold';
 /** T-rex er stor og langsom, tåler meget og bider hårdt. */
 const trex: FigurData = {
   navn: 'trex',
-  liv: 520,
+  liv: 640,
   fart: 1.1,
   pris: { trae: 30, guld: 180 },
   traeningstid: 16,
