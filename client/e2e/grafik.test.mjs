@@ -414,6 +414,8 @@ describe('grafikstilen i spillet', () => {
         const taarn = window.aos.saet('udkigstaarn', 0, k + 5, r + 1);
         const ridder = window.aos.skab('ridder', 0, k + 3, r + 1);
         const trold = window.aos.skab('trold', 1, k + 12, r + 1);
+        // trolden er på vej mod borgen; en fjende, der bare står, får ikke klokken til at ringe
+        window.aos.flyt(trold, k + 5, r + 1);
         window.aos.spol(0.2);
         const f = window.aos.spil().figurer;
         return { taarn, ridder: f.find((x) => x.id === ridder), trold: f.find((x) => x.id === trold) };

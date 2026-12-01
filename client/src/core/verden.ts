@@ -477,6 +477,16 @@ export class Verden {
     for (const f of this.figurerMed(ids)) if (this.egenskaber(f).angreb && fjendtlige(f.hold, m.hold)) this.saetOrdre(f, { t: 'angrib', maal: maalId });
   }
 
+  /**
+   * Kald en figur til at angribe et mål og bagefter gøre `derefter` (fx gå tilbage til sin plads).
+   * Som når figuren selv får øje på målet, giver den hurtigt op, hvis målet ikke kan nås.
+   */
+  kald(f: Figur, maalId: number, derefter: Ordre): void {
+    const m = this.indeks.get(maalId);
+    if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold)) return;
+    this.saetOrdre(f, { t: 'angrib', maal: maalId, selv: true, derefter });
+  }
+
   /** Hent træ eller guld fra et tern. */
   saml(ids: Iterable<number>, kol: number, raek: number): void {
     if (!this.kort.indenfor(kol, raek) || !TERRAEN_REGLER[this.kort.hent(kol, raek)].ressource) return;

@@ -168,6 +168,7 @@ declare global {
       giv: (trae: number, guld: number) => void;
       saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
+      flyt: (id: number, kol: number, raek: number) => void;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
       grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[]; webgl: boolean };
     };
@@ -221,6 +222,8 @@ window.aos = {
   saet: (navn, hold, kol, raek) => spil?.v.saetBygning(navn, hold, kol, raek, true)?.id ?? null,
   // Til browsertestene: skab en figur på et tern.
   skab: (navn, hold, kol, raek) => spil?.v.skab(navn, hold, kol, raek)?.id ?? null,
+  // Til browsertestene: send en figur hen til et tern.
+  flyt: (id, kol, raek) => spil?.v.flyt([id], kol, raek),
   grafik: () => {
     const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
     const ark = navne.map((navn) => {
