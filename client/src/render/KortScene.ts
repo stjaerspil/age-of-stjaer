@@ -29,6 +29,24 @@ interface Bid {
   bund: number;
 }
 
+/**
+ * Byggemodus: én finger tegner (flytter skyggen eller trækker en mur), to fingre flytter og zoomer kortet.
+ * Punkterne er i verden, i designets pixel.
+ */
+export interface Tegner {
+  ned(wx: number, wy: number): void;
+  flyt(wx: number, wy: number): void;
+  op(wx: number, wy: number): void;
+  /** Fingeren blev til et knib (en finger mere), eller iPad tog den: intet bygges. */
+  annuller(): void;
+  /** Musen svæver over kortet uden at trykke (kun en hjælp på PC, aldrig nødvendig). */
+  svaev?(wx: number, wy: number): void;
+}
+
+/** Når fingeren tegner tæt på skærmens kant, glider kortet med (andel af skærmen, og fart i skærmpixel pr. sekund). */
+const KANT = 0.08;
+const KANT_FART = 600;
+
 /** Det, scenen fortæller omverdenen (main.ts og browsertestene). */
 export interface KortStatus {
   x: number;
@@ -56,6 +74,9 @@ export class KortScene extends Phaser.Scene {
   private bidder: Bid[] = [];
   private rammer = new Map<string, Ramme>();
   private markoer?: Phaser.GameObjects.Image;
+  /** Byggemodus (sat af spillet). Så tegner én finger, mens to fingre flytter kortet. */
+  tegner: Tegner | null = null;
+  private tegnFinger: { id: number; x: number; y: number } | null = null;
 
   constructor() {
     super('kort');
@@ -100,6 +121,8 @@ export class KortScene extends Phaser.Scene {
     // Scenen genstartes ved hver ny bane: lytteren må ikke blive hængende.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, nyStoerrelse));
 
+    this.tegner = null;
+    this.tegnFinger = null;
     this.lytTilFingre();
     this.opdaterKamera();
     this.game.events.emit('aos-ready');
@@ -107,6 +130,7 @@ export class KortScene extends Phaser.Scene {
 
   override update(_tid: number, delta: number): void {
     this.kamera.opdater(delta / 1000);
+    this.kantGlid(delta / 1000);
     this.opdaterKamera();
   }
 
@@ -144,18 +168,56 @@ export class KortScene extends Phaser.Scene {
       if (e.pointerType === 'mouse' && e.button !== 0) return; // kun venstre musetast
       canvas.setPointerCapture?.(e.pointerId);
       const p = punkt(e);
+      if (this.tegner && !this.tegnFinger && this.gester.antalFingre === 0) {
+        this.tegnFinger = { id: e.pointerId, x: p.x, y: p.y };
+        const w = this.kamera.tilVerden(p.x, p.y);
+        this.tegner.ned(w.x, w.y);
+        return;
+      }
+      if (this.tegnFinger && this.tegnFinger.id !== e.pointerId) {
+        // En finger mere: det er et knib. Tegningen droppes, og begge fingre flytter kortet.
+        const f = this.tegnFinger;
+        this.tegnFinger = null;
+        this.tegner?.annuller();
+        this.gester.ned(f.id, f.x, f.y, e.timeStamp);
+      }
       this.gester.ned(e.pointerId, p.x, p.y, e.timeStamp);
     };
     const flyt = (e: PointerEvent) => {
       const p = punkt(e);
+      if (this.tegnFinger?.id === e.pointerId) {
+        this.tegnFinger.x = p.x;
+        this.tegnFinger.y = p.y;
+        const w = this.kamera.tilVerden(p.x, p.y);
+        this.tegner?.flyt(w.x, w.y);
+        return;
+      }
+      if (this.tegner?.svaev && e.pointerType === 'mouse' && e.buttons === 0 && !this.tegnFinger) {
+        const w = this.kamera.tilVerden(p.x, p.y);
+        this.tegner.svaev(w.x, w.y);
+        return;
+      }
       this.gester.flyt(e.pointerId, p.x, p.y, e.timeStamp);
     };
     const op = (e: PointerEvent) => {
       const p = punkt(e);
+      if (this.tegnFinger?.id === e.pointerId) {
+        this.tegnFinger = null;
+        const w = this.kamera.tilVerden(p.x, p.y);
+        this.tegner?.op(w.x, w.y);
+        return;
+      }
       const slut = this.gester.op(e.pointerId, p.x, p.y, e.timeStamp);
       if (slut) this.tryk(slut.tryk.x, slut.tryk.y);
     };
-    const annuller = (e: PointerEvent) => this.gester.annuller(e.pointerId);
+    const annuller = (e: PointerEvent) => {
+      if (this.tegnFinger?.id === e.pointerId) {
+        this.tegnFinger = null;
+        this.tegner?.annuller();
+        return;
+      }
+      this.gester.annuller(e.pointerId);
+    };
     const hjul = (e: WheelEvent) => {
       e.preventDefault();
       const p = punkt(e);
@@ -176,6 +238,29 @@ export class KortScene extends Phaser.Scene {
       canvas.removeEventListener('lostpointercapture', annuller);
       canvas.removeEventListener('wheel', hjul);
     });
+  }
+
+  /** Slå byggemodus til eller fra. En finger, der er i gang med at tegne, glemmes. */
+  saetTegner(t: Tegner | null): void {
+    if (this.tegnFinger) this.tegner?.annuller();
+    this.tegnFinger = null;
+    this.tegner = t;
+  }
+
+  /** Tegner fingeren tæt på kanten, glider kortet med, så en lang mur kan trækkes ud over skærmen. */
+  private kantGlid(dt: number): void {
+    const f = this.tegnFinger;
+    if (!f || !this.tegner) return;
+    const b = this.kamera.bredde;
+    const h = this.kamera.hoejde;
+    const kant = Math.min(b, h) * KANT;
+    const fart = KANT_FART * this.dpr * Math.min(dt, 0.1);
+    const dx = f.x < kant ? fart : f.x > b - kant ? -fart : 0;
+    const dy = f.y < kant ? fart : f.y > h - kant ? -fart : 0;
+    if (dx === 0 && dy === 0) return;
+    this.kamera.flyt(dx, dy);
+    const w = this.kamera.tilVerden(f.x, f.y);
+    this.tegner.flyt(w.x, w.y);
   }
 
   /** Man kan altid zoome så langt ud, at hele kortet kan ses, men aldrig længere ud end MIN_ZOOM, hvis det er nok. */

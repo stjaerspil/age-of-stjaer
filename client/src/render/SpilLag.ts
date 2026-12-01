@@ -67,6 +67,9 @@ export class SpilLag {
   private readonly ringe: Phaser.GameObjects.Graphics;
   private readonly liv: Phaser.GameObjects.Graphics;
   private vendt = new Map<number, boolean>();
+  /** Byggeriets skygge: grønne og røde tern og en gennemsigtig tegning af bygningen. */
+  private readonly skyggeTern: Phaser.GameObjects.Graphics;
+  private readonly skyggeBilleder: Phaser.GameObjects.Image[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -74,6 +77,44 @@ export class SpilLag {
   ) {
     this.ringe = scene.add.graphics().setDepth(DYBDE.ring).setScale(SKALA);
     this.liv = scene.add.graphics().setDepth(DYBDE.liv).setScale(SKALA);
+    this.skyggeTern = scene.add.graphics().setDepth(DYBDE.ring).setScale(SKALA);
+  }
+
+  /**
+   * Vis, hvor en bygning kommer til at stå: grønt, hvor der er plads (og råd), rødt, hvor der ikke er.
+   * Tom liste skjuler skyggen.
+   */
+  skygge(navn: string, s: number, grunde: { kol: number; raek: number; ok: boolean }[]): void {
+    const g = this.skyggeTern;
+    g.clear();
+    grunde.forEach((t, i) => {
+      g.fillStyle(t.ok ? 0x57d163 : 0xff5a4a, 0.5);
+      g.lineStyle(3, t.ok ? 0x2e9e4f : 0xd64032, 1);
+      const a = tileToScreen(t.kol - 0.5, t.raek - 0.5);
+      const pts = [a, tileToScreen(t.kol + s - 0.5, t.raek - 0.5), tileToScreen(t.kol + s - 0.5, t.raek + s - 0.5), tileToScreen(t.kol - 0.5, t.raek + s - 0.5)];
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
+      g.closePath();
+      g.fillPath();
+      g.strokePath();
+      let b = this.skyggeBilleder[i];
+      const tegning = 'byg-' + (navn === 'mur' ? 'mur-x' : BYGNINGER[navn] ? navn : s === 2 ? 'kaserne' : 'hus');
+      if (!b) {
+        b = this.scene.add.image(0, 0, tegning);
+        this.skyggeBilleder.push(b);
+      }
+      b.setTexture(tegning).setVisible(true);
+      const ts = BYGNINGER[tegning.slice(4)] ?? s;
+      const w = ts * 64 + 2 * BYG_PAD;
+      const h = ts * 32 + BYG_TOP + 20;
+      b.setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h);
+      b.setScale(s / ts / OPL);
+      b.setPosition(a.x * SKALA, a.y * SKALA);
+      b.setDepth(DYBDE.ting + t.kol + t.raek + s + 0.5);
+      b.setAlpha(0.6).setTint(t.ok ? 0xc8ffc8 : 0xff8080);
+    });
+    for (let i = grunde.length; i < this.skyggeBilleder.length; i++) this.skyggeBilleder[i].setVisible(false);
   }
 
   /** Kaldes lige før et trin i verden: husk, hvor figurerne står. */
@@ -225,5 +266,7 @@ export class SpilLag {
     this.sprites.clear();
     this.ringe.destroy();
     this.liv.destroy();
+    this.skyggeTern.destroy();
+    for (const b of this.skyggeBilleder) b.destroy();
   }
 }

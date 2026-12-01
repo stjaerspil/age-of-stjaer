@@ -142,3 +142,68 @@ describe('Styring: ALLE og grupper', () => {
     expect(s.grupper[0]).toEqual([b.id]);
   });
 });
+
+describe('Styring: byggeri', () => {
+  it('grunden lægges under fingeren, og en 2x2-bygning midt under den', () => {
+    const { s } = spil();
+    expect(s.grund('hus', ...tern(10, 10))).toEqual([10, 10]);
+    const p = tileToScreen(10.5, 10.5);
+    expect(s.grund('kaserne', p.x, p.y)).toEqual([10, 10]);
+  });
+
+  it('skyggen er grøn på græs og rød på skov, på andre bygninger og uden råd', () => {
+    const { v, s } = spil();
+    expect(s.kanBygge('hus', 10, 10)).toBe(true);
+    expect(s.kanBygge('hus', 12, 3), 'skov').toBe(false);
+    expect(s.kanBygge('hus', 2, 2), 'borgen står der').toBe(false);
+    v.t.ressourcer[0] = { trae: 0, guld: 0 };
+    expect(s.kanBygge('hus', 10, 10), 'ingen råd').toBe(false);
+  });
+
+  it('byg sender en arbejder, og huset bliver færdigt', () => {
+    const { v, s } = spil();
+    v.skab('arbejder', 0, 6, 6);
+    const b = s.byg('hus', 10, 10);
+    expect(typeof b).toBe('object');
+    v.koer(40);
+    expect(v.bygningPaa(10, 10)?.faerdig).toBe(true);
+  });
+
+  it('en trukket linje går tern for tern, også på skrå', () => {
+    expect(Styring.linje([0, 0], [3, 0])).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]]);
+    expect(Styring.linje([0, 0], [2, 2])).toEqual([[0, 0], [1, 1], [2, 2]]);
+    expect(Styring.linje([5, 5], [5, 5])).toEqual([[5, 5]]);
+  });
+
+  it('en trukket mur er rød, hvor der ikke er plads eller råd, og bygges af én arbejder', () => {
+    const { v, s } = spil();
+    v.t.ressourcer[0] = { trae: 30, guld: 0 };
+    const skygge = s.linjeSkygge('mur', Styring.linje([10, 3], [14, 3]));
+    expect(skygge.map((t) => t.ok), 'skov i (12, 3), og råd til tre').toEqual([true, true, false, true, false]);
+    const a = v.skab('arbejder', 0, 8, 8)!;
+    v.t.ressourcer[0] = { trae: 100, guld: 0 };
+    expect(s.bygLinje('mur', Styring.linje([8, 10], [12, 10]))).toBe(5);
+    expect(v.figurer.filter((f) => f.ordre.t === 'byg')).toEqual([a]);
+    v.koer(90);
+    expect([8, 9, 10, 11, 12].every((k) => v.bygningPaa(k, 10)?.faerdig)).toBe(true);
+  });
+
+  it('en voldgrav trækkes som en mur', () => {
+    const { v, s } = spil();
+    v.skab('arbejder', 0, 8, 8);
+    expect(s.bygLinje('voldgrav', Styring.linje([8, 12], [10, 12]))).toBe(3);
+  });
+
+  it('en valgt bygning kan fjernes, men ikke borgen', () => {
+    const { v, s } = spil();
+    const hus = v.saetBygning('hus', 0, 10, 10, true)!;
+    s.valgtBygning = v.bygninger[0].id;
+    expect(s.kanFjernes()).toBe(false);
+    expect(s.fjern()).toBe(false);
+    s.valgtBygning = hus.id;
+    expect(s.kanFjernes()).toBe(true);
+    expect(s.fjern()).toBe(true);
+    v.trin();
+    expect(v.bygningPaa(10, 10)).toBeUndefined();
+  });
+});

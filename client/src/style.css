@@ -437,7 +437,8 @@ body {
     width: 84px;
     height: 110px;
   }
-  .bt img.pic {
+  .pic-boks,
+  .pic-boks img {
     width: 70px;
     height: 64px;
   }
@@ -479,9 +480,7 @@ body {
 img.fig {
   transform: scale(1.7) translateY(-6%);
 }
-.bt img.pic.fig {
-  transform: scale(1.5) translateY(-2%);
-}
+
 .firkant,
 .bt {
   overflow: hidden;
@@ -490,4 +489,45 @@ img.fig {
 .bt .maerkat {
   right: 2px;
   top: 2px;
+}
+
+/* Byggeri: knappen med arbejderen er gul, som i designet. */
+.byg-knap {
+  background: var(--gul);
+}
+.bt.on {
+  background: var(--gul);
+  border-color: var(--blaa);
+}
+/* Bygningernes tegninger har plads til tårne over sig. På knapperne forstørres selve bygningen. */
+.pic-boks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 78px;
+  overflow: hidden;
+  flex: none;
+}
+.pic-boks img {
+  width: 84px;
+  height: 78px;
+  object-fit: contain;
+}
+.pic-boks img.fig {
+  transform: scale(1.5) translateY(-4%);
+}
+.pic-boks img.bygpic {
+  transform: scale(1.6) translateY(-16%);
+}
+/* To priser (træ og guld) på én knap: lidt mindre tal, så de kan være der. */
+.pris:has(.pris-del + .pris-del) {
+  gap: 3px;
+}
+.pris:has(.pris-del + .pris-del) .pris-del {
+  font-size: 16px;
+}
+.pris:has(.pris-del + .pris-del) .pris-del img {
+  width: 17px;
+  height: 17px;
 }

@@ -399,3 +399,24 @@ describe('Rettelser fra review 2', () => {
     expect(borg.liv).toBeLessThan(borg.maksLiv);
   });
 });
+
+describe('Mure i en lang række', () => {
+  it('én arbejder bygger alle fundamenterne i en mur, det ene efter det andet', () => {
+    const v = sandkasse();
+    const a = skabt(v, 'arbejder', 0, 8, 8);
+    const mure = [10, 11, 12, 13].map((k) => v.byg(0, 'mur', k, 10, [a.id]) as Bygning);
+    expect(mure.every((m) => typeof m === 'object')).toBe(true);
+    v.koer(60);
+    expect(mure.every((m) => m.faerdig)).toBe(true);
+  });
+
+  it('arbejderen går tilbage til træet bagefter', () => {
+    const v = sandkasse(['', '', '', '', '', '', '', '........T']);
+    const a = skabt(v, 'arbejder', 0, 6, 6);
+    v.saml([a.id], 8, 7);
+    v.byg(0, 'mur', 10, 10, [a.id]);
+    v.byg(0, 'mur', 11, 10, [a.id]);
+    v.koer(30);
+    expect(['saml', 'aflever']).toContain(a.ordre.t);
+  });
+});
