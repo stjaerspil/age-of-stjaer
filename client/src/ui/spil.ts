@@ -127,6 +127,7 @@ export class Spil {
             menu: () => ({ aaben: this.bygAaben, valgt: this.bygValgt, skygge: this.fingerNede || this.traekkes() ? null : (this.skyggeTern[0] ?? null) }),
             tilSide: (wx, wy) => this.scene.tilSide(wx, wy),
             kanBygge: (navn, k, r) => this.styring.kanBygge(navn, k, r),
+            vis: (wx, wy) => this.scene.kamera.centrer(wx, wy),
           },
           this.hud.rod,
         )

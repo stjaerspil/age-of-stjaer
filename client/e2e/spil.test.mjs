@@ -127,7 +127,8 @@ describe('den guidede første bane', () => {
     const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
       const skridt = async () => (await spil(page)).guide;
-      assert.equal(await skridt(), 'arbejder');
+      assert.equal(await skridt(), 'trae');
+      assert.ok(await page.locator('.guide-haand').isVisible(), 'hånden peger på en arbejder');
       await screenshot(page, 'guide-arbejder-ipad');
       const set = [];
       for (let i = 0; i < 60 && (await skridt()); i++) {
@@ -135,11 +136,17 @@ describe('den guidede første bane', () => {
         if (!set.includes(navn)) set.push(navn);
         const haand = page.locator('.guide-haand');
         if (!(await haand.isVisible())) {
-          // målet er ikke på skærmen endnu (fx en kaserne, der bygges, eller en ridder, der trænes): lad tiden gå
-          await page.evaluate(() => window.aos.spol(5));
+          // ingen hånd: der mangler træ, eller en ridder trænes. Lad tiden gå.
+          await page.evaluate(() => {
+            window.aos.giv(60, 30);
+            window.aos.spol(5);
+          });
           continue;
         }
-        if (navn === 'hus-hammer') await screenshot(page, 'guide-hammer-ipad');
+        if (navn === 'kaserne' && !set.includes('kaserne-skaermbillede')) {
+          set.push('kaserne-skaermbillede');
+          await screenshot(page, 'guide-kaserne-ipad');
+        }
         // fingerspidsen: hånden er 96 x 96 med spidsen 54 inde og 78 nede (minus hoppet)
         const b = await haand.boundingBox();
         await f.tryk(b.x + 54, b.y + 84);
@@ -153,8 +160,9 @@ describe('den guidede første bane', () => {
         }
       }
       assert.equal(await skridt(), null, `guiden blev færdig: ${set.join(', ')}`);
-      for (const s of ['trae', 'hus-hammer', 'kaserne-hammer', 'kaserne-ridder', 'alle', 'angrib']) assert.ok(set.includes(s), `skridtet ${s}`);
+      for (const s of ['trae', 'hus', 'kaserne', 'ridder', 'angrib']) assert.ok(set.includes(s), `skridtet ${s}`);
       assert.ok((await spil(page)).figurer.some((x) => x.navn === 'ridder' && x.hold === 0 && x.ordre === 'angrib'));
+      await screenshot(page, 'guide-angrib-ipad');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

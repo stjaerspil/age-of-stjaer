@@ -4,7 +4,7 @@
  * der siger, hvornår det er gjort. Så går hånden videre til næste skridt. Er målet ikke på skærmen
  * (fx en knap, der er skjult, fordi barnet har åbnet noget andet), skjules hånden, til det er der igen.
  *
- * Skridtene: vælg en arbejder, send den efter træ, byg et hus (byg, huset, jorden, hammeren), byg en kaserne,
+ * Skridtene: send en arbejder efter træ, byg et hus (byg, huset, jorden, hammeren), byg en kaserne,
  * lav en ridder, vælg ALLE og send dem mod fjendens borg.
  */
 import { SPILLER } from '../core/indhold';
@@ -24,9 +24,12 @@ export interface GuideSpil {
   /** Et punkt i verden (designets pixel) som et punkt i spillets lag (CSS-pixel). */
   tilSide(wx: number, wy: number): { x: number; y: number };
   kanBygge(navn: string, kol: number, raek: number): boolean;
+  /** Flyt kortet, så punktet (designets pixel) er midt på skærmen. */
+  vis(wx: number, wy: number): void;
 }
 
-type Maal = { knap: string } | { verden: { x: number; y: number } } | null;
+/** Målet: en knap, eller et punkt på kortet. Med `vis` flyttes kortet derhen, hvis det ikke kan ses. */
+type Maal = { knap: string } | { verden: { x: number; y: number }; vis?: boolean } | null;
 
 interface Skridt {
   navn: string;
@@ -72,93 +75,91 @@ function naermesteSkov(g: GuideSpil, x: number, y: number): Tern | null {
   return bedst;
 }
 
-/** Byg en bygning: åbn menuen, vælg den, tryk på jorden og så hammeren. Fire skridt. */
-function bygSkridt(navn: string): Skridt[] {
-  const bygget = (g: GuideSpil) => egne(g, navn).length > 0;
-  let sted: Tern | null = null;
-  return [
-    { navn: `${navn}-menu`, maal: () => ({ knap: 'byg' }), gjort: (g) => g.menu().aaben || bygget(g) },
-    { navn: `${navn}-vaelg`, maal: () => ({ knap: `byg-${navn}` }), gjort: (g) => g.menu().valgt === navn || bygget(g) },
-    {
-      navn: `${navn}-jord`,
-      maal: (g) => {
-        if (!sted || !g.v.kanPlacere(navn, sted[0], sted[1])) sted = plads(g, navn);
-        const s = g.v.katalog.bygninger.get(navn)?.stoerrelse ?? 1;
-        return sted ? { verden: midte(sted[0], sted[1], s) } : null;
-      },
-      gjort: (g) => {
-        const m = g.menu();
-        return (m.valgt === navn && !!m.skygge && g.kanBygge(navn, m.skygge[0], m.skygge[1])) || bygget(g);
-      },
-    },
-    { navn: `${navn}-hammer`, maal: () => ({ knap: 'hammer' }), gjort: bygget },
-  ];
+/**
+ * Hvor hånden skal pege for at komme et skridt nærmere en bygning, uanset hvad barnet har trykket på:
+ * væk fra en valgt bygning, åbn menuen, vælg bygningen, tryk på jorden, og så hammeren.
+ * Er der ikke råd endnu, peger hånden ingen steder (arbejderne samler imens).
+ */
+function bygMaal(g: GuideSpil, navn: string, sted: { t: Tern | null }): Maal {
+  const d = g.v.katalog.bygninger.get(navn);
+  if (!d || !g.v.kanBetale(SPILLER, d.pris)) return null;
+  const m = g.menu();
+  if (!m.aaben) return g.valgt().bygning !== null ? { knap: 'tilbage' } : { knap: 'byg' };
+  if (m.valgt !== navn) return { knap: `byg-${navn}` };
+  if (m.skygge && g.kanBygge(navn, m.skygge[0], m.skygge[1])) return { knap: 'hammer' };
+  if (!sted.t || !g.v.kanPlacere(navn, sted.t[0], sted.t[1])) sted.t = plads(g, navn);
+  return sted.t ? { verden: midte(sted.t[0], sted.t[1], d.stoerrelse) } : null;
 }
 
-/** Vælg en bygning og lav en figur i den. */
-function lavSkridt(bygning: string, figur: string): Skridt[] {
-  const lavet = (g: GuideSpil) =>
-    g.v.figurer.some((f) => f.hold === SPILLER && f.navn === figur) || egne(g, bygning).some((b) => b.koe.some((k) => k.figur === figur));
-  return [
-    {
-      navn: `${bygning}-find`,
-      maal: (g) => {
-        // Byggemenuen skal lukkes først, ellers kan bygningens knapper ikke ses.
-        if (g.menu().aaben) return { knap: 'byg-tilbage' };
-        const b = egne(g, bygning).find((x) => x.faerdig) ?? egne(g, bygning)[0];
-        return b ? { verden: midte(b.kol, b.raek, b.s) } : null;
-      },
-      gjort: (g) => {
-        const v = g.valgt().bygning;
-        return (!g.menu().aaben && v !== null && egne(g, bygning).some((b) => b.id === v && b.faerdig)) || lavet(g);
-      },
-    },
-    { navn: `${bygning}-${figur}`, maal: () => ({ knap: `laver-${figur}` }), gjort: lavet },
-  ];
+/** Luk det, der dækker bunden af skærmen (byggemenuen eller en valgt bygning), så ALLE og figurerne kan ses. */
+function ryd(g: GuideSpil): Maal {
+  if (g.menu().aaben) return { knap: 'byg-tilbage' };
+  if (g.valgt().bygning !== null) return { knap: 'tilbage' };
+  return null;
 }
 
+const egenFigur = (g: GuideSpil, id: number, test: (navn: string) => boolean) => {
+  const t = g.v.ting(id);
+  return !!t && t.slags === 'figur' && t.hold === SPILLER && test(t.navn);
+};
+
+/**
+ * Skridtene. Hvert skridt har et mål, der hele tiden regnes ud fra det, barnet ser lige nu, så hånden finder vej
+ * tilbage, hvis barnet har trykket på noget andet. Et skridt er gjort, når det, det skulle føre til, er sket.
+ */
 export function guideSkridt(): Skridt[] {
+  const husSted = { t: null as Tern | null };
+  const kaserneSted = { t: null as Tern | null };
+  const ridder = (g: GuideSpil) => g.v.figurer.some((f) => f.hold === SPILLER && f.navn === 'ridder');
   return [
-    {
-      navn: 'arbejder',
-      maal: (g) => {
-        const f = g.v.figurer.find((x) => x.hold === SPILLER && g.v.egenskaber(x).samler);
-        if (!f) return null;
-        const p = fodpunkt(f);
-        return { verden: { x: p.x, y: p.y - 20 } };
-      },
-      gjort: (g) => g.valgt().figurer.some((id) => g.v.ting(id)?.slags === 'figur' && g.v.egenskaber(g.v.ting(id)!).samler),
-    },
     {
       navn: 'trae',
       maal: (g) => {
-        const id = g.valgt().figurer[0];
-        const f = id !== undefined ? g.v.ting(id) : undefined;
+        const r = ryd(g);
+        if (r) return r;
+        const id = g.valgt().figurer.find((x) => egenFigur(g, x, (n) => !!g.v.egenskaber(n).samler));
+        const f = id !== undefined ? g.v.ting(id) : g.v.figurer.find((x) => x.hold === SPILLER && g.v.egenskaber(x).samler);
         if (!f || f.slags !== 'figur') return null;
+        if (id === undefined) {
+          // først en arbejder
+          const p = fodpunkt(f);
+          return { verden: { x: p.x, y: p.y - 20 } };
+        }
         const t = naermesteSkov(g, f.x, f.y);
         return t ? { verden: midte(t[0], t[1]) } : null;
       },
       gjort: (g) => g.v.figurer.some((f) => f.hold === SPILLER && (f.ordre.t === 'saml' || f.ordre.t === 'aflever' || !!f.last)),
     },
-    ...bygSkridt('hus'),
-    ...bygSkridt('kaserne'),
-    ...lavSkridt('kaserne', 'ridder'),
+    { navn: 'hus', maal: (g) => bygMaal(g, 'hus', husSted), gjort: (g) => egne(g, 'hus').length > 0 },
+    { navn: 'kaserne', maal: (g) => bygMaal(g, 'kaserne', kaserneSted), gjort: (g) => egne(g, 'kaserne').length > 0 },
     {
-      navn: 'alle',
+      navn: 'ridder',
       maal: (g) => {
-        // Først når ridderen er færdig. Er en bygning valgt, skal den væk først, så ALLE kan ses.
-        if (!g.v.figurer.some((f) => f.hold === SPILLER && f.navn === 'ridder')) return null;
-        return g.valgt().bygning !== null ? { knap: 'tilbage' } : { knap: 'alle' };
+        // Er kasernen revet ned, bygges en ny.
+        if (egne(g, 'kaserne').length === 0) return bygMaal(g, 'kaserne', kaserneSted);
+        if (g.menu().aaben) return { knap: 'byg-tilbage' };
+        const valgt = g.valgt().bygning;
+        const kaserne = egne(g, 'kaserne').find((b) => b.id === valgt);
+        if (kaserne) return kaserne.faerdig && g.v.kanBetale(SPILLER, g.v.katalog.figurer.get('ridder')!.pris) ? { knap: 'laver-ridder' } : null;
+        if (valgt !== null) return { knap: 'tilbage' };
+        const b = egne(g, 'kaserne').find((x) => x.faerdig) ?? egne(g, 'kaserne')[0];
+        return { verden: midte(b.kol, b.raek, b.s) };
       },
-      gjort: (g) => g.valgt().figurer.some((id) => g.v.ting(id)?.slags === 'figur' && (g.v.ting(id) as { navn: string }).navn === 'ridder'),
+      gjort: (g) => ridder(g) || egne(g, 'kaserne').some((b) => b.koe.some((k) => k.figur === 'ridder')),
     },
     {
       navn: 'angrib',
       maal: (g) => {
+        // først når ridderen er færdig
+        if (!ridder(g)) return null;
+        const r = ryd(g);
+        if (r) return r;
+        if (!g.valgt().figurer.some((id) => egenFigur(g, id, (n) => n === 'ridder'))) return { knap: 'alle' };
         const b = g.v.bygninger.find((x) => x.hold !== SPILLER && g.v.egenskaber(x).hjerte && x.liv > 0);
-        return b ? { verden: midte(b.kol, b.raek, b.s) } : null;
+        return b ? { verden: midte(b.kol, b.raek, b.s), vis: true } : null;
       },
-      gjort: (g) => g.v.figurer.some((f) => f.hold === SPILLER && f.ordre.t === 'angrib'),
+      // Barnet har selv sendt en ridder mod fjenden (ikke en ridder, der selv har fået øje på en fjende).
+      gjort: (g) => g.v.figurer.some((f) => f.hold === SPILLER && f.navn === 'ridder' && f.ordre.t === 'angrib' && !f.ordre.selv),
     },
   ];
 }
@@ -167,6 +168,11 @@ export class Guide {
   readonly haand: HTMLElement;
   private nr = 0;
   private readonly skridt = guideSkridt();
+  /** Lagets størrelse, læst kun når vinduet ændrer sig (ikke i hvert billede). */
+  private stoerrelse = { b: 0, h: 0 };
+  private readonly maal = () => (this.stoerrelse = { b: this.lag.clientWidth, h: this.lag.clientHeight });
+  /** Skridt, hvor kortet allerede er flyttet hen til målet (det sker kun én gang, så barnet selv kan flytte det). */
+  private readonly vist = new Set<string>();
 
   constructor(
     private readonly g: GuideSpil,
@@ -175,6 +181,8 @@ export class Guide {
     this.haand = el('div', 'guide-haand', billede(ikon('haand')));
     this.haand.hidden = true;
     lag.append(this.haand);
+    this.maal();
+    window.addEventListener('resize', this.maal);
   }
 
   /** Skridtet, guiden er nået til (til tests). Efter det sidste er guiden færdig. */
@@ -186,10 +194,17 @@ export class Guide {
   opdater(): void {
     while (this.nr < this.skridt.length && this.skridt[this.nr].gjort(this.g)) this.nr++;
     const s = this.skridt[this.nr];
-    const p = s ? this.punkt(s.maal(this.g)) : null;
-    const b = this.lag.clientWidth;
-    const h = this.lag.clientHeight;
-    const synlig = !!p && p.x >= 0 && p.y >= 0 && p.x <= b && p.y <= h;
+    const m = s ? s.maal(this.g) : null;
+    let p = this.punkt(m);
+    const { b, h } = this.stoerrelse;
+    const inde = (q: { x: number; y: number } | null) => !!q && q.x >= 0 && q.y >= 0 && q.x <= b && q.y <= h;
+    if (s && m && 'verden' in m && m.vis && !inde(p) && !this.vist.has(s.navn)) {
+      // Målet er langt væk (fx fjendens borg): kortet flyttes derhen én gang.
+      this.vist.add(s.navn);
+      this.g.vis(m.verden.x, m.verden.y);
+      p = this.punkt(m);
+    }
+    const synlig = inde(p);
     this.haand.hidden = !synlig;
     if (!p || !synlig) return;
     // Hånden står over målet, med fingerspidsen på det.
@@ -208,6 +223,7 @@ export class Guide {
   }
 
   luk(): void {
+    window.removeEventListener('resize', this.maal);
     this.haand.remove();
   }
 }
