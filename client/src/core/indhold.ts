@@ -102,6 +102,8 @@ export interface Evne {
   boss?(tal: EvneTal): string;
   /** Et marked: giv så meget af det ene for at få så meget af det andet. */
   marked?(tal: EvneTal): { give: number; faa: number };
+  /** En trampolin: skyder egne figurer op til `raekkevidde` tern væk, hen over mure og vand. */
+  trampolin?(tal: EvneTal): { raekkevidde: number };
   /** Egen opførsel hvert trin. */
   trin?(v: Verden, ting: Bygning | Figur, tal: EvneTal, dt: number): void;
 }
@@ -148,6 +150,8 @@ export interface Egenskaber {
   boss?: string;
   /** Et marked, hvor træ og guld kan byttes. */
   marked?: { give: number; faa: number };
+  /** En trampolin, der skyder egne figurer hen over mure og vand. */
+  trampolin?: { raekkevidde: number };
   /** Evner med egen opførsel. */
   medTrin: { evne: Evne; tal: EvneTal }[];
 }
@@ -200,6 +204,7 @@ export class Katalog {
       if (evne.laver) e.laver.push(...evne.laver(tal));
       if (evne.boss) e.boss = evne.boss(tal);
       if (evne.marked) e.marked = evne.marked(tal);
+      if (evne.trampolin) e.trampolin = evne.trampolin(tal);
       if (evne.trin) e.medTrin.push({ evne, tal });
     }
     this.cache.set(navn, e);

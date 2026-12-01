@@ -28,6 +28,10 @@ export const MAKS_KOE = 5;
 const GENNEM_PRIS = 12;
 /** Så tæt skal man være på en bygning (fra midten af figuren til bygningens kant) for at bygge eller aflevere. */
 const VED = 0.8;
+/** Trampolinen: højst så langt væk søges der efter en, sekunder op på den, og mindste tid i luften. */
+const HOP_SOEG = 40;
+const HOP_OP = 0.3;
+const HOP_LUFT = 1.2;
 /** Sekunder en figur lader et mål være, når den ikke kunne nå det. */
 const OPGIV_TID = 3;
 /** Opgivne mål huskes i figurens ure som "opgivet:<id>", så de kommer med, når spillet gemmes. */
@@ -47,7 +51,12 @@ export type Ordre =
   | { t: 'saml'; kol: number; raek: number; tid: number }
   /** Bær lasten hjem, og gå så tilbage til ternet. */
   | { t: 'aflever'; kol: number; raek: number }
-  | { t: 'byg'; maal: number; derefter?: Ordre };
+  | { t: 'byg'; maal: number; derefter?: Ordre }
+  /**
+   * Gå hen til en trampolin, og bliv skudt hen til ternet (kol, raek), så derefter kan klares. Mens figuren er i luften,
+   * står hoppets start (fra), trampolinens midte (midt) og tiden i luften (tid) i ordren.
+   */
+  | { t: 'hop'; trampolin: number; kol: number; raek: number; derefter: Ordre; fra?: [number, number]; midt?: [number, number]; tid?: number };
 
 export interface Figur {
   id: number;
@@ -102,6 +111,8 @@ export type Haendelse =
   | { t: 'klokke'; id: number; maal: number }
   /** En æselkaravane kom til markedet med en gave. */
   | { t: 'karavane'; id: number; trae: number; guld: number }
+  /** En figur (id) hopper fra en trampolin. */
+  | { t: 'hop'; id: number; trampolin: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
   | { t: 'tomt'; kol: number; raek: number }
   | { t: 'boelge'; hold: Hold; nr: number }
@@ -451,7 +462,8 @@ export class Verden {
     let bedst: Figur | undefined;
     let bd = Infinity;
     for (const f of this.t.figurer) {
-      if (f.hold !== hold || !this.egenskaber(f).bygger || f.ordre.t === 'byg') continue;
+      // En arbejder på vej over en trampolin forstyrres ikke.
+      if (f.hold !== hold || !this.egenskaber(f).bygger || f.ordre.t === 'byg' || f.ordre.t === 'hop') continue;
       // Ledige arbejdere først, så dem der samler.
       const d = Math.hypot(f.x - x, f.y - y) + (f.ordre.t === 'hvil' ? 0 : 1000);
       if (d < bd) {
@@ -466,7 +478,8 @@ export class Verden {
     const ud: Figur[] = [];
     for (const id of ids) {
       const f = this.indeks.get(id);
-      if (f?.slags === 'figur' && f.liv > 0) ud.push(f);
+      // En figur i luften over en trampolin kan ikke få en ny ordre, før den er landet.
+      if (f?.slags === 'figur' && f.liv > 0 && !this.iLuften(f)) ud.push(f);
     }
     return ud;
   }
@@ -500,7 +513,7 @@ export class Verden {
    */
   kald(f: Figur, maalId: number, derefter: Ordre): void {
     const m = this.indeks.get(maalId);
-    if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold)) return;
+    if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold) || this.iLuften(f)) return;
     this.saetOrdre(f, { t: 'angrib', maal: maalId, selv: true, derefter });
   }
 
@@ -641,6 +654,11 @@ export class Verden {
     for (const { evne, tal } of e.medTrin) evne.trin!(this, b, tal, dt);
   }
 
+  /** Er figuren i luften over en trampolin? */
+  iLuften(f: Figur): boolean {
+    return f.ordre.t === 'hop' && f.ordre.tid !== undefined;
+  }
+
   /** Lad en figur stå helt stille et antal sekunder (fx mens den klapper en kat). */
   staaStille(f: Figur, sekunder: number): void {
     f.ur.stilleTil = Math.max(f.ur.stilleTil ?? 0, this.t.tid + sekunder);
@@ -656,6 +674,8 @@ export class Verden {
     f.pause -= dt;
     f.stiUr -= dt;
     for (const { evne, tal } of e.medTrin) evne.trin!(this, f, tal, dt);
+    // Er den i luften over en trampolin, flyver den videre, uanset hvad.
+    if (f.ordre.t === 'hop' && this.iLuften(f)) return this.hopTrin(f, f.ordre, e, dt);
     // Står den stille (fx og klapper en kat), går og slås den ikke, men dens egne evner (fx at hele) virker stadig.
     if (this.staarStille(f)) return;
     const o = f.ordre;
@@ -677,6 +697,8 @@ export class Verden {
         return this.afleverTrin(f, o, e, dt);
       case 'byg':
         return this.bygTrin(f, o, e, dt);
+      case 'hop':
+        return this.hopTrin(f, o, e, dt);
     }
   }
 
@@ -712,7 +734,11 @@ export class Verden {
       return;
     }
     const svar = this.gaaMod(f, e, dt, ramt, o.kol + 0.5, o.raek + 0.5, !!e.angreb);
-    if (svar === 'umulig') f.ordre = { t: 'hvil' };
+    if (svar === 'umulig') {
+      const hop = this.findHop(f, e, o.kol + 0.5, o.raek + 0.5, kortOrdre(o));
+      if (hop) this.hopOrdre(f, hop);
+      else f.ordre = { t: 'hvil' };
+    }
     else if (typeof svar === 'object') {
       if (e.angreb) this.saetOrdre(f, { t: 'angrib', maal: svar.id, derefter: kortOrdre(o) });
       else f.ordre = { t: 'hvil' };
@@ -751,6 +777,9 @@ export class Verden {
     const my = m.slags === 'figur' ? m.y : m.raek + m.s / 2;
     const svar = this.gaaMod(f, e, dt, ramt, mx, my, true, raekkevidde, o.selv ? MAKS_SOEG_SELV : undefined);
     if (svar === 'umulig') {
+      // Har spilleren peget på målet, og er der en trampolin, hoppes der over.
+      const hop = o.selv ? null : this.findHop(f, e, mx, my, kortOrdre(o));
+      if (hop) return this.hopOrdre(f, hop);
       // Målet kan ikke nås (fx en fjende på en ø). Lad netop det mål være et stykke tid.
       this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
       f.ur[OPGIVET + m.id] = OPGIV_TID;
@@ -900,6 +929,134 @@ export class Verden {
       }
     }
     return bedst;
+  }
+
+  // ---------- Trampolin ----------
+
+  /**
+   * Find en trampolin, der kan skyde figuren tættere på (mx, my), som den ikke kan gå hen til. Figuren skal kunne gå
+   * hen til trampolinen, og landingsternet skal være et frit tern inden for trampolinens rækkevidde, der ligger tættere
+   * på målet end figuren (så den aldrig hopper frem og tilbage). Ligger målet på land, skal landingsternet ligge i samme
+   * område som målet, så figuren aldrig lander på en lille ø midt i floden og bliver stående der.
+   */
+  private findHop(f: Figur, e: Egenskaber, mx: number, my: number, derefter: Ordre): { ordre: Ordre; sti: Tern[] } | null {
+    if (e.bevaegelse.flyver) return null;
+    const n = this.kort.stoerrelse;
+    this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
+    const maalOmr = this.omraadeVed(Math.floor(mx), Math.floor(my));
+    const nu = Math.hypot(f.x - mx, f.y - my);
+    const mit = this.omr.nr[Math.floor(f.y) * n + Math.floor(f.x)];
+    const trampoliner = this.bygninger
+      .filter((b) => b.hold === f.hold && b.faerdig && b.liv > 0 && this.egenskaber(b).trampolin)
+      .map((b) => ({ b, d: Math.hypot(b.kol + b.s / 2 - f.x, b.raek + b.s / 2 - f.y) }))
+      .filter((x) => x.d <= HOP_SOEG)
+      .sort((a, c) => a.d - c.d)
+      .slice(0, 3);
+    for (const { b } of trampoliner) {
+      const R = this.egenskaber(b).trampolin!.raekkevidde;
+      const cx = b.kol + b.s / 2;
+      const cy = b.raek + b.s / 2;
+      let bedst: [number, number] | null = null;
+      let point = Infinity;
+      for (let r = Math.max(0, Math.floor(cy - R)); r <= Math.min(n - 1, Math.floor(cy + R)); r++) {
+        for (let k = Math.max(0, Math.floor(cx - R)); k <= Math.min(n - 1, Math.floor(cx + R)); k++) {
+          if (Math.hypot(k + 0.5 - cx, r + 0.5 - cy) > R || !this.kanBetraede(f, k, r)) continue;
+          const d = Math.hypot(k + 0.5 - mx, r + 0.5 - my);
+          if (d >= nu - 1) continue;
+          if (maalOmr >= 0 && this.omr.nr[r * n + k] !== maalOmr) continue;
+          if (d < point) [bedst, point] = [[k, r], d];
+        }
+      }
+      if (!bedst) continue;
+      const ved = this.vedTrampolin(b);
+      // Først et hurtigt tjek: står trampolinen i figurens område? Så søges hele kortet ikke igennem forgæves.
+      if (mit >= 0) {
+        let ok = false;
+        for (let r = b.raek - 1; r <= b.raek + b.s && !ok; r++) for (let k = b.kol - 1; k <= b.kol + b.s && !ok; k++) if (k >= 0 && r >= 0 && k < n && r < n && ved(k, r) && this.omr.nr[r * n + k] === mit) ok = true;
+        if (!ok) continue;
+      }
+      const sti = findSti({
+        n,
+        start: [Math.min(n - 1, Math.max(0, Math.floor(f.x))), Math.min(n - 1, Math.max(0, Math.floor(f.y)))],
+        pris: this.prisFor(f, e, false),
+        maal: ved,
+        skoen: (k, r) => Math.max(0, Math.hypot(k + 0.5 - cx, r + 0.5 - cy) - 1.5),
+      });
+      if (sti === null) continue;
+      return { ordre: { t: 'hop', trampolin: b.id, kol: bedst[0], raek: bedst[1], derefter }, sti };
+    }
+    return null;
+  }
+
+  /** Sæt hop-ordren, og brug den sti til trampolinen, der allerede er fundet. */
+  private hopOrdre(f: Figur, hop: { ordre: Ordre; sti: Tern[] }): void {
+    this.saetOrdre(f, hop.ordre);
+    f.sti = hop.sti;
+    f.stiUr = 1;
+  }
+
+  /** Området (fra omraader) ved ternet, eller ved et af naboternene, hvis ternet selv ikke kan betrædes (fx en bygning). */
+  private omraadeVed(kol: number, raek: number): number {
+    const n = this.kort.stoerrelse;
+    for (const [dk, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const k = kol + dk;
+      const r = raek + dr;
+      if (k < 0 || r < 0 || k >= n || r >= n) continue;
+      const o = this.omr!.nr[r * n + k];
+      if (o >= 0) return o;
+    }
+    return -1;
+  }
+
+  /** Ternene lige omkring trampolinen, hvor figuren står, når den hopper op. */
+  private vedTrampolin(b: Bygning): (k: number, r: number) => boolean {
+    return (k, r) => k >= b.kol - 1 && k <= b.kol + b.s && r >= b.raek - 1 && r <= b.raek + b.s && !(k >= b.kol && k < b.kol + b.s && r >= b.raek && r < b.raek + b.s);
+  }
+
+  private hopTrin(f: Figur, o: Extract<Ordre, { t: 'hop' }>, e: Egenskaber, dt: number): void {
+    if (o.tid === undefined) {
+      // På vej hen til trampolinen.
+      const b = this.indeks.get(o.trampolin);
+      if (!b || b.slags !== 'bygning' || b.liv <= 0 || !b.faerdig) return this.saetOrdre(f, { t: 'hvil' });
+      const ved = this.vedTrampolin(b);
+      if (f.sti.length === 0 && ved(Math.floor(f.x), Math.floor(f.y))) {
+        o.fra = [f.x, f.y];
+        o.midt = [b.kol + b.s / 2, b.raek + b.s / 2];
+        o.tid = 0;
+        f.ur.hoejde = 0;
+        this.haendelse({ t: 'hop', id: f.id, trampolin: b.id });
+        return;
+      }
+      const svar = this.gaaMod(f, e, dt, ved, b.kol + b.s / 2, b.raek + b.s / 2, false);
+      if (svar !== 'gaar') this.saetOrdre(f, { t: 'hvil' });
+      return;
+    }
+    // I luften: først op på trampolinen, så i en stor bue hen til landingsternet.
+    o.tid += dt;
+    const [fx, fy] = o.fra!;
+    const [cx, cy] = o.midt!;
+    const lx = o.kol + 0.5;
+    const ly = o.raek + 0.5;
+    if (o.tid < HOP_OP) {
+      const p = o.tid / HOP_OP;
+      f.x = fx + (cx - fx) * p;
+      f.y = fy + (cy - fy) * p;
+      f.ur.hoejde = 0.6 * Math.sin(Math.PI * p);
+      return;
+    }
+    const varighed = HOP_LUFT + Math.hypot(lx - cx, ly - cy) * 0.08;
+    const p = Math.min(1, (o.tid - HOP_OP) / varighed);
+    f.x = cx + (lx - cx) * p;
+    f.y = cy + (ly - cy) * p;
+    f.ur.hoejde = 4 * p * (1 - p) * Math.max(2, Math.hypot(lx - cx, ly - cy) * 0.45);
+    if (p < 1) return;
+    // Landet. Er der kommet en bygning på ternet imens, går den ud til det nærmeste frie tern.
+    delete f.ur.hoejde;
+    if (!this.kanBetraede(f, o.kol, o.raek)) {
+      const fri = udgangsTern(o.kol, o.raek, 1, this.kort.stoerrelse, this.omr ?? omraader(this.kort.stoerrelse, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa), (k, r) => this.kanBetraede(f, k, r));
+      if (fri) [f.x, f.y] = [fri[0] + 0.5, fri[1] + 0.5];
+    }
+    this.saetOrdre(f, o.derefter);
   }
 
   // ---------- Bevægelse ----------

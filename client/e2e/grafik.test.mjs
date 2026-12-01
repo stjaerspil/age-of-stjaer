@@ -489,6 +489,50 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6o: trampolinen skyder ridderen ud over murene', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/trampolin/trampolin'));
+      await page.evaluate(() => window.aos.zoom(2));
+      // en ring af mure med en trampolin og en ridder indeni; ridderen sendes ud. Alt i ét kald, så CI ikke kører videre imens.
+      const s = await page.evaluate(([k, r]) => {
+        let mure = 0;
+        for (let kk = k + 4; kk <= k + 8; kk++) for (let rr = r - 1; rr <= r + 3; rr++) {
+          if (kk > k + 4 && kk < k + 8 && rr > r - 1 && rr < r + 3) continue;
+          if (window.aos.saet('mur', 0, kk, rr) !== null) mure++;
+        }
+        const trampolin = window.aos.saet('trampolin', 0, k + 6, r + 1);
+        const ridder = window.aos.skab('ridder', 0, k + 5, r + 2);
+        window.aos.flyt(ridder, k + 12, r + 1);
+        let hoejest = 0;
+        for (let i = 0; i < 200; i++) {
+          window.aos.spol(0.1);
+          const f = window.aos.spil().figurer.find((x) => x.id === ridder);
+          hoejest = Math.max(hoejest, f.hoejde);
+          if (f.hoejde > 1.2) break;
+        }
+        return { mure, trampolin, ridder, hoejest };
+      }, [k, r]);
+      assert.equal(s.mure, 16, 'murene kunne ikke sættes');
+      assert.ok(s.trampolin !== null && s.ridder !== null, 'kunne sættes');
+      assert.ok(s.hoejest > 1.2, `ridderen hoppede ikke: ${s.hoejest}`);
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6o-trampolin-ipad');
+      // ridderen lander uden for murene
+      const ude = await page.evaluate((id) => {
+        window.aos.spol(6);
+        return window.aos.spil().figurer.find((x) => x.id === id);
+      }, s.ridder);
+      assert.ok(ude.x > k + 9, `ridderen kom ikke ud: ${ude.x}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
