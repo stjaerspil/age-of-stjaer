@@ -125,4 +125,40 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6d: dinoreden laver triceratops, T-rex og flyveøgle, og de går og slås', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const rede = await page.evaluate(([k, r]) => window.aos.saet('dinorede', 0, k + 3, r - 3), [k, r]);
+      assert.ok(rede !== null, 'dinoreden kunne sættes');
+      const ids = await page.evaluate(([k, r]) => {
+        const ud = [];
+        for (const [n, h, dk, dr] of [['triceratops', 0, 4, 0], ['trex', 0, 4, 2], ['flyveoegle', 0, 3, 3], ['fjenderidder', 1, 7, 0], ['trold', 1, 7, 2]]) {
+          ud.push(window.aos.skab(n, h, k + dk, r + dr));
+        }
+        return ud;
+      }, [k, r]);
+      for (const id of ids) assert.ok(id !== null, 'figuren kunne skabes');
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/dinorede/dinorede'));
+      for (const navn of ['triceratops', 'trex', 'flyveoegle']) {
+        for (const fil of ['staa', 'gaa-0', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+      }
+      // vælg reden med fingeren: strimlen viser de tre dinosaurer
+      const f = await fingre(page);
+      await trykPaaTern(page, f, k + 4, r - 2);
+      for (const navn of ['triceratops', 'trex', 'flyveoegle']) await page.waitForSelector(`[data-knap="laver-${navn}"]`, { state: 'visible', timeout: 5000 });
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6d-dinorede-ipad');
+      await page.evaluate(() => window.aos.spol(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6d-dinosaurer-ipad-kamp');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
 });

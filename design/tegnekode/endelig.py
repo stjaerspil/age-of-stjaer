@@ -419,6 +419,8 @@ def main():
     # resten af figurerne (fase 6)
     import endelig_figurer
     endelig_figurer.tegn(skriv)
+    import endelig_dyr
+    endelig_dyr.tegn(skriv)
 
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"
