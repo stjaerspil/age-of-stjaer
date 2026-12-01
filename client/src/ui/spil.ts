@@ -15,6 +15,7 @@ import { bygBillede, tegning } from './billeder';
 import { Styring, type TrykSvar } from './styring';
 import { Guide } from './guide';
 import { lydFor } from './lydvalg';
+import { visNyIAlbum } from './album';
 import type { Tern } from '../core/sti';
 import type { Tegner } from '../render/KortScene';
 
@@ -32,8 +33,8 @@ export interface SpilValg {
   slut?(resultat: Resultat): void;
   /** Vis den pegende hånd (den guidede første bane). */
   guide?: boolean;
-  /** Barnet har lavet en figur (til albummet). */
-  lavet?(navn: string): void;
+  /** Barnet har lavet en figur. Giver true, hvis den er ny i albummet. */
+  lavet?(navn: string): boolean;
 }
 
 export class Spil {
@@ -161,9 +162,8 @@ export class Spil {
   /** Talen siger, hvad en ting er, første gang barnet trykker på den i denne bane. */
   private readonly sagt = new Set<string>();
   private sigFoersteGang(navn: string): void {
-    if (this.sagt.has(navn)) return;
-    this.sagt.add(navn);
-    lyd.sig(navn);
+    // Kun et ord, der faktisk blev sagt, tæller (er lyden slukket, siges det næste gang).
+    if (!this.sagt.has(navn) && lyd.sig(navn)) this.sagt.add(navn);
   }
 
   private vaelgByg(navn: string): void {
@@ -352,7 +352,7 @@ export class Spil {
     for (const h of this.v.tagHaendelser()) {
       const l = lydFor(h, this.v);
       if (l) lyd.spil(l);
-      if (h.t === 'lavet' && h.hold === SPILLER) this.valg.lavet?.(h.navn);
+      if (h.t === 'lavet' && h.hold === SPILLER && this.valg.lavet?.(h.navn)) visNyIAlbum(this.hud.rod, h.navn);
       if (h.t === 'tomt') this.scene.tegnTernIgen(h.kol, h.raek);
       else if (h.t === 'slut') this.visSlut(h.resultat);
       else this.lag.vis(h);

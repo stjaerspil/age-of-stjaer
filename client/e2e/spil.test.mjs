@@ -374,6 +374,63 @@ describe('spillet med fingre på iPad', () => {
   });
 });
 
+describe('samlealbummet', () => {
+  it('en ny figur dukker op i spillet og i albummet, og et tryk på den siger navnet', async () => {
+    const { context, page, f, errors } = await bane('ipad', 'skoven-sandkasse');
+    try {
+      const s = await spil(page);
+      const borg = s.bygninger.find((b) => b.navn === 'borg');
+      await trykTern(page, f, borg.kol + 1, borg.raek + 1);
+      await trykKnap(page, f, 'laver-arbejder');
+      await page.evaluate(() => window.aos.spol(20));
+      await page.waitForSelector('.album-ny[data-figur="arbejder"]', { timeout: 5000 });
+      await screenshot(page, 'album-ny-figur-ipad');
+      const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:album')));
+      assert.deepEqual(gemt, ['arbejder']);
+      // Tilbage til startskærmen og ind i albummet.
+      await trykKnap(page, f, 'tilbage');
+      await trykKnap(page, f, 'pause');
+      await trykKnap(page, f, 'banevalg');
+      await page.waitForSelector('.start [data-knap="album"]');
+      await trykKnap(page, f, 'album');
+      await page.waitForSelector('.album[data-fundet="1"]');
+      assert.equal(await page.locator('.album-plads.fundet').count(), 1);
+      assert.ok((await page.locator('.album-plads').count()) >= 15, 'en plads til hver figur');
+      assert.match((await page.locator('.album').innerText()).trim(), /^1 \/ \d+$/, 'kun tal, ingen tekst');
+      for (const k of await page.locator('.album button:visible').all()) {
+        const b = await k.boundingBox();
+        assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: store knapper`);
+      }
+      await screenshot(page, 'album-ipad');
+      await trykKnap(page, f, 'album-arbejder');
+      assert.ok((await page.evaluate(() => window.aos.lyde())).includes('tale:arbejder'));
+      await trykKnap(page, f, 'album-tilbage');
+      assert.equal(await page.locator('.album').count(), 0);
+      assert.equal(await page.locator('.start').count(), 1);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('på telefon kan albummet ses, og pladserne er mindst 64 punkter', async () => {
+    const { context, page, errors } = await open(browser, 'telefon', '/');
+    try {
+      await page.waitForSelector('.start [data-knap="album"]', { timeout: 15000 });
+      await page.locator('[data-knap="album"]').click();
+      await page.waitForSelector('.album[data-fundet="0"]');
+      for (const k of await page.locator('.album button:visible').all()) {
+        const b = await k.boundingBox();
+        assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: store knapper`);
+      }
+      await screenshot(page, 'album-telefon');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('spillet på PC med mus og på telefon', () => {
   it('musen vælger og sender en figur', async () => {
     const { context, page, errors } = await open(browser, 'pc', '/?bane=skoven-sandkasse');

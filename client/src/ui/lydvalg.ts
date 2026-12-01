@@ -1,14 +1,15 @@
 /**
  * Hvilken lyd en hændelse i spillet giver. Ren logik uden browser, så den kan testes.
  *
- * Kun det, der angår barnet, larmer: egne bygninger og figurer, kampe med egne figurer, og fjendens bølger.
- * Kampe mellem fjender og dyr langt væk giver også lyd, for fjender er altid på hold mod barnet.
+ * Kun det, der angår barnet, larmer: egne bygninger, figurer, markeder, klokker og porte, og fjendens bølger.
+ * Kampe og puf giver altid lyd, for fjender kæmper kun mod barnet.
  */
 import { SPILLER } from '../core/indhold';
 import type { Haendelse, Verden } from '../core/verden';
 import { erLyd, type LydNavn } from './lyde';
 
 export function lydFor(h: Haendelse, v: Verden): LydNavn | null {
+  const egen = (id: number) => v.ting(id)?.hold === SPILLER;
   switch (h.t) {
     case 'bygget': {
       if (h.hold !== SPILLER) return null;
@@ -33,21 +34,21 @@ export function lydFor(h: Haendelse, v: Verden): LydNavn | null {
     case 'vaeltet':
       return 'bom';
     case 'heler':
-      return 'heler';
+      return egen(h.fra) ? 'heler' : null;
     case 'klokke':
-      return 'klokke';
+      return egen(h.id) ? 'klokke' : null;
     case 'boelge':
       return 'horn';
     case 'karavane':
-      return 'moent';
+      return egen(h.id) ? 'moent' : null;
     case 'hop':
-      return v.ting(h.id)?.hold === SPILLER ? 'boing' : null;
+      return egen(h.id) ? 'boing' : null;
     case 'greb':
-      return 'skrig';
+      return egen(h.id) ? 'skrig' : null;
     case 'port':
-      return 'port';
+      return egen(h.id) ? 'port' : null;
     case 'opgraderet':
-      return v.ting(h.id)?.hold === SPILLER ? 'bygget' : null;
+      return egen(h.id) ? 'bygget' : null;
     case 'slut':
       return h.resultat === 'vundet' ? 'vundet' : h.resultat === 'tabt' ? 'tabt' : null;
     default:

@@ -4,7 +4,7 @@
  *   En bane er låst (hængelås), til banen før den har mindst én stjerne.
  * - sværhedsgrad som én, to og tre stjerner (LET, NORMAL, SVÆR),
  * - FORTSÆT (borg og play), når der er et gemt spil, og en stor grøn SPIL-knap, der starter det valgte banekort,
- * - til højre sandkassen (uden fjender).
+ * - til højre sandkassen (uden fjender) og samlealbummet.
  *
  * Ingen tekst: billeder, stjerner og store knapper (mindst 64 punkter). Kun tryk, ingen hover.
  */
@@ -35,6 +35,8 @@ export interface StartHandlinger {
   spil(navn: string, svaerhed: Svaerhed): void;
   svaerhed(s: Svaerhed): void;
   fortsaet(): void;
+  /** Åbn samlealbummet. */
+  album(): void;
 }
 
 const TYPE_IKON: Record<string, string> = { 'vaelt-borgen': 'vaelt', 'hold-stand': 'holdstand', sandkasse: 'sandkasse' };
@@ -107,6 +109,14 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
       }),
     );
   }
+
+  side.append(
+    knap('start-sidekort', 'album', [billede(ikon('album'))], () => {
+      lyd.tryk();
+      lyd.sig('album');
+      h.album();
+    }),
+  );
 
   const rod = el(
     'div',

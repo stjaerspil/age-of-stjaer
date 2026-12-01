@@ -20,6 +20,8 @@ import { bygBillede } from './ui/billeder';
 import { browserStore } from './core/profil';
 import { erAaben, gemFremskridt, gemSpil, hentFremskridt, hentGemtSpil, sletGemtSpil, vundet } from './core/fremskridt';
 import { Verden } from './core/verden';
+import { albumFigurer, hentAlbum, tilAlbum } from './core/album';
+import { visAlbum } from './ui/album';
 import type { Resultat, Svaerhed } from './core/indhold';
 
 // Safari må ikke zoome hele siden (knib eller dobbelttryk) eller vise sin egen menu. Kortet zoomer selv.
@@ -155,6 +157,7 @@ function visBaner(): void {
     scene().scene.restart();
   }
   banevalg?.remove();
+  stage.querySelector('.album')?.remove();
   const f = hentFremskridt(lager, spiller());
   const navne = medFjender.map((b) => b.navn);
   const startBaner: StartBane[] = medFjender.map((b, i) => {
@@ -169,6 +172,8 @@ function visBaner(): void {
       spil: (navn, s) => startBane(navn, s),
       svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
       fortsaet,
+      album: () =>
+        visAlbum(stage, { figurer: albumFigurer(katalog), fundet: hentAlbum(lager, spiller()), lydFor: (n) => katalog.figurer.get(n)?.lyd }, () => undefined),
     },
   );
 }
@@ -215,6 +220,7 @@ function startVerden(navn: string, verden: Verden): void {
         tilBanevalg: visBaner,
         igen: () => startBane(navn, verden.t.svaerhed),
         slut: (r) => slut(navn, verden.t.svaerhed, r),
+        lavet: (figur) => tilAlbum(lager, spiller(), figur, katalog),
         // Den første bane er guidet, til den er vundet første gang.
         guide: navn === medFjender[0]?.navn && !(hentFremskridt(lager, spiller()).stjerner[navn] > 0),
       });

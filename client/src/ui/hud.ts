@@ -23,7 +23,7 @@ export const lyd = {
   forkert: () => lydspiller.spil('forkert'),
   plop: () => lydspiller.spil('plop'),
   spil: (navn: LydNavn) => lydspiller.spil(navn),
-  sig: (navn: string) => lydspiller.sig(navn),
+  sig: (navn: string): boolean => lydspiller.sig(navn),
 };
 
 type Born = (Node | string | null | undefined | false)[];

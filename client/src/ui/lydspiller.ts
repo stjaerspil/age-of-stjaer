@@ -8,9 +8,12 @@
  */
 import { LYDE, type Lyd, type LydNavn, type Stoej, type Tone } from './lyde';
 
-/** Talens filer, fundet når spillet bygges: navn (uden endelse) -> adresse. */
+/**
+ * Talens filer, fundet når spillet bygges: navn (uden endelse) -> adresse.
+ * `?no-inline`: små filer må ikke blive til data:-adresser, for CSP'ens connect-src tillader ikke fetch af data:.
+ */
 const TALEFILER: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('../../tale/*.{mp3,m4a,ogg,wav}', { eager: true, query: '?url', import: 'default' })).map(([sti, url]) => [
+  Object.entries(import.meta.glob<string>('../../tale/*.{mp3,m4a,ogg,wav}', { eager: true, query: '?no-inline', import: 'default' })).map(([sti, url]) => [
     sti.split('/').at(-1)!.replace(/\.[a-z0-9]+$/, ''),
     url,
   ]),
@@ -24,6 +27,8 @@ class Lydspiller {
   private sidst = new Map<string, number>();
   private tale = new Map<string, Promise<AudioBuffer | null>>();
   private taler: AudioBufferSourceNode | null = null;
+  /** Det ord, der sidst blev bedt om. Et ord, hvis fil først er hentet senere, siges ikke. */
+  private oensket = 0;
   /** Til browsertestene: de sidste lyde og ord, der blev spillet. */
   readonly log: string[] = [];
 
@@ -48,7 +53,8 @@ class Lydspiller {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+    // iOS kan også stå i 'interrupted' (appskift, låst skærm): væk lyden ved alt andet end 'running'.
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
     return this.ctx;
   }
 
@@ -58,7 +64,7 @@ class Lydspiller {
 
   private noter(hvad: string): void {
     this.log.push(hvad);
-    if (this.log.length > 50) this.log.shift();
+    if (this.log.length > 300) this.log.shift();
   }
 
   /** Spil en lydeffekt. Samme lyd lige efter hinanden springes over (lydens `pause`). */
@@ -113,12 +119,16 @@ class Lydspiller {
     return Object.hasOwn(TALEFILER, navn);
   }
 
-  /** Sig et ord (en tings navn). Det forrige ord stoppes, så de ikke taler i munden på hinanden. */
-  sig(navn: string): void {
+  /**
+   * Sig et ord (en tings navn). Det forrige ord stoppes, så de ikke taler i munden på hinanden.
+   * Giver false, hvis ordet ikke kan siges nu (ingen fil, lyden er slukket eller ikke vækket).
+   */
+  sig(navn: string): boolean {
     this.noter(`tale:${navn}`);
     const url = TALEFILER[navn];
     const c = this.ctx;
-    if (!url || this.slukket || !c || !this.ud) return;
+    const nr = ++this.oensket;
+    if (!url || this.slukket || !c || !this.ud || c.state !== 'running') return false;
     let p = this.tale.get(navn);
     if (!p) {
       p = fetch(url)
@@ -128,7 +138,7 @@ class Lydspiller {
       this.tale.set(navn, p);
     }
     void p.then((buf) => {
-      if (!buf || this.slukket || c.state !== 'running') return;
+      if (!buf || nr !== this.oensket || this.slukket || c.state !== 'running') return;
       try {
         this.taler?.stop();
       } catch {
@@ -140,6 +150,7 @@ class Lydspiller {
       src.start();
       this.taler = src;
     });
+    return true;
   }
 }
 

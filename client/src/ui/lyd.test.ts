@@ -49,6 +49,10 @@ describe('Lyden til spillets hændelser', () => {
     expect(lydFor({ t: 'bygget', id: 1, navn: 'hus', hold: 1 }, v)).toBeNull();
     expect(lydFor({ t: 'lavet', id: 1, navn: 'trold', hold: 1 }, v)).toBeNull();
     expect(lydFor({ t: 'aflever', hold: 1, ressource: 'guld', maengde: 10 }, v)).toBeNull();
+    const marked = v.saetBygning('markedsplads', 1, 8, 8, true)!;
+    expect(lydFor({ t: 'karavane', id: marked.id, trae: 5, guld: 5 }, v)).toBeNull();
+    const egetMarked = v.saetBygning('markedsplads', SPILLER, 5, 8, true)!;
+    expect(lydFor({ t: 'karavane', id: egetMarked.id, trae: 5, guld: 5 }, v)).toBe('moent');
   });
 
   it('træ og guld lyder forskelligt, og en bølge blæser i hornet', () => {
