@@ -10,7 +10,7 @@
  * Ingen Phaser og intet DOM her. Visningen læser figurer, bygninger og hændelser og tegner dem.
  */
 import { Kort, TERRAEN, type Terraen } from './kort';
-import { fjendtlige, SPILLER, type Banetype, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
+import { fjendtlige, SPILLER, type Angreb, type Banetype, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
 import type { Bane } from './bane';
 import { TERRAEN_REGLER, type Ressource } from './terraen';
 import { afstandTilFelt, findSti, omraader, udgangsTern, type Tern } from './sti';
@@ -537,6 +537,24 @@ export class Verden {
     m.liv -= maengde;
   }
 
+  /**
+   * Et slag eller skud rammer målet `m` med `grund` skade (ganget med `modBygning` mod en bygning).
+   * Har angrebet et område, rammes også alle fjendens figurer på jorden tæt på målet, med fuld skade.
+   */
+  private ram(hold: Hold, m: Ting, a: Angreb, grund: number): void {
+    this.skade(m, grund * (m.slags === 'bygning' ? a.modBygning : 1));
+    // Kuglen falder på jorden: rammer den en flyver, er der ingen andre at ramme.
+    if (!a.omraade || (m.slags === 'figur' && this.egenskaber(m).bevaegelse.flyver)) return;
+    for (const f of this.t.figurer) {
+      if (f === m || !fjendtlige(hold, f.hold) || f.liv <= 0) continue;
+      if (this.egenskaber(f).bevaegelse.flyver) continue;
+      // Fra en figur måles fra dens midte, fra en bygning fra dens kant (så store bygninger ikke er sikre).
+      const dx = m.slags === 'figur' ? f.x - m.x : Math.max(m.kol - f.x, 0, f.x - (m.kol + m.s));
+      const dy = m.slags === 'figur' ? f.y - m.y : Math.max(m.raek - f.y, 0, f.y - (m.raek + m.s));
+      if (Math.hypot(dx, dy) <= a.omraade) this.skade(f, grund);
+    }
+  }
+
   /** Giv liv tilbage, højst til fuldt liv. */
   hel(m: Ting, maengde: number): void {
     if (m.liv > 0) m.liv = Math.min(m.maksLiv, m.liv + maengde);
@@ -579,7 +597,7 @@ export class Verden {
       if (b.pause <= 0) {
         const m = this.findFjende({ x: b.kol + b.s / 2, y: b.raek + b.s / 2, hold: b.hold }, e.angreb.raekkevidde + b.s / 2, false);
         if (m && this.afstand(m as Figur, b) <= e.angreb.raekkevidde) {
-          this.skade(m, e.angreb.skade * this.t.styrke[b.hold].skade);
+          this.ram(b.hold, m, e.angreb, e.angreb.skade * this.t.styrke[b.hold].skade);
           this.haendelse({ t: 'slag', fra: b.id, til: m.id });
           b.pause = e.angreb.pause;
         }
@@ -673,7 +691,7 @@ export class Verden {
     if (this.afstand(f, m) <= raekkevidde) {
       f.sti = [];
       if (f.pause <= 0) {
-        this.skade(m, a.skade * (m.slags === 'bygning' ? a.modBygning : 1) * this.t.styrke[f.hold].skade);
+        this.ram(f.hold, m, a, a.skade * this.t.styrke[f.hold].skade);
         this.haendelse({ t: 'slag', fra: f.id, til: m.id });
         f.pause = a.pause;
       }
