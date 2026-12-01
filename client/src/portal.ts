@@ -26,7 +26,7 @@ declare global {
   interface Window {
     Stjaer?: { portal: string; mig(): Promise<Mig>; logInd(): void; skiftSpiller(): void };
     StjaerUI?: { start(top: HTMLElement): Promise<Mig> };
-    StjaerLyd?: { tryk(): void; forkert(): void; sluk(off: boolean): void; erSlukket(): boolean };
+    StjaerLyd?: { tryk(): void; rigtigt(): void; forkert(): void; sluk(off: boolean): void; erSlukket(): boolean };
   }
 }
 

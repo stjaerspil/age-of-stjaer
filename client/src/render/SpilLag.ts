@@ -426,5 +426,7 @@ export class SpilLag {
     this.liv.destroy();
     this.skyggeTern.destroy();
     for (const b of this.skyggeBilleder) b.destroy();
+    for (const k of this.karavaner) k.billede.destroy();
+    this.karavaner.length = 0;
   }
 }

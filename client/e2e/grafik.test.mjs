@@ -459,7 +459,8 @@ describe('grafikstilen i spillet', () => {
       await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
       const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
       const k = borg.kol, r = borg.raek;
-      assert.ok((await page.evaluate(([k, r]) => window.aos.saet('markedsplads', 0, k + 3, r - 3), [k, r])) !== null);
+      const sat = await page.evaluate(([k, r]) => ({ id: window.aos.saet('markedsplads', 0, k + 3, r - 3), tid: window.aos.spil().tid }), [k, r]);
+      assert.ok(sat.id !== null);
       const g = await page.evaluate(() => window.aos.grafik());
       for (const fil of ['markedsplads', 'aesel-0', 'aesel-1']) assert.ok(g.endelige.includes(`bygninger/markedsplads/${fil}`), fil);
       // vælg markedet med fingeren: strimlen viser de to byttekanpper
@@ -475,7 +476,12 @@ describe('grafikstilen i spillet', () => {
       assert.ok(efter.guld >= foer.guld + 30, `guld ${foer.guld} -> ${efter.guld}`);
       // æselkaravanen: spol frem til lige efter, at den er kommet (90 s efter, at markedet blev færdigt)
       await page.evaluate(() => window.aos.zoom(2));
-      await page.evaluate(() => window.aos.spol(89.5));
+      const k2 = await page.evaluate((t0) => {
+        const foer = window.aos.spil();
+        window.aos.spol(Math.max(0.1, t0 + 90.5 - foer.tid));
+        return { foer: foer.ressourcer, efter: window.aos.spil().ressourcer };
+      }, sat.tid);
+      assert.ok(k2.efter.trae >= k2.foer.trae + 20 && k2.efter.guld >= k2.foer.guld + 20, `gaven kom ikke: ${JSON.stringify(k2)}`);
       await page.waitForTimeout(150);
       await screenshot(page, 'fase6n-markedsplads-ipad');
       assert.deepEqual(errors, []);
