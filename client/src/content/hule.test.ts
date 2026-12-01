@@ -17,7 +17,7 @@ const vand = '~'.repeat(24);
 
 describe('Fase 6f: dyrehulen', () => {
   it('laver elefant, drage, abe og ørn, og en elefant kommer ud', () => {
-    expect(katalog.egenskaber('dyrehule').laver).toEqual(['elefant', 'drage', 'abe', 'oern']);
+    expect(katalog.egenskaber('dyrehule').laver).toEqual(['elefant', 'drage', 'abe', 'oern', 'pindsvin', 'pingvin']);
     const v = verden();
     const hule = v.saetBygning('dyrehule', 0, 12, 12, true)!;
     expect(v.traen(hule.id, 'elefant')).toBe('ok');
