@@ -288,18 +288,30 @@ export class Styring {
     });
   }
 
-  /** Byg en trukket mur. Samme arbejder bygger det hele. Giver, hvor mange stykker der blev lagt. */
+  /**
+   * Byg en trukket mur. Samme arbejder bygger det hele og begynder i den ende, der er nærmest,
+   * så den ikke først skal gå uden om hele muren. Giver, hvor mange stykker der blev lagt.
+   */
   bygLinje(navn: string, tern: Tern[]): number {
-    let arbejdere = this.bygherrer();
-    let antal = 0;
-    for (const [kol, raek] of tern) {
-      const b = this.v.byg(SPILLER, navn, kol, raek, arbejdere);
-      if (typeof b !== 'object') continue;
-      antal++;
-      arbejdere ??= this.v.figurer.filter((f) => f.ordre.t === 'byg' && f.ordre.maal === b.id).map((f) => f.id);
-      if (arbejdere.length === 0) arbejdere = undefined;
+    // De stykker, der er plads og råd til, regnes fra start som i skyggen.
+    const ok: Tern[] = this.linjeSkygge(navn, tern).filter((t) => t.ok).map((t) => [t.kol, t.raek]);
+    if (ok.length === 0) return 0;
+    const forrest = this.v.byg(SPILLER, navn, ok[0][0], ok[0][1], this.bygherrer());
+    if (typeof forrest !== 'object') return 0;
+    const arbejdere = this.v.figurer.filter((f) => f.ordre.t === 'byg' && f.ordre.maal === forrest.id);
+    const ids = arbejdere.map((f) => f.id);
+    const lagt = [forrest];
+    for (const [kol, raek] of ok.slice(1)) {
+      const b = this.v.byg(SPILLER, navn, kol, raek, ids.length > 0 ? ids : undefined);
+      if (typeof b === 'object') lagt.push(b);
     }
-    return antal;
+    if (arbejdere.length > 0) {
+      const a = arbejdere[0];
+      const afstand = (b: Bygning) => Math.hypot(b.kol + 0.5 - a.x, b.raek + 0.5 - a.y);
+      const naermest = lagt.reduce((m, b) => (afstand(b) < afstand(m) ? b : m));
+      this.v.hjaelpByg(ids, naermest.id);
+    }
+    return lagt.length;
   }
 
   /** Fjern den valgte bygning (man får halvdelen af prisen igen). Borgen kan ikke fjernes. */

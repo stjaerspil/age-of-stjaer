@@ -54,6 +54,7 @@ export class Spil {
     svaev: (wx, wy) => {
       if (this.bygValgt) this.skyggeTern = [this.styring.grund(this.bygValgt, wx, wy)];
     },
+    kantGlid: () => this.traekkes(),
   };
 
   constructor(

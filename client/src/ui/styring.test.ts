@@ -188,6 +188,14 @@ describe('Styring: byggeri', () => {
     expect([8, 9, 10, 11, 12].every((k) => v.bygningPaa(k, 10)?.faerdig)).toBe(true);
   });
 
+  it('arbejderen begynder i den ende af muren, der er nærmest', () => {
+    const { v, s } = spil();
+    const a = v.skab('arbejder', 0, 8, 10)!;
+    v.t.ressourcer[0] = { trae: 100, guld: 0 };
+    expect(s.bygLinje('mur', Styring.linje([16, 10], [10, 10]))).toBe(7);
+    expect(a.ordre).toMatchObject({ t: 'byg', maal: v.bygningPaa(10, 10)!.id });
+  });
+
   it('en voldgrav trækkes som en mur', () => {
     const { v, s } = spil();
     v.skab('arbejder', 0, 8, 8);

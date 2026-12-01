@@ -437,11 +437,6 @@ body {
     width: 84px;
     height: 110px;
   }
-  .pic-boks,
-  .pic-boks img {
-    width: 70px;
-    height: 64px;
-  }
   .banekort {
     width: 150px;
     height: 150px;
@@ -530,4 +525,13 @@ img.fig {
 .pris:has(.pris-del + .pris-del) .pris-del img {
   width: 17px;
   height: 17px;
+}
+
+/* Små skærme: står efter grundreglen for .pic-boks, så den vinder. */
+@media (max-height: 500px) {
+  .pic-boks,
+  .pic-boks img {
+    width: 70px;
+    height: 64px;
+  }
 }

@@ -41,6 +41,8 @@ export interface Tegner {
   annuller(): void;
   /** Musen svæver over kortet uden at trykke (kun en hjælp på PC, aldrig nødvendig). */
   svaev?(wx: number, wy: number): void;
+  /** Glider kortet med, når fingeren tegner tæt på kanten? Kun for mure, der trækkes, ikke når et hus sættes. */
+  kantGlid?(): boolean;
 }
 
 /** Når fingeren tegner tæt på skærmens kant, glider kortet med (andel af skærmen, og fart i skærmpixel pr. sekund). */
@@ -170,6 +172,7 @@ export class KortScene extends Phaser.Scene {
       const p = punkt(e);
       if (this.tegner && !this.tegnFinger && this.gester.antalFingre === 0) {
         this.tegnFinger = { id: e.pointerId, x: p.x, y: p.y };
+        this.kamera.stop(); // et kort, der glider efter et svirp, må ikke glide under fingeren
         const w = this.kamera.tilVerden(p.x, p.y);
         this.tegner.ned(w.x, w.y);
         return;
@@ -250,7 +253,7 @@ export class KortScene extends Phaser.Scene {
   /** Tegner fingeren tæt på kanten, glider kortet med, så en lang mur kan trækkes ud over skærmen. */
   private kantGlid(dt: number): void {
     const f = this.tegnFinger;
-    if (!f || !this.tegner) return;
+    if (!f || !this.tegner?.kantGlid?.()) return;
     const b = this.kamera.bredde;
     const h = this.kamera.hoejde;
     const kant = Math.min(b, h) * KANT;
