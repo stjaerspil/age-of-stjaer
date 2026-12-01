@@ -38,12 +38,12 @@ async function trykKnap(page, f, navn) {
 }
 
 describe('banevalg', () => {
-  it('startsiden viser tre baner som billeder, og et tryk starter banen', async () => {
+  it('startsiden viser banerne som billeder, og et tryk starter banen', async () => {
     const { context, page, errors } = await open(browser, 'ipad', '/');
     try {
       await page.waitForSelector('[data-knap^="bane-"]', { timeout: 15000 });
       const knapper = await page.locator('[data-knap^="bane-"]').all();
-      assert.equal(knapper.length, 3);
+      assert.ok(knapper.length >= 7, `mindst 6 baner og sandkassen: ${knapper.length}`);
       for (const k of knapper) {
         const b = await k.boundingBox();
         assert.ok(b.width >= 64 && b.height >= 64, 'store knapper');
@@ -59,6 +59,33 @@ describe('banevalg', () => {
       await context.close();
     }
   });
+});
+
+describe('landskaberne', () => {
+  // Hvert landskab har sin egen bane. Banen starter, landskabets egne tegninger er på arket, og der er ingen fejl.
+  for (const [navn, landskab] of [
+    ['flod-hold-stand', 'flod'],
+    ['vulkan-vaelt-borgen', 'vulkan'],
+    ['sne-hold-stand', 'sne'],
+    ['jungle-vaelt-borgen', 'jungle'],
+    ['oe-vaelt-borgen', 'oe'],
+  ]) {
+    it(`${landskab}: banen ${navn} starter med landskabets egen grafik`, async () => {
+      const { context, page, errors } = await bane('ipad', navn);
+      try {
+        const g = await page.evaluate(() => window.aos.grafik());
+        assert.ok(g.endelige.some((n) => n.startsWith(`landskaber/${landskab}/`)), 'landskabets tegninger er på arket');
+        const ark = g.ark.find((a) => a.navn === 'ark');
+        assert.ok(ark.hoejde <= 4096, 'landskaberne kan være på ét ark');
+        await page.evaluate(() => window.aos.zoom(1));
+        await vent(page, 600);
+        await screenshot(page, `landskab-${landskab}-ipad`);
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    });
+  }
 });
 
 describe('spillet med fingre på iPad', () => {

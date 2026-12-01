@@ -142,6 +142,10 @@ export interface Landskab {
   navn: string;
   /** Det terræn, der hører til landskabet. Banen må ikke bruge andet. */
   terraen: Terraen[];
+  /** Landskabet låner de tegninger, det ikke selv har, fra dette landskab (fx bygger sneen på skoven). */
+  grundlag?: string;
+  /** Farverne på kortets kant (græsstrimlen foran og til højre) og bag kortet, fx "#84c853". */
+  farver?: { kant: [string, string]; baggrund: string };
 }
 
 export type Resultat = 'igang' | 'vundet' | 'tabt';
@@ -218,6 +222,13 @@ export class Katalog {
 
   ting(navn: string): TingData | undefined {
     return this.bygninger.get(navn) ?? this.figurer.get(navn);
+  }
+
+  /** Landskabet og dem, det låner tegninger fra (grundlag), i den rækkefølge, de skal prøves. */
+  landskabKaede(navn: string): string[] {
+    const ud: string[] = [];
+    for (let l = this.landskaber.get(navn); l && !ud.includes(l.navn); l = l.grundlag ? this.landskaber.get(l.grundlag) : undefined) ud.push(l.navn);
+    return ud;
   }
 
   /** Egenskaberne for en bygning eller figur. Ukendte evner springes over (fanges af indholdstesten). */

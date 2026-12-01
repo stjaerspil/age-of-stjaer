@@ -372,6 +372,22 @@ body {
   border-radius: 30px;
   background: #8fd15c;
 }
+/* Banekortets farve viser landskabet. */
+.banekort.land-sne {
+  background: #e4eef5;
+}
+.banekort.land-vulkan {
+  background: #b4aa9a;
+}
+.banekort.land-jungle {
+  background: #4fae5a;
+}
+.banekort.land-oe {
+  background: #4fb6ea;
+}
+.banekort.land-flod {
+  background: #86d0ee;
+}
 .banekort-billede {
   width: 150px;
   height: 120px;

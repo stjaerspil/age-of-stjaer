@@ -473,6 +473,10 @@ def main():
     for i, f in enumerate(["#ffffff", "#ff8fb8", "#ffe14d", "#b48cff"]):
         skriv(m, f"blomst-{i}", blomst(f), (-7, -7, 14, 16))
 
+    # ---------- de andre landskaber (fase 7) bygger på skoven
+    import endelig_landskaber
+    endelig_landskaber.tegn(skriv)
+
 
 if __name__ == "__main__":
     main()

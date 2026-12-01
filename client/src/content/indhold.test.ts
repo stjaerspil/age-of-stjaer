@@ -114,6 +114,16 @@ describe('Evner, landskaber og banetyper', () => {
     }
   });
 
+  it('et landskabs grundlag findes og går ikke i ring', () => {
+    for (const l of katalog.landskaber.values()) {
+      if (!l.grundlag) continue;
+      expect(katalog.landskaber.has(l.grundlag), `${l.navn} bygger på ukendt ${l.grundlag}`).toBe(true);
+      const kaede = katalog.landskabKaede(l.navn);
+      expect(kaede[0]).toBe(l.navn);
+      expect(kaede.at(-1), `${l.navn}: grundlaget går i ring`).toSatisfy((n: string) => !katalog.landskaber.get(n)!.grundlag);
+    }
+  });
+
   it('spilleren kan komme i gang: borgen laver en arbejder, der samler og bygger', () => {
     const borge = [...katalog.bygninger.values()].filter((b) => !b.kanBygges && katalog.egenskaber(b.navn).hjerte && katalog.egenskaber(b.navn).lager);
     expect(borge.length).toBeGreaterThan(0);

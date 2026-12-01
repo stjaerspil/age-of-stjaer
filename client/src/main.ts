@@ -61,7 +61,7 @@ const game = new Phaser.Game({
     preBoot: (g) => {
       g.registry.set('dpr', dpr);
       g.registry.set('billeder', billeder);
-      g.registry.set('landskaber', [...katalog.landskaber.keys()]);
+      g.registry.set('landskaber', [...katalog.landskaber.keys()].map((l) => katalog.landskabKaede(l)));
     },
   },
   scene: [KortScene],
@@ -101,10 +101,13 @@ const kunKort = params.get('kort') === 'proeve';
 let spil: Spil | null = null;
 let banevalg: HTMLElement | null = null;
 
-const baner = Object.entries(INDBYGGEDE_BANER).flatMap(([navn, json]) => {
-  const l = laesTiled(json);
-  return l.bane ? [{ navn, banetype: l.bane.banetype }] : [];
-});
+// Banerne i den rækkefølge, de spilles ("nr" i banen), og sandkassen sidst.
+const baner = Object.entries(INDBYGGEDE_BANER)
+  .flatMap(([navn, json]) => {
+    const l = laesTiled(json);
+    return l.bane ? [{ navn, banetype: l.bane.banetype, landskab: l.bane.landskab, nr: l.bane.tal.nr || 1000 }] : [];
+  })
+  .sort((a, b) => a.nr - b.nr || a.navn.localeCompare(b.navn));
 
 function visBaner(): void {
   const varISpil = !!spil;
@@ -115,6 +118,7 @@ function visBaner(): void {
   if (varISpil) {
     game.registry.remove('kort');
     game.registry.remove('landskab');
+    game.registry.remove('landskabFarver');
     scene().scene.restart();
   }
   banevalg?.remove();
@@ -134,7 +138,8 @@ function startBane(navn: string): void {
   spil = null;
   delete document.body.dataset.spil;
   game.registry.set('kort', aaben.verden.kort);
-  game.registry.set('landskab', aaben.verden.bane.landskab);
+  game.registry.set('landskab', katalog.landskabKaede(aaben.verden.bane.landskab));
+  game.registry.set('landskabFarver', katalog.landskaber.get(aaben.verden.bane.landskab)?.farver);
   game.events.once('aos-ready', () => {
     const sc = scene();
     void hentGrafik(sc).then(() => {

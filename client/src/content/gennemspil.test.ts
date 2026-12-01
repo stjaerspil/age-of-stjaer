@@ -36,6 +36,15 @@ describe('En hel bane spillet igennem uden browser', () => {
     expect(v.resultat).toBe('tabt');
   });
 
+  // Alle de indbyggede baner med fjender (ikke sandkassen) kan vindes på normal, og man taber, hvis man intet gør.
+  const medFjender = Object.keys(INDBYGGEDE_BANER).filter((navn) => !navn.includes('sandkasse'));
+  it.each(medFjender)('%s kan vindes på normal', (bane) => {
+    expect(spil(bane, 'normal', {}).v.resultat).toBe('vundet');
+  });
+  it.each(medFjender)('%s tabes, hvis man intet gør', (bane) => {
+    expect(spil(bane, 'normal', null, 60).v.resultat).toBe('tabt');
+  });
+
   it('vælt borgen: gør man ingenting, vælter fjenderne borgen', () => {
     const { v } = spil('skoven-1-vaelt-borgen', 'svaer', null, 60);
     expect(v.resultat).toBe('tabt');
