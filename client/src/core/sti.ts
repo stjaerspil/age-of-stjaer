@@ -1,0 +1,156 @@
+/**
+ * Stifinding på ternkortet (A*), med skridt til alle otte naboer.
+ * Et skråt skridt må ikke skære et hjørne: begge de lige naboer skal kunne betrædes.
+ * Ingen Phaser og intet DOM her.
+ */
+export type Tern = [kol: number, raek: number];
+
+export interface StiOpgave {
+  /** Kortets størrelse (n x n). */
+  n: number;
+  start: Tern;
+  /** Prisen for at træde ind på et tern. Infinity betyder, at det ikke kan betrædes. */
+  pris(kol: number, raek: number): number;
+  /** Er vi fremme? */
+  maal(kol: number, raek: number): boolean;
+  /** Et skøn over den resterende vej, som aldrig er for stort (fx afstanden til målet). */
+  skoen(kol: number, raek: number): number;
+}
+
+const SKRAA = Math.SQRT2;
+const NABOER: [number, number, number][] = [
+  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+  [1, 1, SKRAA], [1, -1, SKRAA], [-1, 1, SKRAA], [-1, -1, SKRAA],
+];
+
+/**
+ * Den billigste vej fra start til et mål-tern. Svaret er ternene efter start, til og med målet.
+ * Er start selv et mål, fås en tom vej. Kan målet ikke nås, fås null.
+ */
+export function findSti(o: StiOpgave): Tern[] | null {
+  const { n } = o;
+  const startI = o.start[1] * n + o.start[0];
+  if (o.maal(o.start[0], o.start[1])) return [];
+  const g = new Float64Array(n * n).fill(Infinity);
+  const fra = new Int32Array(n * n).fill(-1);
+  const lukket = new Uint8Array(n * n);
+  const koe = new Hob();
+  g[startI] = 0;
+  koe.saet(startI, o.skoen(o.start[0], o.start[1]));
+
+  while (koe.stoerrelse > 0) {
+    const i = koe.tag();
+    if (lukket[i]) continue;
+    lukket[i] = 1;
+    const k = i % n;
+    const r = (i - k) / n;
+    if (i !== startI && o.maal(k, r)) {
+      const sti: Tern[] = [];
+      for (let j = i; j !== startI; j = fra[j]) sti.push([j % n, Math.floor(j / n)]);
+      return sti.reverse();
+    }
+    for (const [dk, dr, skridt] of NABOER) {
+      const nk = k + dk;
+      const nr = r + dr;
+      if (nk < 0 || nr < 0 || nk >= n || nr >= n) continue;
+      const ni = nr * n + nk;
+      if (lukket[ni]) continue;
+      const p = o.pris(nk, nr);
+      if (p === Infinity) continue;
+      if (dk !== 0 && dr !== 0 && (o.pris(k + dk, r) === Infinity || o.pris(k, r + dr) === Infinity)) continue;
+      const ng = g[i] + skridt * p;
+      if (ng < g[ni]) {
+        g[ni] = ng;
+        fra[ni] = i;
+        koe.saet(ni, ng + o.skoen(nk, nr));
+      }
+    }
+  }
+  return null;
+}
+
+/** En lille binær hob (mindste først) af tern-numre med en prioritet. */
+class Hob {
+  private ider: number[] = [];
+  private prio: number[] = [];
+
+  get stoerrelse(): number {
+    return this.ider.length;
+  }
+
+  saet(id: number, p: number): void {
+    const { ider, prio } = this;
+    let i = ider.length;
+    ider.push(id);
+    prio.push(p);
+    while (i > 0) {
+      const f = (i - 1) >> 1;
+      if (prio[f] <= p) break;
+      ider[i] = ider[f];
+      prio[i] = prio[f];
+      i = f;
+    }
+    ider[i] = id;
+    prio[i] = p;
+  }
+
+  tag(): number {
+    const { ider, prio } = this;
+    const top = ider[0];
+    const sidsteId = ider.pop()!;
+    const sidsteP = prio.pop()!;
+    const n = ider.length;
+    if (n > 0) {
+      let i = 0;
+      for (;;) {
+        const a = 2 * i + 1;
+        if (a >= n) break;
+        const b = a + 1;
+        const c = b < n && prio[b] < prio[a] ? b : a;
+        if (prio[c] >= sidsteP) break;
+        ider[i] = ider[c];
+        prio[i] = prio[c];
+        i = c;
+      }
+      ider[i] = sidsteId;
+      prio[i] = sidsteP;
+    }
+    return top;
+  }
+}
+
+/** Afstanden fra et punkt til et rektangel af tern [kol, kol + s) x [raek, raek + s), i tern. 0 indeni. */
+export function afstandTilFelt(x: number, y: number, kol: number, raek: number, s: number): number {
+  const dx = Math.max(kol - x, 0, x - (kol + s));
+  const dy = Math.max(raek - y, 0, y - (raek + s));
+  return Math.hypot(dx, dy);
+}
+
+/** Alle tern, der kan nås fra startternene, med antal skridt (kun lige skridt). -1 kan ikke nås. */
+export function afstande(n: number, start: Tern[], kanGaa: (kol: number, raek: number) => boolean): Int32Array {
+  const d = new Int32Array(n * n).fill(-1);
+  const koe: number[] = [];
+  for (const [k, r] of start) {
+    if (k < 0 || r < 0 || k >= n || r >= n) continue;
+    const i = r * n + k;
+    if (d[i] === -1) {
+      d[i] = 0;
+      koe.push(i);
+    }
+  }
+  for (let h = 0; h < koe.length; h++) {
+    const i = koe[h];
+    const k = i % n;
+    const r = (i - k) / n;
+    for (const [dk, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nk = k + dk;
+      const nr = r + dr;
+      if (nk < 0 || nr < 0 || nk >= n || nr >= n) continue;
+      const ni = nr * n + nk;
+      if (d[ni] !== -1 || !kanGaa(nk, nr)) continue;
+      d[ni] = d[i] + 1;
+      koe.push(ni);
+    }
+  }
+  return d;
+}

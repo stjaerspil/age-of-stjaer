@@ -1,0 +1,13 @@
+import type { BygningsData } from '../../../core/indhold';
+
+/** En port, hvor fjender kommer ud i bølger i "hold stand". Den kan ikke væltes (liv 0). */
+const fjendeport: BygningsData = {
+  navn: 'fjendeport',
+  stoerrelse: 2,
+  liv: 0,
+  pris: { trae: 0, guld: 0 },
+  byggetid: 60,
+  kanBygges: false,
+  evner: { laver: { figurer: ['fjenderidder', 'trold'] } },
+};
+export default fjendeport;
