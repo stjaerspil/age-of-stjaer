@@ -130,7 +130,7 @@ const ting = (navn: string, hold: 0 | 1 | 2, kol: number, raek: number): BaneTin
     banetype: 'vaelt-borgen',
     landskab: 'skoven',
     ting: [ting('borg', 0, 14, 47), ting('fjendeborg', 1, 80, 47), ting('taarn', 1, 77, 44)],
-    tal: { nr: 1, trae: 200, guld: 150, arbejdere: 3 },
+    tal: { nr: 1, trae: 200, guld: 150, arbejdere: 3, ro: 360 },
   });
 }
 

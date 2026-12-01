@@ -14,6 +14,7 @@ public sealed class HostFactory : WebApplicationFactory<Program>
         File.WriteAllText(Path.Combine(WebRoot, "index.html"), "<!doctype html><title>Age Of Stjær</title>");
         Directory.CreateDirectory(Path.Combine(WebRoot, "assets"));
         File.WriteAllText(Path.Combine(WebRoot, "assets", "main-abc123.js"), "console.log(1)");
+        File.WriteAllText(Path.Combine(WebRoot, "manifest.webmanifest"), "{\"name\":\"Age Of Stjær\"}");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseWebRoot(WebRoot);
@@ -41,6 +42,14 @@ public sealed class HostTests(HostFactory factory) : IClassFixture<HostFactory>
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Contains("Age Of Stjær", await res.Content.ReadAsStringAsync(Ct));
         Assert.Equal("no-cache", res.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task Manifestet_til_hjemmeskaermen_leveres_som_manifest()
+    {
+        var res = await _client.GetAsync("/manifest.webmanifest", Ct);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("application/manifest+json", res.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
