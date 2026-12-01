@@ -67,6 +67,11 @@ const game = new Phaser.Game({
   scene: [KortScene],
 });
 
+// Billedarkene ligger kun på grafikkortet. Mister browseren grafikkortet (fx når en iPad har spillet i baggrunden
+// og mangler hukommelse), kan Phaser ikke lægge dem op igen: så startes spillet forfra (fremskridt er gemt).
+// Hændelsen bobler ikke, men fanges på vej ned til lærredet.
+parent.addEventListener('webglcontextrestored', () => location.reload(), true);
+
 new ResizeObserver(() => {
   const s = stoerrelse();
   if (s.w !== game.scale.width || s.h !== game.scale.height) game.scale.resize(s.w, s.h);
@@ -164,7 +169,7 @@ declare global {
       saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
-      grafik: () => { ark: { navn: string; bredde: number; hoejde: number }[]; endelige: string[] };
+      grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[]; webgl: boolean };
     };
   }
 }
@@ -219,10 +224,12 @@ window.aos = {
   grafik: () => {
     const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
     const ark = navne.map((navn) => {
-      const c = game.textures.get(navn).getSourceImage() as HTMLCanvasElement;
-      return { navn, bredde: c.width, hoejde: c.height };
+      const kilde = game.textures.get(navn).source[0];
+      const c = kilde.image as HTMLCanvasElement;
+      // `laerred`: de punkter, lærredet stadig holder i hukommelsen (0, når arket kun ligger på grafikkortet).
+      return { navn, bredde: kilde.width, hoejde: kilde.height, laerred: c.width * c.height * 4 };
     });
-    return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')) };
+    return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')), webgl: game.renderer.type === Phaser.WEBGL };
   },
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
 };

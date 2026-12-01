@@ -352,3 +352,12 @@ export function tegnBilledark(billeder: Billede[] = [], landskaber: string[] = [
   for (const r of rammer) RAMMER.set(r.navn, r);
   return { ark, rammer };
 }
+
+/**
+ * Frigiv et lærreds punkter (sæt det til 0 x 0). Safari på iPad har et loft over, hvor meget lærred en side må
+ * have i alt, og et billedark på 4096 x 4096 fylder 64 MB. Teksturen beholder sin størrelse.
+ */
+export function frigivLaerred(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}

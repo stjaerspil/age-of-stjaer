@@ -12,6 +12,25 @@ after(async () => browser?.close());
 
 const BANE = 'skoven-1-vaelt-borgen';
 
+/** Antal klart blå punkter (borgens tage og flag) i et skærmbillede af spillets lærred. */
+async function blaaPunkter(page) {
+  const png = (await page.locator('#game canvas').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const b = new Image();
+    b.src = 'data:image/png;base64,' + data;
+    await b.decode();
+    const c = document.createElement('canvas');
+    c.width = b.width;
+    c.height = b.height;
+    const x = c.getContext('2d');
+    x.drawImage(b, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 180 && d[i] < 90 && d[i + 1] < 150) n++;
+    return n;
+  }, png);
+}
+
 describe('grafikstilen i spillet', () => {
   it('borgen, arbejderen og skoven tegnes med den endelige grafik, skarpt ved alle zoom og uden CSP-brud', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
@@ -239,6 +258,49 @@ describe('grafikstilen i spillet', () => {
       const efter = await page.evaluate(() => window.aos.spil());
       const fjender = efter.figurer.filter((x) => x.hold === 1);
       assert.ok(fjender.length < 2 || fjender.some((x) => x.liv < x.maksLiv), 'fjenderne er ikke blevet ramt');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+  it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
+    try {
+      await page.waitForSelector(`body[data-spil="${BANE}"]`, { timeout: 15000 });
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.ark.length >= 2);
+      // frigivelsen kræver WebGL (som på iPad); uden grafikkort beholder Phaser lærredet
+      assert.ok(g.webgl, 'browseren i testen skal have WebGL');
+      for (const a of g.ark) {
+        // teksturen har stadig sin størrelse, men lærredet bag den er frigivet
+        assert.ok(a.bredde === 4096 && a.hoejde >= 1024, `${a.navn} ${a.bredde} x ${a.hoejde}`);
+        assert.equal(a.laerred, 0, `${a.navn} holder stadig ${a.laerred} byte`);
+      }
+      // ingen kopi af arkene i JavaScript (før over 150 MB, fordi addCanvas tog en kopi af alle punkterne)
+      const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize ?? 0);
+      assert.ok(heap < 100e6, `JavaScript bruger ${Math.round(heap / 1e6)} MB`);
+      // grafikken tegnes stadig: borgen og skoven er på skærmen
+      await page.evaluate(() => window.aos.zoom(1));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6g-efter-frigivelse-ipad');
+      // og den tegnes rigtigt: borgens blå tage ses på lærredet (et ark lagt op efter frigivelsen ville være sort)
+      assert.ok((await blaaPunkter(page)) > 500, 'borgens blå tage ses ikke');
+
+      // mist grafikkortet og få det igen: spillet starter forfra med billedarkene tegnet på ny
+      await page.evaluate(() => {
+        const gl = document.querySelector('#game canvas').getContext('webgl2') ?? document.querySelector('#game canvas').getContext('webgl');
+        const tab = gl.getExtension('WEBGL_lose_context');
+        tab.loseContext();
+        setTimeout(() => tab.restoreContext(), 200);
+      });
+      await page.waitForEvent('load', { timeout: 15000 });
+      await page.waitForSelector(`body[data-spil="${BANE}"]`, { timeout: 15000 });
+      const igen = await page.evaluate(() => window.aos.grafik());
+      assert.ok(igen.endelige.includes('bygninger/borg/borg'));
+      assert.ok(igen.ark.every((a) => a.laerred === 0));
+      await page.evaluate(() => window.aos.zoom(1));
+      await page.waitForTimeout(400);
+      assert.ok((await blaaPunkter(page)) > 500, 'borgens blå tage ses ikke efter genstart');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
