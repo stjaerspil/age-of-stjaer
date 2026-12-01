@@ -5,6 +5,7 @@
  */
 import Phaser from 'phaser';
 import { SPILLER, type Resultat } from '../core/indhold';
+import { stjernerFor } from '../core/fremskridt';
 import { TRIN, type Bygning, type Verden } from '../core/verden';
 import type { KortScene } from '../render/KortScene';
 import { tileToScreen, TILE_H } from '../render/iso';
@@ -12,6 +13,7 @@ import { SpilLag } from '../render/SpilLag';
 import { Hud, visPause, visSlut, type HudData } from './hud';
 import { bygBillede, tegning } from './billeder';
 import { Styring, type TrykSvar } from './styring';
+import { Guide } from './guide';
 import type { Tern } from '../core/sti';
 import type { Tegner } from '../render/KortScene';
 
@@ -25,12 +27,17 @@ export interface SpilValg {
   tilBanevalg(): void;
   /** Start banen forfra. */
   igen(): void;
+  /** Banen er slut (vundet eller tabt). */
+  slut?(resultat: Resultat): void;
+  /** Vis den pegende hånd (den guidede første bane). */
+  guide?: boolean;
 }
 
 export class Spil {
   readonly styring: Styring;
   readonly lag: SpilLag;
   readonly hud: Hud;
+  readonly guide: Guide | null;
   pause = false;
   fart = 1;
   private akk = 0;
@@ -112,6 +119,19 @@ export class Spil {
         else window.StjaerLyd?.forkert();
       },
     });
+    this.guide = valg.guide
+      ? new Guide(
+          {
+            v,
+            valgt: () => ({ figurer: this.styring.valgt, bygning: this.styring.valgtBygning }),
+            menu: () => ({ aaben: this.bygAaben, valgt: this.bygValgt, skygge: this.fingerNede || this.traekkes() ? null : (this.skyggeTern[0] ?? null) }),
+            tilSide: (wx, wy) => this.scene.tilSide(wx, wy),
+            kanBygge: (navn, k, r) => this.styring.kanBygge(navn, k, r),
+            vis: (wx, wy) => this.scene.kamera.centrer(wx, wy),
+          },
+          this.hud.rod,
+        )
+      : null;
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.opdater);
     scene.game.events.on('aos-tryk', this.tryk);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.luk());
@@ -347,6 +367,11 @@ export class Spil {
     this.tegnSkygge();
     this.hud.opdater(this.hudData());
     this.hud.hammer(this.hammerNu());
+    // Hånden skjules, når spillet er på pause eller slut (så peger den ikke ind under kortet midt på skærmen).
+    if (this.guide) {
+      if (this.pause || this.slut) this.guide.haand.hidden = true;
+      else this.guide.opdater();
+    }
   }
 
   private valgtSaet(): Set<number> {
@@ -398,9 +423,11 @@ export class Spil {
     this.slut = resultat;
     this.lukByg();
     this.kort?.remove();
+    this.valg.slut?.(resultat);
     this.kort = visSlut(
       this.stage,
       resultat,
+      stjernerFor(this.v.t.svaerhed),
       () => this.valg.igen(),
       () => this.valg.tilBanevalg(),
     );
@@ -421,6 +448,7 @@ export class Spil {
     this.scene.game.events.off('aos-tryk', this.tryk);
     this.scene.saetTegner(null);
     this.kort?.remove();
+    this.guide?.luk();
     this.hud.luk();
     this.lag.luk();
   }

@@ -1,7 +1,7 @@
 /** De indbyggede baner tjekkes ved hvert byg (npm run build kører denne test). */
 import { describe, expect, it } from 'vitest';
 import { laesTiled, MAKS_BANE_TEGN } from '../core/bane';
-import { validerBane } from '../core/validering';
+import { aabnBane, validerBane } from '../core/validering';
 import { INDBYGGEDE_BANER } from './baner';
 import { katalog } from './index';
 
@@ -17,5 +17,13 @@ describe('Indbyggede baner', () => {
     const laest = laesTiled(json);
     expect(laest.fejl).toBeUndefined();
     expect(validerBane(laest.bane!, katalog)).toEqual([]);
+  });
+
+  it('sandkassen har en flod, så havnen kan bygges', () => {
+    const v = aabnBane(INDBYGGEDE_BANER['skoven-sandkasse'], katalog).verden!;
+    const n = v.kort.stoerrelse;
+    let plads = false;
+    for (let r = 0; r < n && !plads; r++) for (let k = 0; k < n && !plads; k++) plads = v.kanPlacere('havn', k, r);
+    expect(plads).toBe(true);
   });
 });

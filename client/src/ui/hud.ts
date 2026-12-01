@@ -388,17 +388,6 @@ export function kort(forælder: HTMLElement, klasse: string, ...born: Born): HTM
   return bag;
 }
 
-export function visBanevalg(forælder: HTMLElement, baner: { navn: string; banetype: string; landskab: string }[], valg: (navn: string) => void): HTMLElement {
-  const ikoner: Record<string, string> = { 'vaelt-borgen': 'vaelt', 'hold-stand': 'holdstand', sandkasse: 'sandkasse' };
-  const knapper = baner.map((b) =>
-    knap(`banekort land-${b.landskab}`, `bane-${b.navn}`, [billede(bygBillede(b.banetype === 'hold-stand' ? 'fjendeport' : b.banetype === 'sandkasse' ? 'hus' : 'fjendeborg'), 'banekort-billede'), billede(ikon(ikoner[b.banetype] ?? 'play'), 'banekort-ikon')], () => {
-      lyd.tryk();
-      valg(b.navn);
-    }),
-  );
-  return kort(forælder, 'banevalg', el('div', 'banekort-raekke', ...knapper));
-}
-
 export function visPause(forælder: HTMLElement, fortsaet: () => void, tilBanevalg: () => void): HTMLElement {
   return kort(
     forælder,
@@ -414,9 +403,10 @@ export function visPause(forælder: HTMLElement, fortsaet: () => void, tilBaneva
   );
 }
 
-export function visSlut(forælder: HTMLElement, resultat: Resultat, igen: () => void, tilBanevalg: () => void): HTMLElement {
+/** Slutkortet. Vundet: lige så mange stjerner, som sværhedsgraden giver (1 til 3), resten tomme. Tabt: tre tomme. */
+export function visSlut(forælder: HTMLElement, resultat: Resultat, antal: number, igen: () => void, tilBanevalg: () => void): HTMLElement {
   const vundet = resultat === 'vundet';
-  const stjerner = el('div', 'stjerner', ...[0, 1, 2].map(() => billede(ikon(vundet ? 'stjerne' : 'stjerne-tom'))));
+  const stjerner = el('div', 'stjerner', ...[0, 1, 2].map((i) => billede(ikon(vundet && i < antal ? 'stjerne' : 'stjerne-tom'))));
   const k = kort(
     forælder,
     `slutkort ${vundet ? 'vundet' : 'tabt'}`,

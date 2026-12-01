@@ -47,7 +47,7 @@ for k, (n, tegnet, f) in buildings.items():
 ART = os.path.join(os.path.dirname(__file__), "..", "udkast", "art")
 IKONER = os.path.join(os.path.dirname(__file__), "..", "..", "client", "public", "ikoner")
 for navn in ["trae", "guld", "alle", "pause", "play", "hurtig", "langsom", "skrald", "tilbage", "byg", "ok", "nej",
-             "stjerne", "stjerne-tom", "hjem", "vaelt", "holdstand", "sandkasse", "ansigt1"]:
+             "stjerne", "stjerne-tom", "hjem", "vaelt", "holdstand", "sandkasse", "ansigt1", "laas"]:
     s = open(os.path.join(ART, f"ico-{navn}.svg"), encoding="utf-8").read()
     s = re.sub(r"<metadata>.*?</metadata>", "", s, flags=re.S)
     s = s.replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
