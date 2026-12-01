@@ -100,6 +100,8 @@ export interface Evne {
   laver?(tal: EvneTal): string[];
   /** Den boss, bygningen sender med den sidste bølge (fx kæmpetrolden). */
   boss?(tal: EvneTal): string;
+  /** Et marked: giv så meget af det ene for at få så meget af det andet. */
+  marked?(tal: EvneTal): { give: number; faa: number };
   /** Egen opførsel hvert trin. */
   trin?(v: Verden, ting: Bygning | Figur, tal: EvneTal, dt: number): void;
 }
@@ -144,6 +146,8 @@ export interface Egenskaber {
   laver: string[];
   /** Bossen, bygningen sender med den sidste bølge. */
   boss?: string;
+  /** Et marked, hvor træ og guld kan byttes. */
+  marked?: { give: number; faa: number };
   /** Evner med egen opførsel. */
   medTrin: { evne: Evne; tal: EvneTal }[];
 }
@@ -195,6 +199,7 @@ export class Katalog {
       if (evne.bygger) e.bygger = evne.bygger(tal);
       if (evne.laver) e.laver.push(...evne.laver(tal));
       if (evne.boss) e.boss = evne.boss(tal);
+      if (evne.marked) e.marked = evne.marked(tal);
       if (evne.trin) e.medTrin.push({ evne, tal });
     }
     this.cache.set(navn, e);

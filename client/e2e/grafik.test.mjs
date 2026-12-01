@@ -453,6 +453,42 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6n: markedspladsen bytter træ til guld, og æselkaravanen kommer med en gave', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const sat = await page.evaluate(([k, r]) => ({ id: window.aos.saet('markedsplads', 0, k + 3, r - 3), tid: window.aos.spil().tid }), [k, r]);
+      assert.ok(sat.id !== null);
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const fil of ['markedsplads', 'aesel-0', 'aesel-1']) assert.ok(g.endelige.includes(`bygninger/markedsplads/${fil}`), fil);
+      // vælg markedet med fingeren: strimlen viser de to byttekanpper
+      const f = await fingre(page);
+      await trykPaaTern(page, f, k + 4, r - 2);
+      await page.waitForSelector('[data-knap="handel-trae"]', { state: 'visible', timeout: 20000 });
+      assert.ok(await page.locator('[data-knap="handel-guld"]').isVisible());
+      const foer = await page.evaluate(() => window.aos.spil().ressourcer);
+      await trykPaaKnap(page, f, 'handel-trae');
+      const efter = await page.evaluate(() => window.aos.spil().ressourcer);
+      // arbejderne kan nå at aflevere lidt imens, derfor ikke helt præcist
+      assert.ok(efter.trae <= foer.trae - 40, `træ ${foer.trae} -> ${efter.trae}`);
+      assert.ok(efter.guld >= foer.guld + 30, `guld ${foer.guld} -> ${efter.guld}`);
+      // æselkaravanen: spol frem til lige efter, at den er kommet (90 s efter, at markedet blev færdigt)
+      await page.evaluate(() => window.aos.zoom(2));
+      const k2 = await page.evaluate((t0) => {
+        const foer = window.aos.spil();
+        window.aos.spol(Math.max(0.1, t0 + 90.5 - foer.tid));
+        return { foer: foer.ressourcer, efter: window.aos.spil().ressourcer };
+      }, sat.tid);
+      assert.ok(k2.efter.trae >= k2.foer.trae + 20 && k2.efter.guld >= k2.foer.guld + 20, `gaven kom ikke: ${JSON.stringify(k2)}`);
+      await page.waitForTimeout(150);
+      await screenshot(page, 'fase6n-markedsplads-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
