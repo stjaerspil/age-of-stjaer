@@ -2,7 +2,8 @@
  * Tegner spillets bygninger og figurer oven på kortet (KortScene).
  *
  * Har en ting sin endelige tegning i sin mappe (fx content/bygninger/borg/grafik/borg.svg), ligger den på
- * billedarket og bruges. Ellers bruges den midlertidige grafik fra client/public/midlertidig, til fase 6 har tegnet resten.
+ * billedarket og bruges. Nyt indhold, der endnu ikke er tegnet, får reserven fra client/public/midlertidig
+ * (et hus, en kaserne og en ridder til hvert hold).
  *
  * Phasers verden er SKALA gange designets pixel (se tegninger.ts). Dybden sættes efter ternene, så det forreste
  * står foran: terrænet har dybde 0, ringe under figurerne 5, bygninger, figurer og høj pynt 10 og op
@@ -20,8 +21,8 @@ import { fodpunkt } from '../ui/styring';
 const FIGUR_SKALA = 0.9;
 const MAPPE = '/midlertidig/';
 
-/** Midlertidig grafik til det, der endnu ikke har sin endelige tegning (ny indhold, før det er tegnet). */
-const FIGURER = ['ridder', 'bueskytte', 'fjenderidder', 'trold'];
+/** Reserven til figurer, der endnu ikke har deres endelige tegning: en ridder til hvert hold. */
+const FIGURER = ['ridder', 'fjenderidder'];
 /** Midlertidige bygninger: et hus til 1x1 og en kaserne til 2x2. */
 const BYGNINGER: Record<string, number> = { hus: 1, kaserne: 2 };
 const BYG_PAD = 18;
@@ -46,9 +47,9 @@ export function hentGrafik(scene: Phaser.Scene): Promise<void> {
   });
 }
 
-/** Navnet på tegningen for en figur. Ukendte figurer får en ridder, til de får deres egen tegning. */
+/** Reserven for en figur uden endelig tegning: en ridder i holdets farve. */
 function figurTegning(f: Figur): string {
-  return FIGURER.includes(f.navn) ? 'fig-' + f.navn : f.hold === SPILLER ? 'fig-ridder' : 'fig-fjenderidder';
+  return f.hold === SPILLER ? 'fig-ridder' : 'fig-fjenderidder';
 }
 
 interface Sprite {
@@ -250,7 +251,9 @@ export class SpilLag {
     billede.setPosition(p.x * SKALA, p.y * SKALA);
     billede.setDepth(figurDybde(x, y, this.v.bygninger));
     if (valgt) this.ring(p.x, p.y, 17, 0xffe14d);
-    if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - 66, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
+    // Livet vises lige over tegningens ramme, så det ikke dækker hovedet på de store figurer.
+    const over = ramme ? (ramme.ay / SKALA) * FIGUR_SKALA - 4 : 66;
+    if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - over, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
   }
 
   private ring(x: number, y: number, r: number, farve: number): void {

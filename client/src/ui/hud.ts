@@ -11,10 +11,9 @@
  */
 import type { Pris, Resultat } from '../core/indhold';
 
-export const IKON = '/midlertidig/';
-export const ikon = (navn: string) => `${IKON}ico-${navn}.svg`;
-export const figurBillede = (navn: string) => `${IKON}fig-${navn}.svg`;
-export const bygBillede = (navn: string) => `${IKON}byg-${navn === 'mur' ? 'mur-x' : navn}.svg`;
+import { bygBillede, figurBillede, ikon } from './billeder';
+
+export { bygBillede, figurBillede, ikon };
 
 /** Lyd ved tryk, fra den fælles lydfil (stjaer-lyd.js). Lyd og tale kommer for alvor i fase 8. */
 export const lyd = {
