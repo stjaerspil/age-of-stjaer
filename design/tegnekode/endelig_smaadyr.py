@@ -41,6 +41,8 @@ def u_pindsvin(team="blue", g=None, slag=None):
         o += f'<circle cx="0" cy="0" r="10" fill="{BRUN_D}"/>'
         o += path(f"M{f1(-6 * math.cos(a))},{f1(-6 * math.sin(a))} Q0,0 {f1(6 * math.sin(a))},{f1(-6 * math.cos(a))}", "none", BRUN, 2.4)
         o += f'<circle cx="{f1(7 * math.cos(a + 0.8))}" cy="{f1(7 * math.sin(a + 0.8))}" r="2.4" fill="{INK}"/>'
+        # tørklædet i holdets farve ruller med rundt
+        o += f'<circle cx="{f1(6 * math.cos(a + 2.6))}" cy="{f1(6 * math.sin(a + 2.6))}" r="3.6" fill="{C[team]}" stroke="{INK}" stroke-width="1.4"/>'
         o += "</g>"
         o += fart_streger(-26, -22) if g is not None else ""
         if slag == 1:
@@ -55,6 +57,8 @@ def u_pindsvin(team="blue", g=None, slag=None):
     o += f'<circle cx="27" cy="-7" r="3" fill="{INK}"/>'
     o += oeje(15, -11, 3.6)
     o += f'<circle cx="19" cy="-5" r="2.2" fill="#ffb0a8" opacity="0.8"/>'
+    # tørklæde i holdets farve
+    o += path("M7,-16 Q10,-8 8,-1", "none", INK, 6) + path("M7,-16 Q10,-8 8,-1", "none", C[team], 3.6)
     return o
 
 

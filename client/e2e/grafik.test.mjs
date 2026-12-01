@@ -353,13 +353,21 @@ describe('grafikstilen i spillet', () => {
       }
       await page.evaluate(() => window.aos.zoom(2));
       // pindsvinet ruller mod trolden, pingvinen glider ved siden af; i samme kald, så CI ikke når at køre for langt
-      await page.evaluate(([k, r]) => {
-        const p = window.aos.skab('pindsvin', 0, k + 3, r + 1);
-        window.aos.skab('pingvin', 0, k + 3, r + 3);
-        window.aos.skab('trold', 1, k + 7, r + 1);
-        window.aos.spol(0.5);
-        return p;
+      // de går selv efter trolden: pindsvinet ruller, pingvinen glider
+      const s = await page.evaluate(([k, r]) => {
+        const ids = [window.aos.skab('pindsvin', 0, k + 3, r + 1), window.aos.skab('pingvin', 0, k + 3, r + 3), window.aos.skab('trold', 1, k + 8, r + 2)];
+        window.aos.spol(0.6);
+        const midt = window.aos.spil().figurer;
+        window.aos.spol(4);
+        return { ids, midt, slut: window.aos.spil().figurer };
       }, [k, r]);
+      for (const id of s.ids) assert.ok(id !== null, 'kunne skabes');
+      const [pid, gid, tid] = s.ids;
+      const foer = (id) => s.midt.find((x) => x.id === id);
+      assert.ok(foer(pid).x > k + 3.5 || foer(pid).y !== r + 1.5, 'pindsvinet ruller ikke');
+      assert.ok(foer(gid).x > k + 3.5 || foer(gid).y !== r + 3.5, 'pingvinen glider ikke');
+      const trold = s.slut.find((x) => x.id === tid);
+      assert.ok(!trold || trold.liv < trold.maksLiv, 'trolden er ikke ramt');
       await screenshot(page, 'fase6j-pindsvin-pingvin-ipad');
       assert.deepEqual(errors, []);
     } finally {

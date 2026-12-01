@@ -4,6 +4,7 @@
  * - Pindsvinet stikker alle fjender i en flok, det ruller igennem.
  * - Samme fjende stikkes ikke igen før pausen er gået.
  * - En fjende, der slår pindsvinet, stikker sig.
+ * - Pindsvinet går selv efter en fjende, det ser, og kan sendes efter en med fingeren.
  * - Pingvinen glider hurtigere end en ridder løber, og kommer først frem.
  */
 import { describe, expect, it } from 'vitest';
@@ -43,11 +44,12 @@ describe('Fase 6j: pindsvin og pingvin', () => {
     const fjende = skabt(v, 'trold', 1, 12, 12);
     v.staaStille(fjende, 30);
     const p = skabt(v, 'pindsvin', 0, 12, 12);
-    v.flyt([p.id], 12, 12);
-    v.koer(1.2);
-    expect(fjende.maksLiv - fjende.liv).toBe(14);
-    v.koer(0.5);
-    expect(fjende.maksLiv - fjende.liv).toBe(28);
+    // pindsvinet står stille, så det kun stikker og ikke slår
+    v.staaStille(p, 30);
+    v.koer(1.6);
+    expect(fjende.maksLiv - fjende.liv).toBe(8);
+    v.koer(0.6);
+    expect(fjende.maksLiv - fjende.liv).toBe(16);
   });
 
   it('en fjende, der slår pindsvinet, stikker sig', () => {
@@ -58,6 +60,22 @@ describe('Fase 6j: pindsvin og pingvin', () => {
     v.koer(3);
     expect(p.liv).toBeLessThan(p.maksLiv);
     expect(ridder.liv).toBeLessThan(ridder.maksLiv);
+  });
+
+  it('pindsvinet går selv efter en fjende, det ser, og kan sendes efter en', () => {
+    expect(katalog.egenskaber('pindsvin').angreb).toBeDefined();
+    const v = verden();
+    const p = skabt(v, 'pindsvin', 0, 10, 10);
+    const trold = skabt(v, 'trold', 1, 14, 10);
+    v.koer(4);
+    expect(trold.liv).toBeLessThan(trold.maksLiv);
+    const v2 = verden();
+    const p2 = skabt(v2, 'pindsvin', 0, 10, 10);
+    const trold2 = skabt(v2, 'trold', 1, 20, 10);
+    v2.angrib([p2.id], trold2.id);
+    v2.koer(8);
+    expect(trold2.liv).toBeLessThan(trold2.maksLiv);
+    expect(p.liv).toBeGreaterThan(0);
   });
 
   it('pingvinen glider hurtigere end en ridder løber og kommer først frem', () => {
