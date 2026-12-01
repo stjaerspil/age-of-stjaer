@@ -36,7 +36,7 @@ describe('byggeri med fingeren på iPad', () => {
     }
   });
 
-  it('skyggen er grøn på græs og rød på borgen, og et tryk bygger huset', async () => {
+  it('skyggen er grøn på græs og rød på borgen, og hammeren bygger huset', async () => {
     const { context, page, f, errors, borg } = await bane('ipad', 'skoven-sandkasse');
     try {
       await trykPaaKnap(page, f, 'byg');
@@ -45,9 +45,11 @@ describe('byggeri med fingeren på iPad', () => {
       const over = await ternPunkt(page, borg.kol, borg.raek);
       const fri = await ternPunkt(page, borg.kol + 4, borg.raek + 1);
       await f.bevaeg([[over.x, over.y]], [[over.x + 2, over.y + 1]], 2).catch(() => {});
-      // (bevaeg slipper fingeren, så huset forsøges bygget på borgen: det må ikke lykkes)
+      // Hammeren er grå, og et tryk på den bygger intet oven på borgen.
+      await trykPaaKnap(page, f, 'hammer');
       let s = await spilNu(page);
       assert.equal(s.bygninger.filter((b) => b.navn === 'hus').length, 0, 'intet hus oven på borgen');
+      assert.ok(await page.locator('[data-knap="hammer"].off').isVisible(), 'grå hammer');
       const sk = await skygge(page);
       assert.equal(sk.navn, 'hus');
       assert.equal(sk.grunde[0].ok, false, 'rød skygge');
@@ -57,8 +59,15 @@ describe('byggeri med fingeren på iPad', () => {
       await page.waitForTimeout(150);
       assert.equal((await skygge(page)).grunde[0].ok, true, 'grøn skygge mens fingeren er nede');
       await screenshot(page, 'byg-groen-skygge-ipad');
+      assert.equal(await page.locator('[data-knap="hammer"]').isVisible(), false, 'ingen hammer, mens fingeren flytter skyggen');
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.waitForTimeout(200);
+      s = await spilNu(page);
+      assert.equal(s.bygninger.filter((b) => b.navn === 'hus').length, 0, 'fingeren alene bygger ikke');
+      const hammer = await page.locator('[data-knap="hammer"]').boundingBox();
+      assert.ok(hammer.width >= 64 && hammer.height >= 64, 'hammeren er stor nok');
+      await screenshot(page, 'byg-hammer-ipad');
+      await trykPaaKnap(page, f, 'hammer');
       s = await spilNu(page);
       const hus = s.bygninger.find((b) => b.navn === 'hus');
       assert.ok(hus, 'huset er lagt');
@@ -81,6 +90,10 @@ describe('byggeri med fingeren på iPad', () => {
       await f.bevaeg([[a.x, a.y]], [[b.x, b.y]], 12);
       await page.waitForTimeout(200);
       let s = await spilNu(page);
+      assert.equal(s.bygninger.filter((x) => x.navn === 'mur').length, 0, 'intet bygget før hammeren');
+      assert.equal((await skygge(page)).grunde.length, 8, 'skyggen ligger der stadig');
+      await trykPaaKnap(page, f, 'hammer');
+      s = await spilNu(page);
       const mure = s.bygninger.filter((x) => x.navn === 'mur');
       assert.equal(mure.length, 8, 'otte stykker mur');
       assert.ok(mure.every((m) => m.raek === borg.raek + 4));
@@ -109,6 +122,7 @@ describe('byggeri med fingeren på iPad', () => {
       const a = await ternPunkt(page, borg.kol + 5, borg.raek - 2);
       const b = await ternPunkt(page, borg.kol + 5, borg.raek + 3);
       await f.bevaeg([[a.x, a.y]], [[b.x, b.y]], 10);
+      await trykPaaKnap(page, f, 'hammer');
       assert.equal((await spilNu(page)).bygninger.filter((x) => x.navn === 'voldgrav').length, 6);
       await spol(page, 60);
       await trykPaaKnap(page, f, 'byg-tilbage');
@@ -136,6 +150,7 @@ describe('en hel bane kun med fingre', () => {
         await trykPaaKnap(page, f, 'byg');
         await trykPaaKnap(page, f, `byg-${navn}`);
         await trykPaaTern(page, f, kol, raek);
+        await trykPaaKnap(page, f, 'hammer');
         await trykPaaKnap(page, f, 'byg-tilbage');
       };
       await byg('kaserne', borg.kol + 4, borg.raek - 1);
