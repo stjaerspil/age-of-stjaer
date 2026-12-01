@@ -471,9 +471,9 @@ body {
   }
 }
 
-/* Figurernes tegninger har luft omkring sig (de er tegnet til kortet). På knapperne forstørres de. */
+/* Figurernes tegninger har lidt luft omkring sig (de er tegnet til kortet). På knapperne forstørres de. */
 img.fig {
-  transform: scale(1.7) translateY(-6%);
+  transform: scale(1.4) translateY(-2%);
 }
 
 .firkant,
@@ -510,10 +510,10 @@ img.fig {
   object-fit: contain;
 }
 .pic-boks img.fig {
-  transform: scale(1.5) translateY(-4%);
+  transform: scale(1.3) translateY(-1%);
 }
 .pic-boks img.bygpic {
-  transform: scale(1.6) translateY(-16%);
+  transform: scale(1.2) translateY(-3%);
 }
 /* To priser (træ og guld) på én knap: lidt mindre tal, så de kan være der. */
 .pris:has(.pris-del + .pris-del) {
