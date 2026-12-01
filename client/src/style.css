@@ -486,6 +486,34 @@ img.fig {
   top: 2px;
 }
 
+/* Markedet: træ bliver til guld (eller omvendt), vist med ikoner, tal og en pil. */
+.bt.handel {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  width: 150px;
+  padding: 0 6px;
+}
+.handel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.handel-ikon {
+  width: 48px;
+  height: 48px;
+}
+.handel-tal {
+  font-weight: 900;
+  font-size: 21px;
+  line-height: 1;
+}
+.handel-pil {
+  width: 26px;
+  height: 26px;
+}
+
 /* Byggeri: knappen med arbejderen er gul, som i designet. */
 .byg-knap {
   background: var(--gul);

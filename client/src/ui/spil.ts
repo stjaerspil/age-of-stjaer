@@ -5,7 +5,7 @@
  */
 import Phaser from 'phaser';
 import { SPILLER, type Resultat } from '../core/indhold';
-import { TRIN, type Verden } from '../core/verden';
+import { TRIN, type Bygning, type Verden } from '../core/verden';
 import type { KortScene } from '../render/KortScene';
 import { tileToScreen, TILE_H } from '../render/iso';
 import { SpilLag } from '../render/SpilLag';
@@ -84,6 +84,10 @@ export class Spil {
         if (m) this.scene.kamera.centrer(m.x, m.y);
       },
       traen: (navn) => this.traen(navn),
+      handel: (fra) => {
+        if (this.v.handel(SPILLER, fra)) window.StjaerLyd?.tryk();
+        else window.StjaerLyd?.forkert();
+      },
       fravaelg: () => (this.styring.valgtBygning = null),
       aabnByg: () => {
         this.bygAaben = true;
@@ -349,6 +353,7 @@ export class Spil {
               const d = v.katalog.figurer.get(navn)!;
               return { navn, pris: d.pris, kanBetale: v.kanBetale(SPILLER, d.pris), iKoe: b.koe.filter((k) => k.figur === navn).length };
             }),
+            marked: markedData(v, b),
           }
         : null,
       pause: this.pause,
@@ -396,4 +401,12 @@ export class Spil {
     this.hud.luk();
     this.lag.luk();
   }
+}
+
+/** Markedets byttekurs, hvis den valgte bygning er spillerens marked, og om der er nok at give. */
+function markedData(v: Verden, b: Bygning): NonNullable<HudData['bygning']>['marked'] {
+  const m = b.hold === SPILLER ? v.egenskaber(b).marked : undefined;
+  if (!m) return undefined;
+  const r = v.ressourcer(SPILLER);
+  return { ...m, kan: { trae: r.trae >= m.give, guld: r.guld >= m.give } };
 }

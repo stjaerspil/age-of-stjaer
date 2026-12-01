@@ -100,6 +100,8 @@ export type Haendelse =
   | { t: 'klap'; fra: number; til: number }
   /** Udkigstårnets klokke ringer: en fjende (maal) nærmer sig. */
   | { t: 'klokke'; id: number; maal: number }
+  /** En æselkaravane kom til markedet med en gave. */
+  | { t: 'karavane'; id: number; trae: number; guld: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
   | { t: 'tomt'; kol: number; raek: number }
   | { t: 'boelge'; hold: Hold; nr: number }
@@ -277,6 +279,21 @@ export class Verden {
     const r = this.t.ressourcer[hold];
     r.trae += p.trae ?? 0;
     r.guld += p.guld ?? 0;
+  }
+
+  /**
+   * Byt på et færdigt marked: giv `fra` og få det andet. Svarer false, hvis holdet intet marked har
+   * eller ikke har nok at give.
+   */
+  handel(hold: Hold, fra: Ressource): boolean {
+    const marked = this.bygninger.find((b) => b.hold === hold && b.faerdig && this.egenskaber(b).marked);
+    const m = marked && this.egenskaber(marked).marked;
+    if (!m) return false;
+    const r = this.t.ressourcer[hold];
+    if (r[fra] < m.give) return false;
+    r[fra] -= m.give;
+    r[fra === 'trae' ? 'guld' : 'trae'] += m.faa;
+    return true;
   }
 
   // ---------- Bygninger ----------

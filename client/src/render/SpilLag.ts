@@ -30,6 +30,8 @@ const BYG_TOP = 150;
 
 /** Så mange sekunder (spillets tid) ringer klokken. */
 const KLOKKE_TID = 2;
+/** Så mange sekunder (spillets tid) går æselkaravanen hen til markedet. */
+const KARAVANE_TID = 3;
 const DYBDE = { ring: 5, ting: DYBDE_TING, liv: 100000, tegn: 100001 };
 
 /** Hvor mange billeder i sekundet figurerne går og arbejder med. */
@@ -148,6 +150,7 @@ export class SpilLag {
       this.tegnFigur(f, andel, valgt.has(f.id));
     }
     this.tegnKlokker();
+    this.tegnKaravaner();
     for (const [id, s] of this.sprites) {
       if (set.has(id)) continue;
       s.billede.destroy();
@@ -303,6 +306,12 @@ export class SpilLag {
       const b = this.punkt(til);
       const pil = sc.add.circle(a.x * SKALA, (a.y - 40) * SKALA, 4 * SKALA, 0x2b2420).setDepth(DYBDE.tegn);
       sc.tweens.add({ targets: pil, x: b.x * SKALA, y: (b.y - 25) * SKALA, duration: 180, onComplete: () => pil.destroy() });
+    } else if (h.t === 'karavane') {
+      const marked = this.v.ting(h.id);
+      const ramme = bygningsRamme('markedsplads', 'aesel-0');
+      if (!marked || !ramme) return;
+      const billede = this.scene.add.image(0, 0, ramme.ark, ramme.navn).setOrigin(ramme.ax / ramme.w, ramme.ay / ramme.h);
+      this.karavaner.push({ id: h.id, start: this.v.tid, billede });
     } else if (h.t === 'klokke') {
       const taarn = this.v.ting(h.id);
       if (!taarn) return;
@@ -313,6 +322,32 @@ export class SpilLag {
         const m = this.punkt(maal);
         this.maerke(m.x, m.y, 0xff5a4a);
       }
+    }
+  }
+
+  /** Æsler på vej til markedet med en gave: markedets id, hvornår de kom (spillets tid), og billedet. */
+  private readonly karavaner: { id: number; start: number; billede: Phaser.GameObjects.Image }[] = [];
+
+  /** Æslet går de sidste tern hen til markedet og forsvinder i en lille sky, når gaven er afleveret. */
+  private tegnKaravaner(): void {
+    for (let i = this.karavaner.length - 1; i >= 0; i--) {
+      const k = this.karavaner[i];
+      const m = this.v.ting(k.id);
+      const alder = this.v.tid - k.start;
+      if (!m || m.slags !== 'bygning' || alder > KARAVANE_TID || alder < 0) {
+        k.billede.destroy();
+        this.karavaner.splice(i, 1);
+        if (m && m.slags === 'bygning' && alder > KARAVANE_TID) this.vis({ t: 'puf', id: k.id, navn: 'aesel', hold: m.hold, x: m.kol + m.s - 0.5, y: m.raek + m.s + 0.2 });
+        continue;
+      }
+      // fra tre tern ude (nede til venstre på skærmen) op til lige foran markedet; tegnet vendt mod højre
+      const x = m.kol + m.s - 0.5;
+      const y = m.raek + m.s + 0.2 + 3 * (1 - alder / KARAVANE_TID);
+      const p = fodpunkt({ x, y });
+      const fil = Math.floor(alder * 4) % 2 ? 'aesel-1' : 'aesel-0';
+      const ramme = bygningsRamme('markedsplads', fil);
+      if (ramme) k.billede.setFrame(ramme.navn);
+      k.billede.setPosition(p.x * SKALA, p.y * SKALA).setScale(FIGUR_SKALA).setDepth(figurDybde(x, y, this.v.bygninger));
     }
   }
 

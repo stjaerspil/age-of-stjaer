@@ -59,6 +59,13 @@ export function pris(p: Pris): HTMLElement {
   return ud;
 }
 
+/** En knap på markedet: så meget træ (eller guld) bliver til så meget guld (eller træ). Kun billeder og tal. */
+function handelKnap(fra: 'trae' | 'guld', give: number, faa: number, tryk: () => void): HTMLButtonElement {
+  const til = fra === 'trae' ? 'guld' : 'trae';
+  const side = (r: 'trae' | 'guld', n: number) => el('span', 'handel-side', billede(ikon(r), 'handel-ikon'), el('span', 'handel-tal', String(n)));
+  return knap('bt handel', `handel-${fra}`, [side(fra, give), billede(ikon('play'), 'handel-pil'), side(til, faa)], tryk);
+}
+
 /** Hold fingeren på knappen et øjeblik. Så kaldes `hold`, og det efterfølgende tryk (click) tæller ikke. */
 function holdKnap(b: HTMLButtonElement, hold: () => void, ms = 600): void {
   let ur = 0;
@@ -91,7 +98,13 @@ export interface HudData {
   valgt: { navn: string | null; antal: number };
   grupper: { navn: string | null; antal: number }[];
   /** Den valgte bygning og de figurer, den laver. */
-  bygning: { navn: string; laver: { navn: string; pris: Pris; kanBetale: boolean; iKoe: number }[]; faerdig: boolean } | null;
+  bygning: {
+    navn: string;
+    laver: { navn: string; pris: Pris; kanBetale: boolean; iKoe: number }[];
+    faerdig: boolean;
+    /** Et marked: giv så meget for at få så meget, og om der er nok træ eller guld at give. */
+    marked?: { give: number; faa: number; kan: Record<'trae' | 'guld', boolean> };
+  } | null;
   pause: boolean;
   fart: number;
   /** Byggemenuen: åben eller lukket, hvad der er valgt, og hvad der kan bygges. */
@@ -108,6 +121,8 @@ export interface HudHandlinger {
   gemGruppe(i: number): boolean;
   visValgt(): void;
   traen(figur: string): void;
+  /** Byt på markedet: giv træ og få guld, eller omvendt. */
+  handel(fra: 'trae' | 'guld'): void;
   fravaelg(): void;
   aabnByg(): void;
   lukByg(): void;
@@ -279,7 +294,7 @@ export class Hud {
       k.classList.toggle('on', d.byg.valgt === x.navn);
     });
     // Knapperne laves kun, når en anden bygning vælges, så et tryk ikke går tabt, mens tallene skifter.
-    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}` : '';
+    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}:${b.marked ? 'marked' : ''}` : '';
     if (laverNoegle !== this.laverNoegle) {
       this.laverNoegle = laverNoegle;
       this.laver.replaceChildren(
@@ -287,6 +302,7 @@ export class Hud {
           const k = knap('bt', `laver-${f.navn}`, [el('span', 'pic-boks', billede(figurBillede(f.navn), 'fig')), pris(f.pris), el('span', 'maerkat')], () => this.h.traen(f.navn));
           return k;
         }),
+        ...(b?.marked ? (['trae', 'guld'] as const).map((fra) => handelKnap(fra, b.marked!.give, b.marked!.faa, () => this.h.handel(fra))) : []),
       );
     }
     if (b) {
@@ -297,6 +313,12 @@ export class Hud {
         m.textContent = String(f.iKoe);
         m.hidden = f.iKoe === 0;
       });
+      if (b.marked) {
+        (['trae', 'guld'] as const).forEach((fra, i) => {
+          const k = this.laver.children[b.laver.length + i] as HTMLElement;
+          k.classList.toggle('off', !b.marked!.kan[fra] || !b.faerdig);
+        });
+      }
     }
   }
 
