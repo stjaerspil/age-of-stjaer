@@ -144,7 +144,7 @@ describe('grafikstilen i spillet', () => {
       const g = await page.evaluate(() => window.aos.grafik());
       assert.ok(g.endelige.includes('bygninger/dinorede/dinorede'));
       for (const navn of ['triceratops', 'trex', 'flyveoegle']) {
-        for (const fil of ['staa', 'gaa-0', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+        for (const fil of ['staa', 'gaa-0', 'gaa-1', 'gaa-2', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
       }
       // vælg reden med fingeren: strimlen viser de tre dinosaurer
       const f = await fingre(page);
@@ -156,6 +156,10 @@ describe('grafikstilen i spillet', () => {
       await page.evaluate(() => window.aos.spol(2));
       await page.waitForTimeout(400);
       await screenshot(page, 'fase6d-dinosaurer-ipad-kamp');
+      // dinosaurerne har kæmpet: fjenden har mistet liv eller er væk
+      const efter = await page.evaluate(() => window.aos.spil());
+      const fjender = efter.figurer.filter((x) => x.hold === 1);
+      assert.ok(fjender.length < 2 || fjender.some((x) => x.liv < x.maksLiv), 'fjenderne er ikke blevet ramt');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

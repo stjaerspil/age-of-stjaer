@@ -275,8 +275,8 @@ def b_dinorede(team="blue"):
 def tegn(skriv):
     skriv("bygninger/dinorede", "dinorede", b_dinorede("blue"), (-74, -118, 148, 192))
     for navn, f, vb in [
-        ("triceratops", u_triceratops, (-56, -72, 124, 80)),
-        ("trex", u_trex, (-64, -98, 140, 106)),
+        ("triceratops", u_triceratops, (-56, -72, 124, 84)),
+        ("trex", u_trex, (-64, -98, 140, 110)),
         ("flyveoegle", u_flyveoegle, (-56, -112, 112, 120)),
     ]:
         m = "figurer/" + navn

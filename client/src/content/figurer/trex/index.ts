@@ -7,6 +7,6 @@ const trex: FigurData = {
   fart: 1.1,
   pris: { trae: 30, guld: 180 },
   traeningstid: 16,
-  evner: { slaar: { skade: 30, pause: 1.4, modBygning: 1.5 } },
+  evner: { slaar: { skade: 30, pause: 1.4, modBygning: 1 } },
 };
 export default trex;

@@ -2,7 +2,7 @@
  * Acceptkrav for fase 6d: dinoreden og dens tre dinosaurer.
  * - Dinoreden kan bygges og laver triceratops, T-rex og flyveøgle.
  * - Triceratopsen vælter en mur hurtigere end en ridder.
- * - T-rex vinder over en fjendtlig ridder.
+ * - T-rex vinder over to fjendtlige riddere, som en ridder alene taber til.
  * - Flyveøglen flyver hen over vand og mure.
  */
 import { describe, expect, it } from 'vitest';
@@ -41,14 +41,17 @@ describe('Fase 6d: dinoreden', () => {
     expect(tri * 2).toBeLessThanOrEqual(ridder);
   });
 
-  it('T-rex vinder over en fjendtlig ridder', () => {
-    const v = verden();
-    const rex = skabt(v, 'trex', 0, 10, 10);
-    const r = skabt(v, 'ridder', 1, 12, 10);
-    v.angrib([rex.id], r.id);
-    v.koer(40);
-    expect(v.figurer).toContain(rex);
-    expect(v.figurer).not.toContain(r);
+  it('T-rex vinder over to fjendtlige riddere, som en ridder alene taber til', () => {
+    const kamp = (navn: string) => {
+      const v = verden();
+      const helt = skabt(v, navn, 0, 10, 10);
+      const fjender = [skabt(v, 'ridder', 1, 12, 10), skabt(v, 'ridder', 1, 12, 11)];
+      v.angrib([helt.id], fjender[0].id);
+      v.koer(60);
+      return { lever: v.figurer.includes(helt), fjenderTilbage: fjender.filter((f) => v.figurer.includes(f)).length };
+    };
+    expect(kamp('trex')).toEqual({ lever: true, fjenderTilbage: 0 });
+    expect(kamp('ridder').lever).toBe(false);
   });
 
   it('flyveøglen flyver over vand, men T-rex kan ikke', () => {
