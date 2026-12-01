@@ -387,4 +387,15 @@ describe('Rettelser fra review 2', () => {
     v.koer(80);
     expect(v.ting(f.id)).toBeUndefined();
   });
+
+  it('en fjende på vej mod borgen sidder ikke fast ved en spillerfigur på den anden side af en flod', () => {
+    const rows = ['', '', '', '', '', '', '', '', '', '', '', '', '~'.repeat(24)];
+    const v = new Verden(katalog, testBane(24, rows, [t('borg', 0, 2, 2)], 'sandkasse', { arbejdere: 0 }));
+    const borg = bygning(v, 'borg');
+    skabt(v, 'ridder', 0, 14, 13);
+    const f = skabt(v, 'fjenderidder', 1, 14, 11);
+    v.angrib([f.id], borg.id);
+    v.koer(30);
+    expect(borg.liv).toBeLessThan(borg.maksLiv);
+  });
 });

@@ -660,7 +660,7 @@ export class Verden {
     }
     // Går man mod en bygning, og kommer der en fjende tæt på, slås man med den først.
     if (m.slags === 'bygning') {
-      const naer = this.findFjende(f, 2.5, false);
+      const naer = this.findFjende(f, 2.5, false, this.ikkeOpgivet(f, dt));
       if (naer) {
         this.saetOrdre(f, { t: 'angrib', maal: naer.id, selv: true, derefter: kortOrdre(o) });
         return;
