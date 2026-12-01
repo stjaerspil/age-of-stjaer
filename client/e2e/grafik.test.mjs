@@ -563,6 +563,48 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6q: ørnen bærer en trold væk, og aben klatrer over en mur', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      await page.evaluate(() => window.aos.zoom(1.4));
+      const s = await page.evaluate(([k, r]) => {
+        let mure = 0;
+        // muren står over borgen på skærmen, og ørnen og trolden til højre for den
+        for (let kk = k - 1; kk <= k + 5; kk++) if (window.aos.saet('mur', 0, kk, r - 4) !== null) mure++;
+        const abe = window.aos.skab('abe', 0, k + 3, r - 2);
+        window.aos.flyt(abe, k + 3, r - 6);
+        const oern = window.aos.skab('oern', 0, k + 4, r);
+        const trold = window.aos.skab('trold', 1, k + 5, r);
+        let hoejest = 0;
+        for (let i = 0; i < 60; i++) {
+          window.aos.spol(0.1);
+          const f = window.aos.spil().figurer.find((x) => x.id === trold);
+          hoejest = Math.max(hoejest, f.hoejde);
+          // lige efter grebet, mens ørnen og trolden stadig er tæt på borgen
+          if (f.hoejde > 0) { window.aos.spol(0.6); break; }
+        }
+        const a = window.aos.spil().figurer.find((x) => x.id === abe);
+        return { mure, abe: a, oern, trold, hoejest };
+      }, [k, r]);
+      assert.equal(s.mure, 7, 'murene kunne ikke sættes');
+      assert.ok(s.hoejest > 0.5, `ørnen greb ikke trolden: ${s.hoejest}`);
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6q-oern-abe-ipad');
+      const efter = await page.evaluate(([abe, trold]) => {
+        window.aos.spol(8);
+        const f = window.aos.spil().figurer;
+        return { abe: f.find((x) => x.id === abe), trold: f.find((x) => x.id === trold) };
+      }, [s.abe.id, s.trold]);
+      assert.ok(efter.abe.y < r - 5, `aben kom ikke over muren: ${efter.abe.y}`);
+      assert.equal(efter.trold?.hoejde ?? 0, 0, 'trolden blev ikke sluppet');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {

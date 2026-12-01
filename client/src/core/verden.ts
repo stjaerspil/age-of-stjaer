@@ -32,6 +32,8 @@ const VED = 0.8;
 const HOP_SOEG = 40;
 const HOP_OP = 0.3;
 const HOP_LUFT = 1.2;
+/** Hvor højt (i tern) en fjende hænger i ørnens kløer. */
+const HOLDT_HOEJDE = 0.6;
 /** Sekunder en figur lader et mål være, når den ikke kunne nå det. */
 const OPGIV_TID = 3;
 /** Opgivne mål huskes i figurens ure som "opgivet:<id>", så de kommer med, når spillet gemmes. */
@@ -113,6 +115,10 @@ export type Haendelse =
   | { t: 'karavane'; id: number; trae: number; guld: number }
   /** En figur (id) hopper fra en trampolin. */
   | { t: 'hop'; id: number; trampolin: number }
+  /** Ørnen (id) griber en fjende (maal) og flyver væk med den. */
+  | { t: 'greb'; id: number; maal: number }
+  /** Ørnen slipper fjenden (maal), som falder ned. */
+  | { t: 'slip'; id: number; maal: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
   | { t: 'tomt'; kol: number; raek: number }
   | { t: 'boelge'; hold: Hold; nr: number }
@@ -479,7 +485,7 @@ export class Verden {
     for (const id of ids) {
       const f = this.indeks.get(id);
       // En figur i luften over en trampolin kan ikke få en ny ordre, før den er landet.
-      if (f?.slags === 'figur' && f.liv > 0 && !this.iLuften(f)) ud.push(f);
+      if (f?.slags === 'figur' && f.liv > 0 && !this.iLuften(f) && !this.holdtAf(f)) ud.push(f);
     }
     return ud;
   }
@@ -519,7 +525,7 @@ export class Verden {
    */
   kald(f: Figur, maalId: number, derefter: Ordre): void {
     const m = this.indeks.get(maalId);
-    if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold) || this.iLuften(f)) return;
+    if (!m || !this.egenskaber(f).angreb || !fjendtlige(f.hold, m.hold) || this.iLuften(f) || this.holdtAf(f)) return;
     if (m.slags === 'figur' && this.egenskaber(m).usaarlig) return;
     this.saetOrdre(f, { t: 'angrib', maal: maalId, selv: true, derefter });
   }
@@ -662,6 +668,76 @@ export class Verden {
     for (const { evne, tal } of e.medTrin) evne.trin!(this, b, tal, dt);
   }
 
+  /** Hænger figuren i ørnens kløer? */
+  holdtAf(f: Figur): boolean {
+    return f.ur.holdtAf !== undefined;
+  }
+
+  /** Kan ørnen gribe figuren? Ikke flyvere, jordhajer, eller en, der allerede hænger i kløer eller hopper. */
+  private kanLoeftes(m: Figur): boolean {
+    const e = this.egenskaber(m);
+    return !e.bevaegelse.flyver && !e.usaarlig && !this.holdtAf(m) && !this.iLuften(m);
+  }
+
+  /** Lad figuren falde ned, hvor den er: på det nærmeste tern, den kan stå på. */
+  private land(f: Figur): void {
+    delete f.ur.holdtAf;
+    delete f.ur.hoejde;
+    const n = this.kort.stoerrelse;
+    const k = Math.min(n - 1, Math.max(0, Math.floor(f.x)));
+    const r = Math.min(n - 1, Math.max(0, Math.floor(f.y)));
+    if (!this.kanBetraede(f, k, r)) {
+      const fri = this.naermesteFri(f, k, r);
+      if (fri) [f.x, f.y] = [fri[0] + 0.5, fri[1] + 0.5];
+    }
+    this.saetOrdre(f, { t: 'hvil' });
+  }
+
+  /** Det nærmeste tern, figuren kan stå på, søgt i ringe ud fra (kol, raek), så langt det skal være. */
+  private naermesteFri(f: Figur, kol: number, raek: number): Tern | null {
+    const n = this.kort.stoerrelse;
+    for (let ring = 1; ring < n; ring++) {
+      let bedst: Tern | null = null;
+      let bd = Infinity;
+      for (let r = raek - ring; r <= raek + ring; r++) {
+        for (let k = kol - ring; k <= kol + ring; k++) {
+          if (Math.max(Math.abs(k - kol), Math.abs(r - raek)) !== ring || !this.kanBetraede(f, k, r)) continue;
+          const d = Math.hypot(k - kol, r - raek);
+          if (d < bd) [bedst, bd] = [[k, r], d];
+        }
+      }
+      if (bedst) return bedst;
+    }
+    return null;
+  }
+
+  /** Ørnen griber `m` og flyver `afstand` tern væk med den, væk fra sit holds borg. */
+  private grib(f: Figur, m: Figur, afstand: number): void {
+    f.ur.baerer = m.id;
+    m.ur.holdtAf = f.id;
+    m.ur.hoejde = HOLDT_HOEJDE;
+    m.sti = [];
+    const hjem = this.hjerter(f.hold)[0];
+    const [hx, hy] = hjem ? [hjem.kol + hjem.s / 2, hjem.raek + hjem.s / 2] : [this.kort.stoerrelse / 2, this.kort.stoerrelse / 2];
+    let dx = m.x - hx;
+    let dy = m.y - hy;
+    const l = Math.hypot(dx, dy) || 1;
+    [dx, dy] = [dx / l, dy / l];
+    const n = this.kort.stoerrelse;
+    // Det længste stykke ud ad linjen, hvor fjenden kan stå, når den bliver sluppet (aldrig midt i en sø).
+    let [kol, raek] = [Math.floor(m.x), Math.floor(m.y)];
+    for (let a = afstand; a >= 1; a--) {
+      const k = Math.min(n - 2, Math.max(1, Math.floor(m.x + dx * a)));
+      const r = Math.min(n - 2, Math.max(1, Math.floor(m.y + dy * a)));
+      if (this.kanBetraede(m, k, r)) {
+        [kol, raek] = [k, r];
+        break;
+      }
+    }
+    this.saetOrdre(f, { t: 'gaa', kol, raek, jagt: false });
+    this.haendelse({ t: 'greb', id: f.id, maal: m.id });
+  }
+
   /** Er figuren i luften over en trampolin? */
   iLuften(f: Figur): boolean {
     return f.ordre.t === 'hop' && f.ordre.tid !== undefined;
@@ -681,7 +757,31 @@ export class Verden {
     const e = this.egenskaber(f);
     f.pause -= dt;
     f.stiUr -= dt;
+    // Hænger den i ørnens kløer, følger den med ørnen og kan intet gøre, heller ikke bruge sine evner.
+    // Er ørnen væk, falder den ned.
+    if (f.ur.holdtAf !== undefined) {
+      const h = this.indeks.get(f.ur.holdtAf);
+      if (h && h.slags === 'figur' && h.liv > 0 && h.ur.baerer === f.id) {
+        [f.x, f.y] = [h.x, h.y];
+        return;
+      }
+      this.land(f);
+    }
     for (const { evne, tal } of e.medTrin) evne.trin!(this, f, tal, dt);
+    // Ørnen er fremme (eller har fået en anden ordre): den slipper fjenden, som tager skade, når den falder.
+    if (f.ur.baerer !== undefined) {
+      const m = this.indeks.get(f.ur.baerer);
+      if (!m || m.slags !== 'figur' || m.liv <= 0 || m.ur.holdtAf !== f.id) {
+        // Fjenden i kløerne er væk: ørnen bliver, hvor den er.
+        delete f.ur.baerer;
+        if (f.ordre.t === 'gaa') f.ordre = { t: 'hvil' };
+      } else if (f.ordre.t !== 'gaa') {
+        delete f.ur.baerer;
+        this.land(m);
+        if (e.angreb) this.skade(m, e.angreb.skade * this.t.styrke[f.hold].skade);
+        this.haendelse({ t: 'slip', id: f.id, maal: m.id });
+      }
+    }
     // Er den i luften over en trampolin, flyver den videre, uanset hvad.
     if (f.ordre.t === 'hop' && this.iLuften(f)) return this.hopTrin(f, f.ordre, e, dt);
     // Står den stille (fx og klapper en kat), går og slås den ikke, men dens egne evner (fx at hele) virker stadig.
@@ -769,8 +869,15 @@ export class Verden {
       }
     }
     const raekkevidde = a.raekkevidde + (m.slags === 'figur' ? 0.5 : 0);
-    if (this.afstand(f, m) <= raekkevidde) {
+    // En klatrer oppe på en mur klatrer ned, før den slås eller skyder.
+    const paaMur = e.bevaegelse.klatrer && !!this.bygningPaa(Math.floor(f.x), Math.floor(f.y));
+    if (this.afstand(f, m) <= raekkevidde && !paaMur) {
       f.sti = [];
+      if (f.pause <= 0 && e.loefter && m.slags === 'figur' && f.ur.baerer === undefined && this.kanLoeftes(m)) {
+        f.pause = a.pause;
+        this.grib(f, m, e.loefter.afstand);
+        return;
+      }
       if (f.pause <= 0) {
         this.ram(f.hold, m, a, a.skade * this.t.styrke[f.hold].skade);
         this.haendelse({ t: 'slag', fra: f.id, til: m.id });
@@ -1074,6 +1181,7 @@ export class Verden {
   /** Kan figuren stå på ternet nu (uden at vælte noget)? */
   kanBetraede(f: Figur | string, kol: number, raek: number): boolean {
     if (!this.kort.indenfor(kol, raek)) return false;
+    // En klatrer går hen over mure og huse, men står aldrig stille på dem.
     if (this.egenskaber(f).bevaegelse.flyver) return true;
     return TERRAEN_REGLER[this.kort.hent(kol, raek)].gaa && !this.bygningPaa(kol, raek);
   }
@@ -1083,6 +1191,7 @@ export class Verden {
     if (e.bevaegelse.flyver) return () => 1;
     return (k, r) => {
       if (!TERRAEN_REGLER[this.kort.hent(k, r)].gaa) return Infinity;
+      if (e.bevaegelse.klatrer) return 1;
       const b = this.bygningPaa(k, r);
       if (!b) return 1;
       return gennem && fjendtlige(f.hold, b.hold) && b.maksLiv > 0 ? GENNEM_PRIS : Infinity;
@@ -1093,7 +1202,9 @@ export class Verden {
    * Gå et trin mod et mål. Svarer 'gaar', 'umulig' (der er ingen vej), eller den fjendebygning, der står i vejen
    * (kun med gennem), og som skal væltes først.
    */
-  private gaaMod(f: Figur, e: Egenskaber, dt: number, ramt: (k: number, r: number) => boolean, mx: number, my: number, gennem: boolean, raekkevidde = 0, maksSoeg?: number): 'gaar' | 'umulig' | Bygning {
+  private gaaMod(f: Figur, e: Egenskaber, dt: number, maal: (k: number, r: number) => boolean, mx: number, my: number, gennem: boolean, raekkevidde = 0, maksSoeg?: number): 'gaar' | 'umulig' | Bygning {
+    // En klatrer må gå hen over mure og huse, men skal ende ved siden af dem, ikke inde i dem.
+    const ramt = e.bevaegelse.klatrer ? (k: number, r: number) => maal(k, r) && !this.bygningPaa(k, r) : maal;
     if (f.sti.length === 0) {
       if (f.stiUr > 0) {
         this.centrer(f, dt);
@@ -1124,7 +1235,7 @@ export class Verden {
     while (rest > 0 && f.sti.length > 0) {
       const [k, r] = f.sti[0];
       if (!e.bevaegelse.flyver) {
-        const b = this.bygningPaa(k, r);
+        const b = e.bevaegelse.klatrer ? undefined : this.bygningPaa(k, r);
         if (b) {
           f.sti = [];
           if (gennem && fjendtlige(f.hold, b.hold) && b.maksLiv > 0) return b;

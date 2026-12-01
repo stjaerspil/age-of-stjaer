@@ -74,6 +74,8 @@ export interface Angreb {
 export interface Bevaegelse {
   /** Flyver over alt: terræn, mure og huse. */
   flyver: boolean;
+  /** Klatrer over mure og huse, men ikke over vand og bjerge (aben). */
+  klatrer?: boolean;
 }
 
 /**
@@ -98,6 +100,8 @@ export interface Evne {
   usaarlig?: boolean;
   /** Er væk efter sit første slag (jordhajen sluger én fjende). */
   engangs?: boolean;
+  /** Griber en fjende på jorden og smider den `afstand` tern væk fra holdets borg (ørnen). */
+  loefter?(tal: EvneTal): { afstand: number };
   samler?(tal: EvneTal): { baerer: number; tid: number };
   bygger?(tal: EvneTal): { fart: number };
   /** Navnene på de figurer, bygningen laver. */
@@ -149,6 +153,7 @@ export interface Egenskaber {
   hjerte: boolean;
   usaarlig?: boolean;
   engangs?: boolean;
+  loefter?: { afstand: number };
   samler?: { baerer: number; tid: number };
   bygger?: { fart: number };
   laver: string[];
@@ -207,6 +212,7 @@ export class Katalog {
       if (evne.hjerte) e.hjerte = true;
       if (evne.usaarlig) e.usaarlig = true;
       if (evne.engangs) e.engangs = true;
+      if (evne.loefter) e.loefter = evne.loefter(tal);
       if (evne.samler) e.samler = evne.samler(tal);
       if (evne.bygger) e.bygger = evne.bygger(tal);
       if (evne.laver) e.laver.push(...evne.laver(tal));

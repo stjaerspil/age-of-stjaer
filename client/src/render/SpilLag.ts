@@ -280,7 +280,9 @@ export class SpilLag {
     billede.setScale((vendt !== naturlig ? -1 : 1) * FIGUR_SKALA, FIGUR_SKALA);
     billede.setPosition(p.x * SKALA, p.y * SKALA);
     // I luften tegnes figuren over alt på jorden (mure, træer og bygninger).
-    billede.setDepth(h > 0.5 ? DYBDE.liv - 1 : figurDybde(x, y, this.v.bygninger));
+    // En fjende i ørnens kløer tegnes lige under ørnen, så kløerne holder om hovedet.
+    if (f.ur.holdtAf !== undefined) billede.setDepth(figurDybde(x, y, this.v.bygninger) - 0.01);
+    else billede.setDepth(h > 0.5 ? DYBDE.liv - 1 : figurDybde(x, y, this.v.bygninger));
     if (valgt) this.ring(jord.x, jord.y, 17, 0xffe14d);
     // Livet vises lige over tegningens ramme, så det ikke dækker hovedet på de store figurer.
     const over = ramme ? (ramme.ay / SKALA) * FIGUR_SKALA - 4 : 66;
