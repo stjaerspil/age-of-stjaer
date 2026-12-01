@@ -416,6 +416,10 @@ def main():
         for i in range(4):
             skriv(m, f"{last}-gaa-{i}", u_arbejder(gang=i, last=last), vbf)
 
+    # resten af figurerne (fase 6)
+    import endelig_figurer
+    endelig_figurer.tegn(skriv)
+
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"
     tern = (-35, -18, 70, 36)
