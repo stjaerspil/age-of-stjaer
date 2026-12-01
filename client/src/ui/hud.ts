@@ -1,0 +1,323 @@
+/**
+ * Menuen oven på kortet, uden tekst: billeder, tal og store knapper (mindst 64 punkter), som i designets tavle "Spillet".
+ *
+ * - Øverst: træ og guld (og hvor mange figurer, der er plads til). Til højre: pause og fart.
+ * - Nederst til venstre: det valgte (med antal) og tre gruppeknapper. Nederst til højre: ALLE.
+ * - Er en bygning valgt, viser den nederste strimmel de figurer, bygningen laver, med pris.
+ * - Banevalg, pause og slut er store kort midt på skærmen.
+ *
+ * Kun knapper og tryk (click virker med både finger og mus). Ingen hover, højreklik eller tastatur.
+ * CSP: ingen style-attributter i HTML. Alt udseende ligger i style.css som klasser.
+ */
+import type { Pris, Resultat } from '../core/indhold';
+
+export const IKON = '/midlertidig/';
+export const ikon = (navn: string) => `${IKON}ico-${navn}.svg`;
+export const figurBillede = (navn: string) => `${IKON}fig-${navn}.svg`;
+export const bygBillede = (navn: string) => `${IKON}byg-${navn === 'mur' ? 'mur-x' : navn}.svg`;
+
+/** Lyd ved tryk, fra den fælles lydfil (stjaer-lyd.js). Lyd og tale kommer for alvor i fase 8. */
+export const lyd = {
+  tryk: () => window.StjaerLyd?.tryk(),
+  forkert: () => window.StjaerLyd?.forkert(),
+};
+
+type Born = (Node | string | null | undefined | false)[];
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, klasse = '', ...born: Born): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  for (const b of born) if (b) e.append(b);
+  return e;
+}
+
+export function billede(src: string, klasse = ''): HTMLImageElement {
+  const i = el('img', klasse);
+  i.src = src;
+  i.alt = '';
+  i.draggable = false;
+  return i;
+}
+
+/** En knap med et billede. aria-label er til skærmlæsere og tests, ikke til børnene. */
+export function knap(klasse: string, navn: string, indhold: Born, tryk: () => void): HTMLButtonElement {
+  const b = el('button', klasse, ...indhold);
+  b.type = 'button';
+  b.setAttribute('aria-label', navn);
+  b.dataset.knap = navn;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tryk();
+  });
+  return b;
+}
+
+/** En pris som tal med ikon for træ og guld. Det, der koster 0, vises ikke. */
+export function pris(p: Pris): HTMLElement {
+  const ud = el('span', 'pris');
+  if (p.trae > 0) ud.append(el('span', 'pris-del', String(p.trae), billede(ikon('trae'))));
+  if (p.guld > 0) ud.append(el('span', 'pris-del', String(p.guld), billede(ikon('guld'))));
+  return ud;
+}
+
+/** Hold fingeren på knappen et øjeblik. Så kaldes `hold`, og det efterfølgende tryk (click) tæller ikke. */
+function holdKnap(b: HTMLButtonElement, hold: () => void, ms = 600): void {
+  let ur = 0;
+  let holdt = false;
+  const stop = () => window.clearTimeout(ur);
+  b.addEventListener('pointerdown', () => {
+    holdt = false;
+    stop();
+    ur = window.setTimeout(() => {
+      holdt = true;
+      hold();
+    }, ms);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, stop);
+  b.addEventListener(
+    'click',
+    (e) => {
+      if (!holdt) return;
+      holdt = false;
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+}
+
+/** Det, menuen viser. Spillet giver et nyt billede af det hvert billede, og menuen ændrer kun det, der er nyt. */
+export interface HudData {
+  ressourcer: Pris;
+  befolkning: { brugt: number; plads: number };
+  valgt: { navn: string | null; antal: number };
+  grupper: { navn: string | null; antal: number }[];
+  /** Den valgte bygning og de figurer, den laver. */
+  bygning: { navn: string; laver: { navn: string; pris: Pris; kanBetale: boolean; iKoe: number }[]; faerdig: boolean } | null;
+  pause: boolean;
+  fart: number;
+}
+
+export interface HudHandlinger {
+  pause(): void;
+  fart(): void;
+  alle(): void;
+  gruppe(i: number): void;
+  gemGruppe(i: number): void;
+  visValgt(): void;
+  traen(figur: string): void;
+  fravaelg(): void;
+}
+
+export class Hud {
+  readonly rod: HTMLElement;
+  private readonly tal: { trae: HTMLElement; guld: HTMLElement; folk: HTMLElement };
+  private readonly valgtKnap: HTMLButtonElement;
+  private readonly valgtBillede: HTMLImageElement;
+  private readonly valgtAntal: HTMLElement;
+  private readonly gruppeKnapper: { knap: HTMLButtonElement; billede: HTMLImageElement; antal: HTMLElement }[] = [];
+  private readonly pauseKnap: HTMLButtonElement;
+  private readonly fartKnap: HTMLButtonElement;
+  private readonly bund: HTMLElement;
+  private readonly strimmel: HTMLElement;
+  private readonly laver: HTMLElement;
+  /** Ekstra knapper til venstre i bunden og i strimlen (byggeri kommer her). */
+  readonly bundHoejre: HTMLElement;
+  readonly sideKnapper: HTMLElement;
+  private sidst = '';
+  private laverNoegle = '';
+
+  constructor(
+    forælder: HTMLElement,
+    private readonly h: HudHandlinger,
+  ) {
+    this.tal = { trae: el('span', 'tal'), guld: el('span', 'tal'), folk: el('span', 'tal tal-lille') };
+    const top = el(
+      'div',
+      'hud-top',
+      el('div', 'ressourcer', billede(ikon('trae'), 'ikon'), this.tal.trae, billede(ikon('guld'), 'ikon'), this.tal.guld, billede(figurBillede('arbejder'), 'ikon ikon-folk'), this.tal.folk),
+    );
+    this.pauseKnap = knap('knap', 'pause', [billede(ikon('pause'))], () => {
+      lyd.tryk();
+      h.pause();
+    });
+    this.fartKnap = knap('knap knap-stor', 'fart', [billede(ikon('hurtig'))], () => {
+      lyd.tryk();
+      h.fart();
+    });
+    this.sideKnapper = el('div', 'hud-side', this.pauseKnap, this.fartKnap);
+
+    this.valgtBillede = billede(figurBillede('ridder'), 'fig');
+    this.valgtAntal = el('span', 'maerkat');
+    this.valgtKnap = knap('firkant valgt-knap', 'valgt', [this.valgtBillede, this.valgtAntal], () => {
+      lyd.tryk();
+      h.visValgt();
+    });
+    const grupper = el('div', 'grupper');
+    for (let i = 0; i < 3; i++) {
+      const b = billede(figurBillede('ridder'), 'fig');
+      const antal = el('span', 'maerkat');
+      const k = knap('firkant gruppe tom', `gruppe-${i + 1}`, [b, antal], () => {
+        lyd.tryk();
+        h.gruppe(i);
+      });
+      holdKnap(k, () => {
+        lyd.tryk();
+        h.gemGruppe(i);
+      });
+      grupper.append(k);
+      this.gruppeKnapper.push({ knap: k, billede: b, antal });
+    }
+    const alle = knap('rund alle', 'alle', [billede(ikon('alle'))], () => {
+      lyd.tryk();
+      h.alle();
+    });
+    this.bundHoejre = el('div', 'hud-bund-del', alle);
+    this.bund = el('div', 'hud-bund', el('div', 'hud-bund-del', this.valgtKnap, grupper), this.bundHoejre);
+
+    this.laver = el('div', 'strimmel-knapper');
+    this.strimmel = el(
+      'div',
+      'strimmel',
+      knap('knap knap-stor', 'tilbage', [billede(ikon('tilbage'))], () => {
+        lyd.tryk();
+        h.fravaelg();
+      }),
+      this.laver,
+    );
+    this.strimmel.hidden = true;
+
+    this.rod = el('div', 'hud', top, this.sideKnapper, this.bund, this.strimmel);
+    forælder.append(this.rod);
+  }
+
+  /** Vis det, der er nyt. */
+  opdater(d: HudData): void {
+    const noegle = JSON.stringify(d);
+    if (noegle === this.sidst) return;
+    this.sidst = noegle;
+    this.tal.trae.textContent = String(Math.floor(d.ressourcer.trae));
+    this.tal.guld.textContent = String(Math.floor(d.ressourcer.guld));
+    this.tal.folk.textContent = `${d.befolkning.brugt}/${d.befolkning.plads}`;
+    this.tal.folk.classList.toggle('fuld', d.befolkning.brugt >= d.befolkning.plads);
+
+    this.valgtKnap.hidden = d.valgt.antal === 0;
+    if (d.valgt.navn) this.valgtBillede.src = figurBillede(d.valgt.navn);
+    this.valgtAntal.textContent = String(d.valgt.antal);
+    this.valgtAntal.hidden = d.valgt.antal < 2;
+    d.grupper.forEach((g, i) => {
+      const k = this.gruppeKnapper[i];
+      k.knap.classList.toggle('tom', g.antal === 0);
+      k.billede.hidden = g.antal === 0;
+      if (g.navn) k.billede.src = figurBillede(g.navn);
+      k.antal.textContent = String(g.antal);
+      k.antal.hidden = g.antal < 2;
+    });
+
+    this.pauseKnap.querySelector('img')!.src = ikon(d.pause ? 'play' : 'pause');
+    this.fartKnap.querySelector('img')!.src = ikon(d.fart > 1 ? 'langsom' : 'hurtig');
+    this.fartKnap.classList.toggle('on', d.fart > 1);
+
+    const b = d.bygning;
+    this.strimmel.hidden = !b;
+    this.bund.hidden = !!b;
+    // Knapperne laves kun, når en anden bygning vælges, så et tryk ikke går tabt, mens tallene skifter.
+    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}` : '';
+    if (laverNoegle !== this.laverNoegle) {
+      this.laverNoegle = laverNoegle;
+      this.laver.replaceChildren(
+        ...(b?.laver ?? []).map((f) => {
+          const k = knap('bt', `laver-${f.navn}`, [billede(figurBillede(f.navn), 'pic fig'), pris(f.pris), el('span', 'maerkat')], () => this.h.traen(f.navn));
+          return k;
+        }),
+      );
+    }
+    if (b) {
+      b.laver.forEach((f, i) => {
+        const k = this.laver.children[i] as HTMLElement;
+        k.classList.toggle('off', !f.kanBetale || !b.faerdig);
+        const m = k.querySelector<HTMLElement>('.maerkat')!;
+        m.textContent = String(f.iKoe);
+        m.hidden = f.iKoe === 0;
+      });
+    }
+  }
+
+  /** Lad en knap ryste kort (fx når der ikke er råd). */
+  ryst(navn: string): void {
+    const k = this.rod.querySelector<HTMLElement>(`[data-knap="${navn}"]`);
+    if (!k) return;
+    k.classList.remove('ryst');
+    void k.offsetWidth;
+    k.classList.add('ryst');
+  }
+
+  /** Tæl tallet op for en ressource kort (fx når der mangler træ). */
+  blink(hvad: 'trae' | 'guld' | 'folk'): void {
+    const e = this.tal[hvad];
+    e.classList.remove('blink');
+    void e.offsetWidth;
+    e.classList.add('blink');
+  }
+
+  luk(): void {
+    this.rod.remove();
+  }
+}
+
+/** Et kort midt på skærmen (banevalg, pause, slut). Klik ved siden af lukker ikke: man skal vælge en knap. */
+export function kort(forælder: HTMLElement, klasse: string, ...born: Born): HTMLElement {
+  const k = el('div', `midt-kort ${klasse}`, ...born);
+  const bag = el('div', 'bagtaeppe', k);
+  forælder.append(bag);
+  return bag;
+}
+
+export function visBanevalg(forælder: HTMLElement, baner: { navn: string; banetype: string }[], valg: (navn: string) => void): HTMLElement {
+  const ikoner: Record<string, string> = { 'vaelt-borgen': 'vaelt', 'hold-stand': 'holdstand', sandkasse: 'sandkasse' };
+  const knapper = baner.map((b) =>
+    knap('banekort', `bane-${b.navn}`, [billede(bygBillede(b.banetype === 'hold-stand' ? 'fjendeport' : b.banetype === 'sandkasse' ? 'hus' : 'fjendeborg'), 'banekort-billede'), billede(ikon(ikoner[b.banetype] ?? 'play'), 'banekort-ikon')], () => {
+      lyd.tryk();
+      valg(b.navn);
+    }),
+  );
+  return kort(forælder, 'banevalg', el('div', 'banekort-raekke', ...knapper));
+}
+
+export function visPause(forælder: HTMLElement, fortsaet: () => void, tilBanevalg: () => void): HTMLElement {
+  return kort(
+    forælder,
+    'pausekort',
+    knap('rund gaa', 'fortsaet', [billede(ikon('play'))], () => {
+      lyd.tryk();
+      fortsaet();
+    }),
+    knap('knap knap-stor', 'banevalg', [billede(ikon('tilbage'))], () => {
+      lyd.tryk();
+      tilBanevalg();
+    }),
+  );
+}
+
+export function visSlut(forælder: HTMLElement, resultat: Resultat, igen: () => void, tilBanevalg: () => void): HTMLElement {
+  const vundet = resultat === 'vundet';
+  const stjerner = el('div', 'stjerner', ...[0, 1, 2].map(() => billede(ikon(vundet ? 'stjerne' : 'stjerne-tom'))));
+  const k = kort(
+    forælder,
+    `slutkort ${vundet ? 'vundet' : 'tabt'}`,
+    stjerner,
+    el(
+      'div',
+      'slut-knapper',
+      knap('knap knap-stor', 'banevalg', [billede(ikon('tilbage'))], () => {
+        lyd.tryk();
+        tilBanevalg();
+      }),
+      knap('rund gaa', 'igen', [billede(ikon('play'))], () => {
+        lyd.tryk();
+        igen();
+      }),
+    ),
+  );
+  k.dataset.resultat = resultat;
+  return k;
+}

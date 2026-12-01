@@ -1,0 +1,229 @@
+/**
+ * Tegner spillets bygninger og figurer oven på kortet (KortScene), med midlertidig grafik fra
+ * client/public/midlertidig (tegnet med designudkastets tegnekode). Den endelige grafik kommer i fase 5.
+ *
+ * Phasers verden er SKALA gange designets pixel (se tegninger.ts). Dybden sættes efter ternene, så det forreste
+ * står foran: terrænet har dybde 0, ringe under figurerne 5, bygninger og figurer 10 og op, liv og tegn øverst.
+ */
+import Phaser from 'phaser';
+import { SPILLER } from '../core/indhold';
+import type { Bygning, Figur, Haendelse, Verden } from '../core/verden';
+import { tileToScreen } from './iso';
+import { SKALA } from './tegninger';
+import { fodpunkt } from '../ui/styring';
+
+/** Teksturerne tegnes i dobbelt opløsning af Phasers verden, så de er skarpe, når man zoomer ind på en retina-skærm. */
+const OPL = 2;
+const FIGUR_SKALA = 0.9;
+const MAPPE = '/midlertidig/';
+
+const FIGURER = ['arbejder', 'arbejder-trae', 'arbejder-guld', 'ridder', 'bueskytte', 'fjenderidder', 'trold'];
+const BYGNINGER: Record<string, number> = {
+  borg: 2,
+  fjendeborg: 2,
+  hus: 1,
+  moelle: 2,
+  taarn: 1,
+  'taarn-fjende': 1,
+  kaserne: 2,
+  fjendeport: 2,
+  'mur-x': 1,
+  'mur-y': 1,
+  voldgrav: 1,
+};
+const BYG_PAD = 18;
+const BYG_TOP = 150;
+
+const DYBDE = { ring: 5, ting: 10, liv: 100000, tegn: 100001 };
+
+/** Hent den midlertidige grafik. Kaldes én gang, før spillet tegnes. */
+export function hentGrafik(scene: Phaser.Scene): Promise<void> {
+  const mangler: string[] = [];
+  for (const f of FIGURER) if (!scene.textures.exists('fig-' + f)) mangler.push('fig-' + f);
+  for (const b of Object.keys(BYGNINGER)) if (!scene.textures.exists('byg-' + b)) mangler.push('byg-' + b);
+  if (mangler.length === 0) return Promise.resolve();
+  return new Promise((ok) => {
+    for (const navn of mangler) scene.load.svg(navn, MAPPE + navn + '.svg', { scale: SKALA * OPL });
+    scene.load.once(Phaser.Loader.Events.COMPLETE, () => ok());
+    scene.load.start();
+  });
+}
+
+/** Navnet på tegningen for en figur. Ukendte figurer får en ridder, til de får deres egen tegning. */
+function figurTegning(f: Figur): string {
+  if (f.navn === 'arbejder' && f.last) return f.last.ressource === 'trae' ? 'fig-arbejder-trae' : 'fig-arbejder-guld';
+  return FIGURER.includes(f.navn) ? 'fig-' + f.navn : f.hold === SPILLER ? 'fig-ridder' : 'fig-fjenderidder';
+}
+
+interface Sprite {
+  billede: Phaser.GameObjects.Image;
+  navn: string;
+}
+
+export class SpilLag {
+  private readonly sprites = new Map<number, Sprite>();
+  /** Figurernes plads ved forrige trin, så de glider jævnt mellem trinene. */
+  private forrige = new Map<number, { x: number; y: number }>();
+  private readonly ringe: Phaser.GameObjects.Graphics;
+  private readonly liv: Phaser.GameObjects.Graphics;
+  private vendt = new Map<number, boolean>();
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly v: Verden,
+  ) {
+    this.ringe = scene.add.graphics().setDepth(DYBDE.ring).setScale(SKALA);
+    this.liv = scene.add.graphics().setDepth(DYBDE.liv).setScale(SKALA);
+  }
+
+  /** Kaldes lige før et trin i verden: husk, hvor figurerne står. */
+  foerTrin(): void {
+    this.forrige = new Map(this.v.figurer.map((f) => [f.id, { x: f.x, y: f.y }]));
+  }
+
+  /**
+   * Tegn verden. `andel` er, hvor langt tiden er nået fra forrige trin mod det næste (0 til 1).
+   * `valgt` er de valgte figurer og den valgte bygning.
+   */
+  tegn(andel: number, valgt: ReadonlySet<number>): void {
+    const set = new Set<number>();
+    this.ringe.clear();
+    this.liv.clear();
+    for (const b of this.v.bygninger) {
+      set.add(b.id);
+      this.tegnBygning(b, valgt.has(b.id));
+    }
+    for (const f of this.v.figurer) {
+      if (f.liv <= 0) continue;
+      set.add(f.id);
+      this.tegnFigur(f, andel, valgt.has(f.id));
+    }
+    for (const [id, s] of this.sprites) {
+      if (set.has(id)) continue;
+      s.billede.destroy();
+      this.sprites.delete(id);
+      this.vendt.delete(id);
+    }
+  }
+
+  private sprite(id: number, navn: string): Phaser.GameObjects.Image {
+    let s = this.sprites.get(id);
+    if (s && s.navn !== navn) {
+      s.billede.setTexture(navn);
+      s.navn = navn;
+    }
+    if (!s) {
+      s = { billede: this.scene.add.image(0, 0, navn), navn };
+      this.sprites.set(id, s);
+    }
+    return s.billede;
+  }
+
+  private tegnBygning(b: Bygning, valgt: boolean): void {
+    let navn = b.navn;
+    if (navn === 'mur') navn = this.murRetning(b);
+    if (navn === 'taarn' && b.hold !== SPILLER) navn = 'taarn-fjende';
+    const n = BYGNINGER[navn] ? navn : b.s === 2 ? 'kaserne' : 'hus';
+    const s = BYGNINGER[n];
+    const billede = this.sprite(b.id, 'byg-' + n);
+    const w = s * 64 + 2 * BYG_PAD;
+    const h = s * 32 + BYG_TOP + 20;
+    billede.setOrigin((s * 32 + BYG_PAD) / w, BYG_TOP / h);
+    // En 2x2-tegning på en 1x1-bygning (eller omvendt) skaleres, så den passer til grunden.
+    const skala = b.s / s;
+    billede.setScale(skala / OPL);
+    const top = tileToScreen(b.kol - 0.5, b.raek - 0.5);
+    billede.setPosition(top.x * SKALA, top.y * SKALA);
+    billede.setDepth(DYBDE.ting + b.kol + b.raek + b.s);
+    billede.setAlpha(b.faerdig ? 1 : 0.55);
+    billede.setTint(b.hold !== SPILLER && !['fjendeborg', 'fjendeport', 'taarn-fjende'].includes(n) ? 0xff9a9a : 0xffffff);
+
+    const midt = tileToScreen(b.kol + (b.s - 1) / 2, b.raek + (b.s - 1) / 2);
+    if (valgt) this.ring(midt.x, midt.y, b.s * 30, 0xffe14d);
+    const hoej = b.s === 1 ? 62 : 84;
+    if (!b.faerdig) this.bjaelke(midt.x, top.y - hoej, b.fremdrift, 0x3b8cff, b.s * 26);
+    else if (b.maksLiv > 0 && b.liv < b.maksLiv) this.bjaelke(midt.x, top.y - hoej, b.liv / b.maksLiv, b.hold === SPILLER ? 0x57d163 : 0xff5a4a, b.s * 26);
+  }
+
+  /** Mure vender efter naboerne, så en trukket mur hænger sammen. */
+  private murRetning(b: Bygning): string {
+    const mur = (k: number, r: number) => this.v.kort.indenfor(k, r) && this.v.bygningPaa(k, r)?.navn === 'mur';
+    const x = mur(b.kol - 1, b.raek) || mur(b.kol + 1, b.raek);
+    const y = mur(b.kol, b.raek - 1) || mur(b.kol, b.raek + 1);
+    return y && !x ? 'mur-y' : 'mur-x';
+  }
+
+  private tegnFigur(f: Figur, andel: number, valgt: boolean): void {
+    const billede = this.sprite(f.id, figurTegning(f));
+    const fra = this.forrige.get(f.id) ?? f;
+    const x = fra.x + (f.x - fra.x) * andel;
+    const y = fra.y + (f.y - fra.y) * andel;
+    const p = fodpunkt({ x, y, id: f.id });
+    billede.setOrigin(62 / 124, 108 / 128);
+    // Figuren vender den vej, den går (på skærmen).
+    const dx = (f.x - fra.x - (f.y - fra.y)) * 32;
+    if (Math.abs(dx) > 0.01) this.vendt.set(f.id, dx < 0);
+    const vendt = this.vendt.get(f.id) ?? f.hold !== SPILLER;
+    const naturlig = f.hold !== SPILLER; // fjendernes tegninger er spejlet fra start
+    billede.setScale(((vendt !== naturlig ? -1 : 1) * FIGUR_SKALA) / OPL, FIGUR_SKALA / OPL);
+    billede.setPosition(p.x * SKALA, p.y * SKALA);
+    billede.setDepth(DYBDE.ting + x + y);
+    if (valgt) this.ring(p.x, p.y, 17, 0xffe14d);
+    if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - 66, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
+  }
+
+  private ring(x: number, y: number, r: number, farve: number): void {
+    this.ringe.lineStyle(6, 0x2b2420, 1);
+    this.ringe.strokeEllipse(x, y + 1, r * 2, r * 0.96);
+    this.ringe.lineStyle(3.5, farve, 1);
+    this.ringe.strokeEllipse(x, y + 1, r * 2, r * 0.96);
+  }
+
+  private bjaelke(x: number, y: number, andel: number, farve: number, w: number): void {
+    this.liv.fillStyle(0x2b2420, 1);
+    this.liv.fillRoundedRect(x - w / 2, y, w, 7, 3);
+    this.liv.fillStyle(farve, 1);
+    this.liv.fillRoundedRect(x - w / 2 + 1.5, y + 1.5, Math.max(0, (w - 3) * Math.min(1, andel)), 4, 2);
+  }
+
+  /** Små tegn for det, der skete: puf, skud og et mærke, hvor figurerne blev sendt hen. */
+  vis(h: Haendelse): void {
+    const sc = this.scene;
+    if (h.t === 'puf' || h.t === 'vaeltet') {
+      const p = h.t === 'puf' ? fodpunkt(h) : tileToScreen(h.kol, h.raek);
+      const sky = sc.add.circle(p.x * SKALA, (p.y - 20) * SKALA, 18 * SKALA, 0xffffff, 0.9).setDepth(DYBDE.tegn);
+      sc.tweens.add({ targets: sky, scale: 2, alpha: 0, duration: 350, onComplete: () => sky.destroy() });
+    } else if (h.t === 'slag') {
+      const fra = this.v.ting(h.fra);
+      const til = this.v.ting(h.til);
+      if (!fra || !til) return;
+      const angreb = this.v.egenskaber(fra).angreb;
+      if (!angreb || angreb.raekkevidde <= 1.5) return;
+      const a = this.punkt(fra);
+      const b = this.punkt(til);
+      const pil = sc.add.circle(a.x * SKALA, (a.y - 40) * SKALA, 4 * SKALA, 0x2b2420).setDepth(DYBDE.tegn);
+      sc.tweens.add({ targets: pil, x: b.x * SKALA, y: (b.y - 25) * SKALA, duration: 180, onComplete: () => pil.destroy() });
+    }
+  }
+
+  /** Et mærke på jorden, hvor figurerne blev sendt hen (grønt) eller på det, de skal angribe (rødt). */
+  maerke(x: number, y: number, farve: number): void {
+    const sc = this.scene;
+    const g = sc.add.graphics().setDepth(DYBDE.ring).setPosition(x * SKALA, y * SKALA);
+    g.lineStyle(5 * SKALA, farve, 1);
+    g.strokeEllipse(0, 0, 44 * SKALA, 22 * SKALA);
+    sc.tweens.add({ targets: g, scale: 0.3, alpha: 0, duration: 450, onComplete: () => g.destroy() });
+  }
+
+  private punkt(t: Figur | Bygning): { x: number; y: number } {
+    return t.slags === 'figur' ? fodpunkt(t) : tileToScreen(t.kol + (t.s - 1) / 2, t.raek + (t.s - 1) / 2);
+  }
+
+  /** Fjern alt fra scenen. */
+  luk(): void {
+    for (const s of this.sprites.values()) s.billede.destroy();
+    this.sprites.clear();
+    this.ringe.destroy();
+    this.liv.destroy();
+  }
+}

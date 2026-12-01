@@ -17,8 +17,11 @@ export async function launch() {
   return chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 }
 
-/** Åbn siden og saml konsolfejl og CSP-brud. Portalen svarer ikke på en lokal adresse, og det er i orden. */
-export async function open(browser, size) {
+/**
+ * Åbn siden og saml konsolfejl og CSP-brud. Portalen svarer ikke på en lokal adresse, og det er i orden.
+ * Som standard kun prøvekortet fra fase 2 (uden banevalg), som kameraets tests bruger. Spillets tests giver selv en sti.
+ */
+export async function open(browser, size, sti = '/?kort=proeve') {
   const context = await browser.newContext(SIZES[size]);
   const page = await context.newPage();
   const errors = [];
@@ -35,7 +38,7 @@ export async function open(browser, size) {
       console.error(`CSP-brud: ${e.violatedDirective} ${e.blockedURI}`);
     });
   });
-  await page.goto(BASE_URL + '/');
+  await page.goto(BASE_URL + sti);
   return { context, page, errors };
 }
 

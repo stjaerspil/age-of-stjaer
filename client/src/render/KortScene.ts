@@ -18,6 +18,11 @@ const OVERHOEJDE = 90;
 interface Bid {
   jord: Phaser.GameObjects.Blitter;
   pynt: Phaser.GameObjects.Blitter;
+  /** Bidden dækker tern k0..k1 og r0..r1. */
+  k0: number;
+  r0: number;
+  k1: number;
+  r1: number;
   venstre: number;
   top: number;
   hoejre: number;
@@ -58,7 +63,9 @@ export class KortScene extends Phaser.Scene {
 
   create(): void {
     this.dpr = (this.registry.get('dpr') as number | undefined) ?? 1;
-    this.kort = lavProevekort();
+    // Spillet lægger banens kort i registret, før scenen startes. Uden bane vises prøvekortet fra fase 2.
+    this.kort = (this.registry.get('kort') as Kort | undefined) ?? lavProevekort();
+    this.bidder = [];
 
     const { canvas, rammer } = tegnBilledark();
     if (this.textures.exists('ark')) this.textures.remove('ark');
@@ -182,16 +189,18 @@ export class KortScene extends Phaser.Scene {
     return left.x >= u.venstre && right.x <= u.hoejre && top.y >= u.top && bottom.y <= u.bund;
   }
 
-  /** Et tryk på kortet markerer ternet. I fase 4 bliver det til at vælge og sende figurer. */
+  /** Et tryk på kortet markerer ternet og sendes videre til spillet (punktet i verden, i designets pixel). */
   private tryk(sx: number, sy: number): void {
     const w = this.kamera.tilVerden(sx, sy);
+    this.game.events.emit('aos-tryk', w.x, w.y);
     const t = screenToTile(w.x, w.y);
     if (!this.kort.indenfor(t.col, t.row)) {
       this.markoer?.setVisible(false);
       return;
     }
     const p = tileToScreen(t.col, t.row);
-    this.markoer?.setPosition(p.x * SKALA, p.y * SKALA).setVisible(true);
+    // I spillet viser spillet selv, hvad trykket gjorde. Markøren er kun til prøvekortet.
+    this.markoer?.setPosition(p.x * SKALA, p.y * SKALA).setVisible(!this.registry.get('kort'));
     this.game.events.emit('aos-tern', t.col, t.row, this.kort.hent(t.col, t.row));
   }
 
@@ -237,10 +246,30 @@ export class KortScene extends Phaser.Scene {
     g.strokePath();
   }
 
+  /** Terrænet på et tern er ændret (fx skov, der er hugget om til græs): tegn ternets bid igen. */
+  tegnTernIgen(kol: number, raek: number): void {
+    const b = this.bidder.find((x) => kol >= x.k0 && kol <= x.k1 && raek >= x.r0 && raek <= x.r1);
+    if (!b) return;
+    b.jord.clear();
+    b.pynt.clear();
+    this.fyldBid(b);
+  }
+
+  /** Tegn en bids jord og pynt. Pynten er tilfældig, men den samme hver gang for den samme bid. */
+  private fyldBid(b: Bid): void {
+    const rnd = tilfaeldig(11 + b.r0 * 1000 + b.k0);
+    for (let r = b.r0; r <= b.r1; r++) {
+      for (let k = b.k0; k <= b.k1; k++) {
+        const t = this.kort.hent(k, r);
+        this.saet(b.jord, `jord-${t}-${(k + r) % 2}`, k, r);
+        this.pynt(b.pynt, t, k, r, rnd);
+      }
+    }
+  }
+
   private byggBidder(): void {
     const n = this.kort.stoerrelse;
     const antal = Math.ceil(n / BID);
-    const rnd = tilfaeldig(11);
     const jordLag: Phaser.GameObjects.Blitter[] = [];
     const pyntLag: { b: Bid; dybde: number }[] = [];
     for (let br = 0; br < antal; br++) {
@@ -251,21 +280,19 @@ export class KortScene extends Phaser.Scene {
         const r0 = br * BID;
         const k1 = Math.min(n, k0 + BID) - 1;
         const r1 = Math.min(n, r0 + BID) - 1;
-        for (let r = r0; r <= r1; r++) {
-          for (let k = k0; k <= k1; k++) {
-            const t = this.kort.hent(k, r);
-            this.saet(jord, `jord-${t}-${(k + r) % 2}`, k, r);
-            this.pynt(pynt, t, k, r, rnd);
-          }
-        }
         const b: Bid = {
           jord,
           pynt,
+          k0,
+          r0,
+          k1,
+          r1,
           venstre: tileToScreen(k0, r1).x - TILE_W,
           hoejre: tileToScreen(k1, r0).x + TILE_W,
           top: tileToScreen(k0, r0).y - TILE_H - OVERHOEJDE,
           bund: tileToScreen(k1, r1).y + TILE_H,
         };
+        this.fyldBid(b);
         this.bidder.push(b);
         jordLag.push(jord);
         pyntLag.push({ b, dybde: bk + br });
