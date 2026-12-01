@@ -578,3 +578,16 @@ img.fig {
   width: 64px;
   height: 64px;
 }
+
+/* Opgradering: en lille guldstjerne for hvert niveau i hjørnet af knappen. */
+.bt .stjerner {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  display: flex;
+  gap: 1px;
+}
+.bt .stjerner img {
+  width: 26px;
+  height: 26px;
+}

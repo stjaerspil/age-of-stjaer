@@ -10,7 +10,7 @@
  * Ingen Phaser og intet DOM her. Visningen læser figurer, bygninger og hændelser og tegner dem.
  */
 import { Kort, TERRAEN, type Terraen } from './kort';
-import { fjendtlige, SPILLER, type Angreb, type Banetype, type Bevaegelse, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
+import { fjendtlige, SPILLER, niveauFaktor, type Angreb, type Banetype, type Bevaegelse, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
 import type { Bane } from './bane';
 import { kanSejle, TERRAEN_REGLER, vedVand, type Ressource } from './terraen';
 import { afstandTilFelt, findSti, omraader, udgangsTern, type Tern } from './sti';
@@ -119,6 +119,8 @@ export type Haendelse =
   | { t: 'greb'; id: number; maal: number }
   /** En port eller vindebro (id) er åbnet eller lukket. */
   | { t: 'port'; id: number; aaben: boolean }
+  /** En bygning (id) er opgraderet til et nyt niveau. */
+  | { t: 'opgraderet'; id: number; niveau: number }
   /** Ørnen slipper fjenden (maal), som falder ned. */
   | { t: 'slip'; id: number; maal: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
@@ -708,15 +710,81 @@ export class Verden {
     if (e.angreb) {
       b.pause -= dt;
       if (b.pause <= 0) {
-        const m = this.findFjende({ x: b.kol + b.s / 2, y: b.raek + b.s / 2, hold: b.hold }, e.angreb.raekkevidde + b.s / 2, false);
-        if (m && this.afstand(m as Figur, b) <= e.angreb.raekkevidde) {
-          this.ram(b.hold, m, e.angreb, e.angreb.skade * this.t.styrke[b.hold].skade);
+        // Et opgraderet tårn skyder længere og hårdere.
+        const niveau = e.opgraderes?.kunUdseende ? 1 : this.niveau(b);
+        const raekkevidde = e.angreb.raekkevidde * niveauFaktor(niveau, 'raekkevidde');
+        const m = this.findFjende({ x: b.kol + b.s / 2, y: b.raek + b.s / 2, hold: b.hold }, raekkevidde + b.s / 2, false);
+        if (m && this.afstand(m as Figur, b) <= raekkevidde) {
+          this.ram(b.hold, m, e.angreb, e.angreb.skade * niveauFaktor(niveau, 'skade') * this.t.styrke[b.hold].skade);
           this.haendelse({ t: 'slag', fra: b.id, til: m.id });
           b.pause = e.angreb.pause;
         }
       }
     }
     for (const { evne, tal } of e.medTrin) evne.trin!(this, b, tal, dt);
+  }
+
+  // ---------- Opgradering ----------
+
+  /** Bygningens niveau: 1 for en ny bygning, op til 3. */
+  niveau(b: Ting): number {
+    return b.slags === 'bygning' ? (b.ur.niveau ?? 1) : 1;
+  }
+
+  /** Prisen for at opgradere bygningen ét niveau, eller null, hvis den ikke kan opgraderes mere. */
+  opgraderPris(b: Ting): Pris | null {
+    const o = b.slags === 'bygning' ? this.egenskaber(b).opgraderes : undefined;
+    const n = this.niveau(b);
+    if (!o || n >= o.niveauer) return null;
+    const gange = o.fast ? 1 : n;
+    return { trae: o.pris.trae * gange, guld: o.pris.guld * gange };
+  }
+
+  /** Kan holdet opgradere bygningen nu (egen, færdig, ikke væltet og ikke på sidste niveau)? */
+  kanOpgradere(b: Ting, hold: Hold = SPILLER): boolean {
+    return b.slags === 'bygning' && b.hold === hold && b.faerdig && b.liv > 0 && this.opgraderPris(b) !== null;
+  }
+
+  /**
+   * Det, en opgradering rammer: bygningen selv, eller for en mur hele det sammenhængende stykke mur på samme niveau
+   * (som i version 1), så barnet ikke skal trykke på hvert stykke.
+   */
+  opgraderSaet(b: Bygning, hold: Hold = SPILLER): Bygning[] {
+    if (!this.kanOpgradere(b, hold)) return [];
+    if (!this.katalog.bygninger.get(b.navn)?.traekkes) return [b];
+    const ud = [b];
+    const set = new Set([b.id]);
+    for (let i = 0; i < ud.length; i++) {
+      const c = ud[i];
+      for (const [dk, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = this.bygningPaa(c.kol + dk, c.raek + dr);
+        if (!n || set.has(n.id) || n.navn !== b.navn || this.niveau(n) !== this.niveau(b) || !this.kanOpgradere(n, hold)) continue;
+        set.add(n.id);
+        ud.push(n);
+      }
+    }
+    return ud;
+  }
+
+  /** Opgradér bygningen (eller så meget af muren, der er råd til). Svarer, hvor mange stykker der blev opgraderet. */
+  opgrader(id: number, hold: Hold = SPILLER): number {
+    const b = this.indeks.get(id);
+    if (!b || b.slags !== 'bygning') return 0;
+    let antal = 0;
+    for (const x of this.opgraderSaet(b, hold)) {
+      const p = this.opgraderPris(x)!;
+      if (!this.kanBetale(hold, p)) break;
+      this.betal(hold, p);
+      x.ur.niveau = this.niveau(x) + 1;
+      const d = this.katalog.bygninger.get(x.navn)!;
+      const foer = x.maksLiv;
+      const livNiveau = this.egenskaber(x).opgraderes?.kunUdseende ? 1 : x.ur.niveau;
+      x.maksLiv = Math.max(1, Math.round(d.liv * niveauFaktor(livNiveau, 'liv') * this.t.styrke[x.hold].liv));
+      x.liv += x.maksLiv - foer;
+      this.haendelse({ t: 'opgraderet', id: x.id, niveau: x.ur.niveau });
+      antal++;
+    }
+    return antal;
   }
 
   /** Er bygningen en åben port eller vindebro? */

@@ -9,6 +9,6 @@ const mur: BygningsData = {
   byggetid: 2,
   kanBygges: true,
   traekkes: true,
-  evner: { port: {} },
+  evner: { port: {}, opgraderes: { niveauer: 3, trae: 10, guld: 0 } },
 };
 export default mur;

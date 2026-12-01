@@ -72,6 +72,20 @@ export interface Angreb {
   omraade?: number;
 }
 
+/** En bygning, der kan opgraderes: til højst `niveauer` (niveau 1 er den nye bygning). */
+export interface Opgradering {
+  niveauer: number;
+  pris: Pris;
+  /** Samme pris for hvert niveau. Ellers ganges prisen med det niveau, man går fra. */
+  fast: boolean;
+  /** Opgraderingen ændrer kun udseendet (kanontårnets ildkugler fra version 1), ikke liv, skade og rækkevidde. */
+  kunUdseende: boolean;
+}
+
+/** Så meget mere liv, skade og rækkevidde giver hvert niveau over det første (fra version 1). */
+export const NIVEAU = { liv: 0.6, skade: 0.4, raekkevidde: 0.1 };
+export const niveauFaktor = (niveau: number, hvad: keyof typeof NIVEAU): number => 1 + NIVEAU[hvad] * (niveau - 1);
+
 /** Hvor en figur kan færdes. */
 export interface Bevaegelse {
   /** Flyver over alt: terræn, mure og huse. */
@@ -118,6 +132,8 @@ export interface Evne {
   marked?(tal: EvneTal): { give: number; faa: number };
   /** En trampolin: skyder egne figurer op til `raekkevidde` tern væk, hen over mure og vand. */
   trampolin?(tal: EvneTal): { raekkevidde: number };
+  /** Kan opgraderes op til `niveauer`. Prisen ganges med niveauet, man går fra, medmindre den er `fast`. */
+  opgraderes?(tal: EvneTal): Opgradering;
   /** Egen opførsel hvert trin. */
   trin?(v: Verden, ting: Bygning | Figur, tal: EvneTal, dt: number): void;
 }
@@ -170,6 +186,8 @@ export interface Egenskaber {
   marked?: { give: number; faa: number };
   /** En trampolin, der skyder egne figurer hen over mure og vand. */
   trampolin?: { raekkevidde: number };
+  /** Kan opgraderes (tårne, mure, kanontårnet). */
+  opgraderes?: Opgradering;
   /** Evner med egen opførsel. */
   medTrin: { evne: Evne; tal: EvneTal }[];
 }
@@ -227,6 +245,7 @@ export class Katalog {
       if (evne.boss) e.boss = evne.boss(tal);
       if (evne.marked) e.marked = evne.marked(tal);
       if (evne.trampolin) e.trampolin = evne.trampolin(tal);
+      if (evne.opgraderes) e.opgraderes = evne.opgraderes(tal);
       if (evne.trin) e.medTrin.push({ evne, tal });
     }
     this.cache.set(navn, e);

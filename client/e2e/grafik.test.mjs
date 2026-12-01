@@ -710,6 +710,44 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6t: tårnet og muren opgraderes med knappen og får stjerner', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      await page.evaluate(() => window.aos.zoom(1.4));
+      const s = await page.evaluate(([k, r]) => {
+        window.aos.giv(1000, 1000);
+        const taarn = window.aos.saet('taarn', 0, k + 4, r - 4);
+        let mure = 0;
+        for (let kk = k - 1; kk <= k + 2; kk++) if (window.aos.saet('mur', 0, kk, r - 4) !== null) mure++;
+        return { taarn, mure };
+      }, [k, r]);
+      assert.ok(s.taarn !== null && s.mure === 4, 'tårnet og murene kunne ikke sættes');
+      const f = await fingre(page);
+      const niveau = (kk) => page.evaluate(([kk, rr]) => window.aos.spil().bygninger.find((b) => b.kol === kk && b.raek === rr)?.niveau, [kk, r - 4]);
+      await trykPaaTern(page, f, k + 4, r - 4);
+      for (let i = 0; i < 2; i++) {
+        await page.waitForSelector('[data-knap="opgrader"]', { state: 'visible', timeout: 20000 });
+        await trykPaaKnap(page, f, 'opgrader');
+        await page.waitForTimeout(150);
+      }
+      assert.equal(await niveau(k + 4), 3, 'tårnet blev ikke opgraderet to gange');
+      await page.waitForSelector('[data-knap="opgrader"]', { state: 'hidden', timeout: 5000 });
+      // ét tryk på muren opgraderer hele stykket
+      await trykPaaTern(page, f, k, r - 4);
+      await page.waitForSelector('[data-knap="opgrader"]', { state: 'visible', timeout: 20000 });
+      await trykPaaKnap(page, f, 'opgrader');
+      await page.waitForTimeout(150);
+      for (let kk = k - 1; kk <= k + 2; kk++) assert.equal(await niveau(kk), 2, `muren i ${kk} blev ikke opgraderet`);
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6t-opgradering-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
