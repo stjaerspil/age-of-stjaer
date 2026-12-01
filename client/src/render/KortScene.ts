@@ -32,6 +32,8 @@ export interface KortStatus {
   synligeBidder: number;
   bidder: number;
   fingre: number;
+  heleKortet: boolean;
+  minZoom: number;
 }
 
 /**
@@ -81,9 +83,11 @@ export class KortScene extends Phaser.Scene {
     });
     this.gester = new Gester(this.kamera, SLAEK * this.dpr);
     this.kamera.visning(this.scale.width, this.scale.height);
+    this.opdaterZoomGraenser();
     this.scale.on(Phaser.Scale.Events.RESIZE, (size: Phaser.Structs.Size) => {
       this.cameras.main.setSize(size.width, size.height);
       this.kamera.visning(size.width, size.height);
+      this.opdaterZoomGraenser();
     });
 
     this.lytTilFingre();
@@ -105,6 +109,8 @@ export class KortScene extends Phaser.Scene {
       synligeBidder: this.bidder.filter((b) => b.jord.visible).length,
       bidder: this.bidder.length,
       fingre: this.gester.antalFingre,
+      heleKortet: this.heleKortetSynligt(),
+      minZoom: this.kamera.minZoom / this.dpr,
     };
   }
 
@@ -113,22 +119,67 @@ export class KortScene extends Phaser.Scene {
     this.kamera.zoomOmkring(this.kamera.bredde / 2, this.kamera.hoejde / 2, (z * this.dpr) / this.kamera.zoom);
   }
 
+  /**
+   * Fingre og mus læses direkte fra lærredet med pointer-hændelser, ikke gennem Phaser:
+   * med "pointer capture" følger kortet fingeren, også når den glider ud over topbjælken,
+   * og en finger, som iPad tager fra os (systemgestus, håndflade), kommer som "pointercancel".
+   */
   private lytTilFingre(): void {
-    const nu = () => performance.now();
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => this.gester.ned(p.id, p.x, p.y, nu()));
-    this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
-      if (p.isDown) this.gester.flyt(p.id, p.x, p.y, nu());
-    });
-    const op = (p: Phaser.Input.Pointer) => {
-      const slut = this.gester.op(p.id, p.x, p.y, nu());
+    const canvas = this.game.canvas;
+    const punkt = (e: PointerEvent | WheelEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) * canvas.width) / r.width, y: ((e.clientY - r.top) * canvas.height) / r.height };
+    };
+    const ned = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return; // kun venstre musetast
+      canvas.setPointerCapture?.(e.pointerId);
+      const p = punkt(e);
+      this.gester.ned(e.pointerId, p.x, p.y, e.timeStamp);
+    };
+    const flyt = (e: PointerEvent) => {
+      const p = punkt(e);
+      this.gester.flyt(e.pointerId, p.x, p.y, e.timeStamp);
+    };
+    const op = (e: PointerEvent) => {
+      const p = punkt(e);
+      const slut = this.gester.op(e.pointerId, p.x, p.y, e.timeStamp);
       if (slut) this.tryk(slut.tryk.x, slut.tryk.y);
     };
-    this.input.on(Phaser.Input.Events.POINTER_UP, op);
-    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, op);
-    this.input.on(
-      Phaser.Input.Events.POINTER_WHEEL,
-      (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => this.gester.hjul(p.x, p.y, dy),
-    );
+    const annuller = (e: PointerEvent) => this.gester.annuller(e.pointerId);
+    const hjul = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = punkt(e);
+      const linje = e.deltaMode === 1 ? 32 : 1;
+      this.gester.hjul(p.x, p.y, e.deltaY * linje);
+    };
+    canvas.addEventListener('pointerdown', ned);
+    canvas.addEventListener('pointermove', flyt);
+    canvas.addEventListener('pointerup', op);
+    canvas.addEventListener('pointercancel', annuller);
+    canvas.addEventListener('lostpointercapture', annuller);
+    canvas.addEventListener('wheel', hjul, { passive: false });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      canvas.removeEventListener('pointerdown', ned);
+      canvas.removeEventListener('pointermove', flyt);
+      canvas.removeEventListener('pointerup', op);
+      canvas.removeEventListener('pointercancel', annuller);
+      canvas.removeEventListener('lostpointercapture', annuller);
+      canvas.removeEventListener('wheel', hjul);
+    });
+  }
+
+  /** Man kan altid zoome så langt ud, at hele kortet kan ses, men aldrig længere ud end MIN_ZOOM, hvis det er nok. */
+  private opdaterZoomGraenser(): void {
+    const { left, right, top, bottom } = mapCorners(this.kort.stoerrelse);
+    const passer = Math.min(this.kamera.bredde / (right.x - left.x), this.kamera.hoejde / (bottom.y + 20 - top.y)) * 0.95;
+    this.kamera.graenser(Math.min(MIN_ZOOM * this.dpr, passer), MAX_ZOOM * this.dpr);
+  }
+
+  /** Kan hele kortet ses lige nu? */
+  private heleKortetSynligt(): boolean {
+    const { left, right, top, bottom } = mapCorners(this.kort.stoerrelse);
+    const u = this.kamera.udsnit();
+    return left.x >= u.venstre && right.x <= u.hoejre && top.y >= u.top && bottom.y <= u.bund;
   }
 
   /** Et tryk på kortet markerer ternet. I fase 4 bliver det til at vælge og sende figurer. */

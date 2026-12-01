@@ -21,6 +21,8 @@ export interface KameraValg {
 const FRIKTION = 4.5;
 /** Under denne fart (skærmpixel pr. sekund) står kortet stille. */
 const STOP_FART = 12;
+/** Højeste fart for et glid (lærredspixel pr. sekund). */
+const MAX_FART = 6000;
 
 export class Kamera {
   /** Det punkt i verden, der er midt på skærmen. */
@@ -29,8 +31,8 @@ export class Kamera {
   zoom: number;
   bredde = 1;
   hoejde = 1;
-  readonly minZoom: number;
-  readonly maxZoom: number;
+  minZoom: number;
+  maxZoom: number;
   readonly kortStoerrelse: number;
   /** Glid efter et sving, i verdenspixel pr. sekund. */
   private vx = 0;
@@ -46,6 +48,15 @@ export class Kamera {
     const m = tileToScreen(midt, midt);
     this.x = m.x;
     this.y = m.y;
+  }
+
+  /** Nye zoomgrænser (fx når skærmen skifter størrelse). Zoom holdes inden for dem. */
+  graenser(minZoom: number, maxZoom: number): void {
+    if (!(minZoom > 0 && maxZoom >= minZoom)) throw new Error('Ugyldige zoomgrænser');
+    this.minZoom = minZoom;
+    this.maxZoom = maxZoom;
+    this.zoom = this.klemZoom(this.zoom);
+    this.begraens();
   }
 
   /** Skærmens (lærredets) størrelse. */
@@ -166,6 +177,8 @@ export class Gester {
   private start: (Finger & { t: number }) | null = null;
   private flyttet = false;
   private flere = false;
+  /** Fingeren stoppede et glid: når den slipper, er det ikke et tryk. */
+  private stoppedeGlid = false;
   private fart: Punkt = { x: 0, y: 0 };
   private sidst = 0;
 
@@ -180,12 +193,14 @@ export class Gester {
   }
 
   ned(id: number, x: number, y: number, t: number): void {
+    const gled = this.kamera.glider;
     this.kamera.stop();
     this.fingre.set(id, { x, y });
     if (this.fingre.size === 1) {
       this.start = { x, y, t };
       this.flyttet = false;
       this.flere = false;
+      this.stoppedeGlid = gled;
       this.fart = { x: 0, y: 0 };
       this.sidst = t;
     } else {
@@ -196,33 +211,43 @@ export class Gester {
   flyt(id: number, x: number, y: number, t: number): void {
     const f = this.fingre.get(id);
     if (!f) return;
+    const fx = f.x;
+    const fy = f.y;
+    // Positionen gemmes altid, også for en finger, der ikke styrer noget lige nu, så intet hopper senere.
+    f.x = x;
+    f.y = y;
     if (this.fingre.size === 1) {
+      let dx = x - fx;
+      let dy = y - fy;
       if (!this.flyttet) {
         if (!this.start || Math.hypot(x - this.start.x, y - this.start.y) <= this.slaek) return;
         // Kortet hopper ikke: det følger fingeren fra der, hvor den blev sat.
         this.flyttet = true;
-        f.x = this.start.x;
-        f.y = this.start.y;
+        dx = x - this.start.x;
+        dy = y - this.start.y;
       }
-      const dx = x - f.x;
-      const dy = y - f.y;
       this.kamera.flyt(dx, dy);
-      const dt = Math.max(1, t - this.sidst) / 1000;
-      this.fart = { x: this.fart.x * 0.3 + (dx / dt) * 0.7, y: this.fart.y * 0.3 + (dy / dt) * 0.7 };
+      // Mindst 8 ms mellem to målinger, og et loft over farten, så to hændelser tæt på hinanden ikke skyder kortet af sted.
+      const dt = Math.max(8, t - this.sidst) / 1000;
+      const vx = this.fart.x * 0.3 + (dx / dt) * 0.7;
+      const vy = this.fart.y * 0.3 + (dy / dt) * 0.7;
+      const v = Math.hypot(vx, vy);
+      const k = v > MAX_FART ? MAX_FART / v : 1;
+      this.fart = { x: vx * k, y: vy * k };
       this.sidst = t;
-      f.x = x;
-      f.y = y;
       return;
     }
     // To fingre (en tredje ignoreres): knib omkring midtpunktet.
     const [a, b] = [...this.fingre.values()];
     if (f !== a && f !== b) return;
+    const m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y);
+    f.x = fx;
+    f.y = fy;
     const m0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const d0 = Math.hypot(a.x - b.x, a.y - b.y);
     f.x = x;
     f.y = y;
-    const m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const d1 = Math.hypot(a.x - b.x, a.y - b.y);
     this.kamera.knib(m0, m1, d0 > 0 && d1 > 0 ? d1 / d0 : 1);
     this.flyttet = true;
   }
@@ -238,16 +263,20 @@ export class Gester {
     }
     const start = this.start;
     this.start = null;
-    if (!this.flyttet && !this.flere && start && t - start.t < 800) return { tryk: { x, y } };
+    // Også et langt tryk er et tryk: børn holder tit fingeren nede et øjeblik.
+    if (!this.flyttet && !this.flere && !this.stoppedeGlid && start) return { tryk: { x, y } };
     if (this.flyttet && !this.flere && t - this.sidst < 80) this.kamera.glid(this.fart.x, this.fart.y);
     return null;
   }
 
-  /** Fingeren forsvandt (fx en systemgestus). Intet tryk og intet glid. */
+  /** Fingeren forsvandt (fx en systemgestus eller en håndflade, iPad afviste). Intet tryk og intet glid. */
   annuller(id: number): void {
-    this.fingre.delete(id);
-    if (this.fingre.size === 0) this.start = null;
+    if (!this.fingre.delete(id)) return;
     this.flere = true;
+    if (this.fingre.size === 0) {
+      this.start = null;
+      this.flyttet = false;
+    }
   }
 
   /** Musehjul eller touchpad: negativ deltaY zoomer ind. */

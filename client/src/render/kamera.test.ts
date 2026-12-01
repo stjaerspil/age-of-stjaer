@@ -179,3 +179,70 @@ describe('Gester', () => {
     expect(t.row).toBeCloseTo(20);
   });
 });
+
+describe('Gester i svære tilfælde', () => {
+  function nye() {
+    const k = nyt();
+    return { k, g: new Gester(k, 10) };
+  }
+
+  it('en tredje finger, der bevæger sig, får ikke kortet til at hoppe, når en af de andre slipper', () => {
+    const { k, g } = nye();
+    g.ned(1, 400, 400, 0);
+    g.ned(2, 600, 400, 5);
+    g.ned(3, 500, 600, 10);
+    g.flyt(3, 650, 650, 20); // håndfladen glider
+    g.op(1, 400, 400, 30);
+    const zoom = k.zoom;
+    const w = k.tilVerden(625, 525); // midt mellem finger 2 og 3, som de står nu
+    g.flyt(2, 601, 400, 40);
+    expect(k.zoom).toBeCloseTo(zoom, 1);
+    const s = k.tilSkaerm(w.x, w.y);
+    expect(Math.abs(s.x - 625.5)).toBeLessThan(2);
+    // Og når kun den tredje er tilbage, trækker den fra der, hvor den er.
+    g.op(2, 601, 400, 50);
+    const x = k.x;
+    g.flyt(3, 660, 650, 60);
+    expect(k.x).toBeCloseTo(x - 10 / k.zoom);
+  });
+
+  it('en finger, der bevæger sig lidt før den anden lander, giver et knib uden hop', () => {
+    const { k, g } = nye();
+    g.ned(1, 400, 400, 0);
+    g.flyt(1, 405, 400, 10); // inden for slækken
+    g.ned(2, 605, 400, 20);
+    g.flyt(2, 606, 400, 30);
+    expect(k.zoom).toBeCloseTo(1, 1);
+  });
+
+  it('to hændelser lige efter hinanden giver ikke et vildt glid', () => {
+    const { k, g } = nye();
+    g.ned(1, 300, 300, 0);
+    g.flyt(1, 320, 300, 16);
+    g.flyt(1, 400, 300, 16.1);
+    g.op(1, 400, 300, 20);
+    const x0 = k.x;
+    while (k.opdater(1 / 60));
+    expect(Math.abs(k.x - x0)).toBeLessThan(2000);
+  });
+
+  it('et tryk, der stopper et glid, er ikke et tryk på kortet', () => {
+    const { k, g } = nye();
+    k.glid(1000, 0);
+    g.ned(1, 300, 300, 0);
+    expect(k.glider).toBe(false);
+    expect(g.op(1, 300, 300, 50)).toBeNull();
+    // Det næste tryk tæller igen.
+    g.ned(1, 300, 300, 100);
+    expect(g.op(1, 300, 300, 150)).not.toBeNull();
+  });
+
+  it('en annulleret finger efter et træk giver intet glid', () => {
+    const { k, g } = nye();
+    g.ned(1, 300, 300, 0);
+    for (let i = 1; i <= 5; i++) g.flyt(1, 300 + i * 30, 300, i * 16);
+    g.annuller(1);
+    expect(k.glider).toBe(false);
+    expect(g.antalFingre).toBe(0);
+  });
+});

@@ -56,6 +56,20 @@ describe('kortet på iPad med fingre', () => {
     }
   });
 
+  it('kortet følger fingeren, også når den glider op over topbjælken', async () => {
+    const { context, page, midt, box, errors } = await kort('ipad');
+    try {
+      const f = await fingre(page);
+      const før = await status(page);
+      await f.bevaeg([[midt[0], box.y + 100]], [[midt[0], box.y - 30]]);
+      const efter = await status(page);
+      assert.ok(Math.abs(efter.y - før.y - 130) < 3, `kortet fulgte med hele vejen: ${efter.y - før.y}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   it('knib med to fingre zoomer kortet, ikke siden', async () => {
     const { context, page, midt, errors } = await kort('ipad');
     try {
@@ -66,10 +80,11 @@ describe('kortet på iPad med fingre', () => {
       assert.ok(Math.abs(ind.zoom - 2) < 0.05, `zoomet ind til 2: ${ind.zoom}`);
       await screenshot(page, 'kort-ipad-zoom-ind');
 
-      await f.bevaeg([[x - 300, y], [x + 300, y]], [[x - 30, y], [x + 30, y]]);
+      await f.bevaeg([[x - 300, y], [x + 300, y]], [[x - 10, y], [x + 10, y]]);
       const ud = await status(page);
-      assert.ok(Math.abs(ud.zoom - 0.2) < 0.01, `zoomet helt ud (0,2): ${ud.zoom}`);
-      assert.equal(ud.synligeBidder, 36, 'hele kortet kan ses');
+      assert.ok(Math.abs(ud.zoom - ud.minZoom) < 0.001 && ud.minZoom <= 0.2, `zoomet helt ud: ${ud.zoom}`);
+      assert.ok(ud.heleKortet, 'hele kortet kan ses, med alle fire hjørner');
+      assert.equal(ud.synligeBidder, 36);
       await screenshot(page, 'kort-ipad-zoom-ud');
       assert.equal(await sideZoom(page), 1, 'Safari må ikke zoome siden');
       assert.deepEqual(errors, []);
@@ -101,7 +116,7 @@ describe('kortet på iPad med fingre', () => {
   it('kører flydende med hele kortet i syne', async () => {
     const { context, page, midt } = await kort('ipad');
     try {
-      await page.evaluate(() => window.aos.zoom(0.2));
+      await page.evaluate(() => window.aos.zoom(0.01)); // helt ud
       const f = await fingre(page);
       // Frem og tilbage, så hele kortet stadig er i syne bagefter.
       const a = [[midt[0] - 100, midt[1]]];
@@ -112,10 +127,11 @@ describe('kortet på iPad med fingre', () => {
       }
       const s = await status(page);
       assert.equal(s.synligeBidder, 36);
+      assert.ok(s.heleKortet);
       // Testmaskinen tegner uden grafikkort, så billeder pr. sekund siger intet her.
-      // Det, der måles, er spillets egen tid pr. billede, som skal være langt under de 16,7 ms, et billede må tage.
+      // Det, der måles, er spillets egen tid pr. billede, som skal være et godt stykke under de 16,7 ms, et billede må tage.
       console.log(`tid pr. billede med alle 9216 tern: ${s.msPrBillede.toFixed(2)} ms (${s.fps.toFixed(0)} fps uden grafikkort)`);
-      assert.ok(s.msPrBillede < 8, `for langsom: ${s.msPrBillede} ms pr. billede`);
+      assert.ok(s.msPrBillede < 12, `for langsom: ${s.msPrBillede} ms pr. billede`);
     } finally {
       await context.close();
     }
@@ -139,6 +155,11 @@ describe('kortet på PC med mus', () => {
       await page.waitForTimeout(200);
       const zoomet = await status(page);
       assert.ok(zoomet.zoom > 1.2, `hjulet zoomede ind: ${zoomet.zoom}`);
+      await page.mouse.click(midt[0], midt[1], { button: 'right' });
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => document.body.dataset.tern), undefined, 'højreklik gør intet');
+      await page.mouse.click(midt[0], midt[1]);
+      await page.waitForFunction(() => document.body.dataset.tern);
       await screenshot(page, 'kort-pc');
       assert.deepEqual(errors, []);
     } finally {

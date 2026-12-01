@@ -33,7 +33,8 @@ const game = new Phaser.Game({
   disableContextMenu: true,
   audio: { noAudio: true },
   scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr },
-  input: { activePointers: 3 },
+  // Fingre og mus læses af KortScene direkte fra lærredet (pointer-hændelser med capture).
+  input: { mouse: false, touch: false, keyboard: false, gamepad: false },
   render: { antialias: true, mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
   callbacks: { preBoot: (g) => g.registry.set('dpr', dpr) },
   scene: [KortScene],
@@ -53,10 +54,11 @@ game.events.on('aos-tern', (kol: number, raek: number, terraen: string) => {
 
 /** Hvor lang tid spillet bruger pr. billede (opdatering og tegning), i millisekunder, som et glidende gennemsnit. */
 let trinStart = 0;
-let trinTid = 0;
+let trinTid = -1;
 game.events.on(Phaser.Core.Events.PRE_STEP, () => (trinStart = performance.now()));
 game.events.on(Phaser.Core.Events.POST_RENDER, () => {
-  trinTid = trinTid * 0.95 + (performance.now() - trinStart) * 0.05;
+  const t = performance.now() - trinStart;
+  trinTid = trinTid < 0 ? t : trinTid * 0.95 + t * 0.05;
 });
 
 /** Til browsertestene og fejlfinding: kameraets tilstand, billeder pr. sekund og tid pr. billede. */
