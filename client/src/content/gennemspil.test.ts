@@ -47,9 +47,14 @@ describe('En hel bane spillet igennem uden browser', () => {
 
   // Balance (fase 8): den guidede første bane giver ro, så et barn kan nå at lære at bygge, før fjenden kommer.
   it.each(['let', 'normal', 'svaer'] as const)('første bane på %s: fjenden angriber ikke de første 6 minutter', (s) => {
-    const { v, minutter } = spil('skoven-1-vaelt-borgen', s, null, 60);
-    expect(v.resultat).toBe('tabt');
-    expect(minutter).toBeGreaterThanOrEqual(6);
+    const aaben = aabnBane(INDBYGGEDE_BANER['skoven-1-vaelt-borgen'], katalog, { svaerhed: s, froe: 3 });
+    const v = aaben.verden!;
+    let foersteBoelge = -1;
+    while (foersteBoelge < 0 && v.tid < 20 * 60) {
+      v.trin();
+      if (v.tagHaendelser().some((h) => h.t === 'boelge')) foersteBoelge = v.tid;
+    }
+    expect(foersteBoelge).toBeGreaterThanOrEqual(360);
   });
 
   // Balance (fase 8): svær hold stand kunne ikke vindes. Nu kan en spiller, der bygger tårne og en stor hær, vinde.
