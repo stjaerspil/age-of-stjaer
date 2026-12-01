@@ -254,6 +254,18 @@ export class SpilLag {
     // Livet vises lige over tegningens ramme, så det ikke dækker hovedet på de store figurer.
     const over = ramme ? (ramme.ay / SKALA) * FIGUR_SKALA - 4 : 66;
     if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - over, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
+    // Står den stille og klapper en kat, svæver et hjerte over den.
+    if (this.v.staarStille(f)) this.hjerte(p.x, p.y - over - 12 + Math.sin(tid * 5) * 2);
+  }
+
+  private hjerte(x: number, y: number): void {
+    const g = this.liv;
+    for (const [farve, r] of [[0x2b2420, 6.5], [0xff7fae, 4.6]] as const) {
+      g.fillStyle(farve, 1);
+      g.fillCircle(x - 4, y - 2, r);
+      g.fillCircle(x + 4, y - 2, r);
+      g.fillTriangle(x - 4 - r * 0.95, y - 0.5, x + 4 + r * 0.95, y - 0.5, x, y + 4 + r * 1.2);
+    }
   }
 
   private ring(x: number, y: number, r: number, farve: number): void {

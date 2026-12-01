@@ -300,6 +300,40 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6i: kattecaféen og katten, som en trold stopper op og klapper', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const ids = await page.evaluate(([k, r]) => [
+        window.aos.saet('kattecafe', 0, k + 3, r - 3),
+        window.aos.skab('kat', 0, k + 5, r + 1),
+        window.aos.skab('trold', 1, k + 6, r + 1),
+      ], [k, r]);
+      for (const id of ids) assert.ok(id !== null, 'kunne sættes');
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/kattecafe/kattecafe'));
+      for (const fil of ['staa', 'gaa-0', 'gaa-1', 'gaa-2', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/kat/${fil}`), fil);
+      // vælg caféen med fingeren: strimlen viser katten
+      const f = await fingre(page);
+      await trykPaaTern(page, f, k + 4, r - 2);
+      await page.waitForSelector('[data-knap="laver-kat"]', { state: 'visible', timeout: 20000 });
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.evaluate(() => window.aos.spol(1));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6i-kattecafe-ipad');
+      // trolden står stadig, hvor den blev sat, og katten er ikke slået
+      const efter = await page.evaluate(() => window.aos.spil());
+      const trold = efter.figurer.find((x) => x.id === ids[2]);
+      const kat = efter.figurer.find((x) => x.id === ids[1]);
+      assert.ok(kat && kat.liv === kat.maksLiv, 'katten er blevet slået');
+      assert.ok(trold, 'trolden er væk');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {

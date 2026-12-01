@@ -97,6 +97,7 @@ export type Haendelse =
   | { t: 'puf'; id: number; navn: string; hold: Hold; x: number; y: number }
   | { t: 'slag'; fra: number; til: number }
   | { t: 'heler'; fra: number; til: number }
+  | { t: 'klap'; fra: number; til: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
   | { t: 'tomt'; kol: number; raek: number }
   | { t: 'boelge'; hold: Hold; nr: number }
@@ -606,7 +607,18 @@ export class Verden {
     for (const { evne, tal } of e.medTrin) evne.trin!(this, b, tal, dt);
   }
 
+  /** Lad en figur stå helt stille et antal sekunder (fx mens den klapper en kat). */
+  staaStille(f: Figur, sekunder: number): void {
+    f.ur.stilleTil = Math.max(f.ur.stilleTil ?? 0, this.t.tid + sekunder);
+  }
+
+  /** Står figuren stille lige nu? */
+  staarStille(f: Figur): boolean {
+    return (f.ur.stilleTil ?? 0) > this.t.tid;
+  }
+
   private opdaterFigur(f: Figur, dt: number): void {
+    if (this.staarStille(f)) return;
     const e = this.egenskaber(f);
     f.pause -= dt;
     f.stiUr -= dt;
