@@ -175,7 +175,7 @@ describe('grafikstilen i spillet', () => {
       for (const id of sat) assert.ok(id !== null, 'bygningen kunne sættes');
       const ids = await page.evaluate(([k, r]) => {
         const ud = [];
-        for (const [n, h, dk, dr] of [['troldmand', 0, 4, 0], ['enhjoerning', 0, 3, 2], ['ridder', 0, 4, 2], ['fjenderidder', 1, 7, 0], ['trold', 1, 7, 2]]) {
+        for (const [n, h, dk, dr] of [['troldmand', 0, 4, 0], ['enhjoerning', 0, 3, 2], ['fjenderidder', 1, 7, 0], ['trold', 1, 7, 2]]) {
           ud.push(window.aos.skab(n, h, k + dk, r + dr));
         }
         return ud;
@@ -197,8 +197,9 @@ describe('grafikstilen i spillet', () => {
       await page.waitForTimeout(400);
       await screenshot(page, 'fase6e-magi-ipad-kamp');
       const efter = await page.evaluate(() => window.aos.spil());
+      // kun troldmanden kan ramme her (tårnet står for langt væk), så en ramt fjende viser, at han skyder
       const fjender = efter.figurer.filter((x) => x.hold === 1);
-      assert.ok(fjender.length < 2 || fjender.some((x) => x.liv < x.maksLiv), 'fjenderne er ikke blevet ramt');
+      assert.ok(fjender.length < 2 || fjender.some((x) => x.liv < x.maksLiv), 'troldmanden har ikke ramt');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

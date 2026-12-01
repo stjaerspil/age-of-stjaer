@@ -3,7 +3,7 @@ Troldmandstårn, troldmand, dyrehospital og enhjørning i endelig stil (fase 6e)
 Kaldes fra endelig.py. Figurer: anker (0, 0) mellem fødderne, vendt mod højre, med staa, gaa-0..3 og slaa-0..1.
 Bygninger: anker i det øverste hjørne af første tern.
 """
-from art import C, INK, P, ZH, box, cone, cyl, door, gable, heart, polyn, star, u_bunny, window, eyes
+from art import C, INK, P, box, cone, cyl, door, gable, heart, polyn, star, u_bunny, window, eyes
 from endelig import f1, path, line, arm, ben
 from endelig_dyr import TRIN4, HOP, oeje, sadel, skygge, fart_streger
 
@@ -58,7 +58,6 @@ def b_troldmandstaarn():
 # ------------------------------------------------------------------ dyrehospitalet (2 x 2)
 
 def b_dyrehospital():
-    x = y = 0
     o = polyn([P(0.04, 0.04), P(2.04, 0.04), P(2.04, 2.04), P(0.04, 2.04)], "#000", 'opacity="0.15"')
     # have med græs og sti
     o += polyn([P(0.1, 1.78), P(1.9, 1.78), P(1.9, 1.98), P(0.1, 1.98)], "#d9c193", f'stroke="{INK}" stroke-width="1.4"')
