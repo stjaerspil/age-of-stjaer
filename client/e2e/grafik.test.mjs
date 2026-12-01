@@ -374,6 +374,32 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6k: bistadet jager en trold væk', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/bistade/bistade'));
+      await page.evaluate(() => window.aos.zoom(2));
+      // trolden sættes tæt på stadet; i samme kald spilles lidt, så CI ikke når at køre for langt
+      const s = await page.evaluate(([k, r]) => {
+        // langt fra borgen, så kun bierne kan stikke trolden
+        const stade = window.aos.saet('bistade', 0, k + 9, r + 1);
+        const trold = window.aos.skab('trold', 1, k + 11, r + 1);
+        window.aos.spol(1.5);
+        return { stade, trold: window.aos.spil().figurer.find((x) => x.id === trold) };
+      }, [k, r]);
+      assert.ok(s.stade !== null && s.trold, 'kunne sættes');
+      assert.ok(s.trold.liv < s.trold.maksLiv, 'trolden er ikke stukket');
+      assert.ok(s.trold.x > k + 11.5, 'trolden løber ikke væk fra stadet');
+      await screenshot(page, 'fase6k-bistade-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {

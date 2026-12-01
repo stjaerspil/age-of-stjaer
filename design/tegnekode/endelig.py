@@ -431,6 +431,8 @@ def main():
     endelig_katte.tegn(skriv)
     import endelig_smaadyr
     endelig_smaadyr.tegn(skriv)
+    import endelig_bier
+    endelig_bier.tegn(skriv)
 
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"
