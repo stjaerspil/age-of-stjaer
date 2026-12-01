@@ -100,6 +100,8 @@ export interface Evne {
   usaarlig?: boolean;
   /** Er væk efter sit første slag (jordhajen sluger én fjende). */
   engangs?: boolean;
+  /** Kan laves om til en port (mur) eller en vindebro (voldgrav), som kun egne figurer kan gå igennem. */
+  port?: boolean;
   /** Griber en fjende på jorden og smider den `afstand` tern væk fra holdets borg (ørnen). */
   loefter?(tal: EvneTal): { afstand: number };
   samler?(tal: EvneTal): { baerer: number; tid: number };
@@ -154,6 +156,7 @@ export interface Egenskaber {
   usaarlig?: boolean;
   engangs?: boolean;
   loefter?: { afstand: number };
+  port?: boolean;
   samler?: { baerer: number; tid: number };
   bygger?: { fart: number };
   laver: string[];
@@ -213,6 +216,7 @@ export class Katalog {
       if (evne.usaarlig) e.usaarlig = true;
       if (evne.engangs) e.engangs = true;
       if (evne.loefter) e.loefter = evne.loefter(tal);
+      if (evne.port) e.port = true;
       if (evne.samler) e.samler = evne.samler(tal);
       if (evne.bygger) e.bygger = evne.bygger(tal);
       if (evne.laver) e.laver.push(...evne.laver(tal));

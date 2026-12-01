@@ -605,6 +605,44 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6r: et tryk på muren og på knappen laver en port, som ridderen går igennem', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const fil of ['mur/mur-aaben-x', 'mur/mur-aaben-y', 'voldgrav/voldgrav-aaben-x', 'voldgrav/voldgrav-aaben-y']) assert.ok(g.endelige.includes(`bygninger/${fil}`), fil);
+      await page.evaluate(() => window.aos.zoom(1.4));
+      // en mur over borgen på skærmen (række r - 4), en voldgrav ved siden af, og ridderen på borgens side
+      const s = await page.evaluate(([k, r]) => {
+        let mure = 0;
+        for (let kk = k - 1; kk <= k + 5; kk++) if (window.aos.saet(kk === k + 4 ? 'voldgrav' : 'mur', 0, kk, r - 4) !== null) mure++;
+        const ridder = window.aos.skab('ridder', 0, k + 2, r - 2);
+        return { mure, ridder };
+      }, [k, r]);
+      assert.equal(s.mure, 7, 'murene kunne ikke sættes');
+      const f = await fingre(page);
+      for (const [kk, navn] of [[k + 2, 'mur'], [k + 4, 'voldgrav']]) {
+        await trykPaaTern(page, f, kk, r - 4);
+        await page.waitForSelector('[data-knap="port"]', { state: 'visible', timeout: 20000 });
+        await trykPaaKnap(page, f, 'port');
+        const aaben = await page.evaluate(([kk, rr]) => window.aos.spil().bygninger.find((b) => b.kol === kk && b.raek === rr)?.aaben, [kk, r - 4]);
+        assert.equal(aaben, true, `${navn} blev ikke åbnet`);
+      }
+      const efter = await page.evaluate(([id, k, r]) => {
+        window.aos.flyt(id, k + 2, r - 7);
+        window.aos.spol(5);
+        return window.aos.spil().figurer.find((x) => x.id === id);
+      }, [s.ridder, k, r]);
+      assert.ok(efter.y < r - 5, `ridderen kom ikke gennem porten: ${efter.y}`);
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6r-port-bro-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
