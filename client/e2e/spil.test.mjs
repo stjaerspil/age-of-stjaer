@@ -307,8 +307,11 @@ describe('spillet med fingre på iPad', () => {
       const lyde = () => page.evaluate(() => window.aos.lyde());
       const s = await spil(page);
       const borg = s.bygninger.find((b) => b.navn === 'borg');
+      // Talefilen hentes fra værten (CSP tillader det), når barnet trykker på borgen første gang.
+      const tale = page.waitForResponse((r) => /\/assets\/borg-[^/]*\.mp3$/.test(r.url()), { timeout: 8000 });
       await trykTern(page, f, borg.kol + 1, borg.raek + 1);
       assert.ok((await lyde()).includes('tale:borg'), 'borgens navn siges ved første tryk');
+      assert.equal((await tale).status(), 200, 'talefilen kan hentes');
       await trykKnap(page, f, 'laver-arbejder');
       assert.ok((await lyde()).includes('tale:arbejder'));
       await page.evaluate(() => window.aos.spol(20));
