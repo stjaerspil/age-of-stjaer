@@ -66,6 +66,8 @@ jobs:
           docker run -d --name aos -p 8080:8080 age-of-stjaer:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/healthz
+          # sundhedstjekket inde i containeren (som Docker og Coolify kører det)
+          docker exec aos curl -fsS http://127.0.0.1:8080/healthz
           curl -fsS http://127.0.0.1:8080/ | grep -q "<title>Age Of Stjær"
           curl -fsS http://127.0.0.1:8080/shared/stjaer-ui.js >/dev/null
 

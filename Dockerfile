@@ -16,8 +16,9 @@ COPY --from=client /client/dist /app/wwwroot
 
 # 3. Kørsel.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+# curl til sundhedstjekket (Dockers og Coolifys) kopieres som en statisk fil fra curls eget billede, så byggeriet
+# ikke afhænger af Ubuntus pakkearkiv (det kunne ikke nås fra GitHubs maskiner 1/12-2026).
+COPY --from=curlimages/curl:8.11.1 /usr/bin/curl /usr/local/bin/curl
 WORKDIR /app
 COPY --from=build /app .
 USER app
