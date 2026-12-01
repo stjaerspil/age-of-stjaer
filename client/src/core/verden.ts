@@ -30,12 +30,17 @@ const GENNEM_PRIS = 12;
 const VED = 0.8;
 /** Sekunder en figur lader et mål være, når den ikke kunne nå det. */
 const OPGIV_TID = 3;
+/** Opgivne mål huskes i figurens ure som "opgivet:<id>", så de kommer med, når spillet gemmes. */
+const OPGIVET = 'opgivet:';
+/** En fjende, figuren selv har fået øje på, må højst koste så mange tern i stisøgningen. Så er den for langt væk. */
+const MAKS_SOEG_SELV = 1500;
 
 export type Ordre =
   | { t: 'hvil' }
   /** Gå til et tern. Med jagt angribes fjender, man møder på vejen. */
   | { t: 'gaa'; kol: number; raek: number; jagt: boolean }
-  | { t: 'angrib'; maal: number; derefter?: Ordre }
+  /** selv: figuren har selv fået øje på målet (ikke fået besked på det), så den giver hurtigere op. */
+  | { t: 'angrib'; maal: number; selv?: boolean; derefter?: Ordre }
   /** Hent træ eller guld fra ternet. */
   | { t: 'saml'; kol: number; raek: number; tid: number }
   /** Bær lasten hjem, og gå så tilbage til ternet. */
@@ -591,7 +596,7 @@ export class Verden {
         if (!e.angreb) return;
         const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
         const m = this.findFjende(f, syn, true, this.ikkeOpgivet(f, dt));
-        if (m) f.ordre = { t: 'angrib', maal: m.id };
+        if (m) f.ordre = { t: 'angrib', maal: m.id, selv: true };
         return;
       }
       case 'gaa':
@@ -612,11 +617,14 @@ export class Verden {
    * over et stykke tid, så stien ikke søges hvert trin. Alle andre fjender angriber den stadig.
    */
   private ikkeOpgivet(f: Figur, dt: number): ((m: Ting) => boolean) | undefined {
-    if (!f.ur.opgivetUr) return undefined;
-    f.ur.opgivetUr = Math.max(0, f.ur.opgivetUr - dt);
-    if (f.ur.opgivetUr === 0) return undefined;
-    const opgivet = f.ur.opgivet;
-    return (m) => m.id !== opgivet;
+    const opgivne = new Set<number>();
+    for (const noegle of Object.keys(f.ur)) {
+      if (!noegle.startsWith(OPGIVET)) continue;
+      f.ur[noegle] -= dt;
+      if (f.ur[noegle] <= 0) delete f.ur[noegle];
+      else opgivne.add(Number(noegle.slice(OPGIVET.length)));
+    }
+    return opgivne.size > 0 ? (m) => !opgivne.has(m.id) : undefined;
   }
 
   private gaa(f: Figur, o: Extract<Ordre, { t: 'gaa' }>, e: Egenskaber, dt: number): void {
@@ -624,7 +632,7 @@ export class Verden {
       const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
       const m = this.findFjende(f, syn, true, this.ikkeOpgivet(f, dt));
       if (m) {
-        this.saetOrdre(f, { t: 'angrib', maal: m.id, derefter: kortOrdre(o) });
+        this.saetOrdre(f, { t: 'angrib', maal: m.id, selv: true, derefter: kortOrdre(o) });
         return;
       }
     }
@@ -654,7 +662,7 @@ export class Verden {
     if (m.slags === 'bygning') {
       const naer = this.findFjende(f, 2.5, false);
       if (naer) {
-        this.saetOrdre(f, { t: 'angrib', maal: naer.id, derefter: kortOrdre(o) });
+        this.saetOrdre(f, { t: 'angrib', maal: naer.id, selv: true, derefter: kortOrdre(o) });
         return;
       }
     }
@@ -673,12 +681,11 @@ export class Verden {
     const ramt = (k: number, r: number) => this.afstand({ x: k + 0.5, y: r + 0.5 }, m) <= raekkevidde;
     const mx = m.slags === 'figur' ? m.x : m.kol + m.s / 2;
     const my = m.slags === 'figur' ? m.y : m.raek + m.s / 2;
-    const svar = this.gaaMod(f, e, dt, ramt, mx, my, true, raekkevidde);
+    const svar = this.gaaMod(f, e, dt, ramt, mx, my, true, raekkevidde, o.selv ? MAKS_SOEG_SELV : undefined);
     if (svar === 'umulig') {
       // Målet kan ikke nås (fx en fjende på en ø). Lad netop det mål være et stykke tid.
       this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
-      f.ur.opgivet = m.id;
-      f.ur.opgivetUr = OPGIV_TID;
+      f.ur[OPGIVET + m.id] = OPGIV_TID;
     }
     else if (typeof svar === 'object' && svar.id !== m.id) this.saetOrdre(f, { t: 'angrib', maal: svar.id, derefter: kortOrdre(o) });
   }
@@ -834,7 +841,7 @@ export class Verden {
    * Gå et trin mod et mål. Svarer 'gaar', 'umulig' (der er ingen vej), eller den fjendebygning, der står i vejen
    * (kun med gennem), og som skal væltes først.
    */
-  private gaaMod(f: Figur, e: Egenskaber, dt: number, ramt: (k: number, r: number) => boolean, mx: number, my: number, gennem: boolean, raekkevidde = 0): 'gaar' | 'umulig' | Bygning {
+  private gaaMod(f: Figur, e: Egenskaber, dt: number, ramt: (k: number, r: number) => boolean, mx: number, my: number, gennem: boolean, raekkevidde = 0, maksSoeg?: number): 'gaar' | 'umulig' | Bygning {
     if (f.sti.length === 0) {
       if (f.stiUr > 0) {
         this.centrer(f, dt);
@@ -851,6 +858,7 @@ export class Verden {
         pris: this.prisFor(f, e, gennem),
         maal: ramt,
         skoen: (k, r) => Math.max(0, Math.hypot(k + 0.5 - mx, r + 0.5 - my) - raekkevidde - 1.5),
+        maksSoeg,
       });
       f.stiUr = 1;
       if (sti === null) return 'umulig';

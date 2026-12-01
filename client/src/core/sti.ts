@@ -15,6 +15,8 @@ export interface StiOpgave {
   maal(kol: number, raek: number): boolean;
   /** Et skøn over den resterende vej, som aldrig er for stort (fx afstanden til målet). */
   skoen(kol: number, raek: number): number;
+  /** Højst så mange tern undersøges. Så gives op (null), som om målet ikke kan nås. */
+  maksSoeg?: number;
 }
 
 const SKRAA = Math.SQRT2;
@@ -38,10 +40,13 @@ export function findSti(o: StiOpgave): Tern[] | null {
   g[startI] = 0;
   koe.saet(startI, o.skoen(o.start[0], o.start[1]));
 
+  let undersoegt = 0;
+  const maks = o.maksSoeg ?? Infinity;
   while (koe.stoerrelse > 0) {
     const i = koe.tag();
     if (lukket[i]) continue;
     lukket[i] = 1;
+    if (++undersoegt > maks) return null;
     const k = i % n;
     const r = (i - k) / n;
     if (i !== startI && o.maal(k, r)) {
@@ -202,6 +207,18 @@ export function udgangsTern(
   fri: (k: number, r: number) => boolean,
   foretrukne?: Set<number>,
 ): Tern | null {
+  // Rører borgens område bygningen (de to nærmeste ringe, uanset bygninger), må figuren gå ud i det længere ude,
+  // fx uden for mure, som spilleren har bygget om porten. Ellers kun tæt på: ikke på den anden side af en flod.
+  let borgTaet = false;
+  if (foretrukne) {
+    for (let r = raek - 2; r <= raek + s + 1 && !borgTaet; r++) {
+      for (let k = kol - 2; k <= kol + s + 1 && !borgTaet; k++) {
+        if (k < 0 || r < 0 || k >= n || r >= n) continue;
+        const o = omr.nr[r * n + k];
+        if (o >= 0 && foretrukne.has(o)) borgTaet = true;
+      }
+    }
+  }
   let bedst: Tern | null = null;
   let point = -1;
   for (let ring = 1; ring <= 8; ring++) {
@@ -212,8 +229,8 @@ export function udgangsTern(
         const o = omr.nr[r * n + k];
         if (o < 0) continue;
         const stor = omr.stoerrelse[o] >= MIN_OMRAADE;
-        // Kun tæt på bygningen (to ringe): figurer skal ikke komme ud på den anden side af en flod.
-        const foretrukket = ring <= 2 && (foretrukne?.has(o) ?? false);
+        // Borgens område tæller kun tæt på bygningen, eller hvis det rører bygningen (se borgTaet).
+        const foretrukket = (ring <= 2 || borgTaet) && (foretrukne?.has(o) ?? false);
         // Point: 3 = foretrukket og stort, 2 = foretrukket, 1 = stort, 0 = resten. Inden for samme point vinder
         // det første tern (det nærmeste), undtagen blandt de små områder, hvor det største vinder.
         const p = (foretrukket ? 2 : 0) + (stor ? 1 : 0);

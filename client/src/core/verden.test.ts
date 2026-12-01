@@ -331,27 +331,60 @@ describe('Rettelser fra review 2', () => {
     expect(r.liv).toBeGreaterThan(0);
   });
 
+  function portMedLomme(): Verden {
+    const rows: string[] = [];
+    for (let r = 0; r < 19; r++) {
+      const row = [...'.'.repeat(24)];
+      if (r === 11) for (let k = 12; k <= 18; k++) row[k] = '~';
+      if (r >= 12 && r <= 17) [row[11], row[18]] = ['~', '~'];
+      if (r === 18) for (let k = 11; k <= 18; k++) row[k] = '~';
+      rows.push(row.join(''));
+    }
+    rows[6] = '.......TT' + rows[6].slice(9);
+    rows[7] = '......G' + rows[7].slice(7);
+    // Fjendeporten står i (10, 10) til (11, 11). Ved siden af ligger en lukket lomme på 36 tern bag vand.
+    return new Verden(katalog, testBane(24, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 10, 10)], 'hold-stand', { arbejdere: 0, guld: 5000, trae: 5000 }));
+  }
+  const iLommen = (f: Figur) => Math.floor(f.x) >= 12 && Math.floor(f.y) >= 12 && Math.floor(f.x) <= 17 && Math.floor(f.y) <= 17;
+
   it('fjender kommer ikke ud i et lukket område, selv om spilleren bygger mure ved porten', () => {
-    const v = (() => {
-      const rows: string[] = [];
-      for (let r = 0; r < 19; r++) {
-        const row = [...'.'.repeat(24)];
-        if (r === 11) for (let k = 12; k <= 18; k++) row[k] = '~';
-        if (r >= 12 && r <= 17) [row[11], row[18]] = ['~', '~'];
-        if (r === 18) for (let k = 11; k <= 18; k++) row[k] = '~';
-        rows.push(row.join(''));
-      }
-      rows[6] = '.......TT' + rows[6].slice(9);
-      rows[7] = '......G' + rows[7].slice(7);
-      return new Verden(katalog, testBane(24, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 10, 10)], 'hold-stand', { arbejdere: 0 }));
-    })();
+    const v = portMedLomme();
     expect(v.kort.hent(12, 12)).toBe('graes');
     v.byg(0, 'mur', 9, 12, []);
     v.byg(0, 'mur', 10, 12, []);
     v.koer(200);
-    const fjender = v.figurer.filter((f) => f.hold === 1);
-    for (const f of fjender) expect(Math.floor(f.x) >= 12 && Math.floor(f.y) >= 12 && Math.floor(f.x) <= 17 && Math.floor(f.y) <= 17).toBe(false);
+    for (const f of v.figurer.filter((x) => x.hold === 1)) expect(iLommen(f)).toBe(false);
     const borg = bygning(v, 'borg');
     expect(!borg || borg.liv < borg.maksLiv).toBe(true);
+  });
+
+  it('heller ikke når spilleren murer porten helt inde', () => {
+    const v = portMedLomme();
+    for (let r = 8; r <= 13; r++) for (let k = 8; k <= 13; k++) if (!(k >= 12 && r >= 12) && v.kanPlacere('mur', k, r)) v.saetBygning('mur', 0, k, r, true);
+    v.koer(120);
+    const fjender = v.figurer.filter((x) => x.hold === 1);
+    expect(fjender.length).toBeGreaterThan(0);
+    for (const f of fjender) expect(iLommen(f)).toBe(false);
+  });
+
+  it('mange riddere bag egne mure med flere trolde udenfor får ikke spillet til at hakke', () => {
+    const v = new Verden(katalog, testBane(128, [], [t('borg', 0, 60, 60)], 'sandkasse', { arbejdere: 0 }));
+    for (let i = 20; i <= 110; i++) for (const [k, r] of [[i, 20], [i, 110], [20, i], [110, i]]) v.saetBygning('mur', 0, k, r, true);
+    for (let i = 0; i < 40; i++) skabt(v, 'ridder', 0, 22 + (i % 4), 40 + Math.floor(i / 4));
+    for (let i = 0; i < 4; i++) skabt(v, 'trold', 1, 19, 42 + 2 * i);
+    v.koer(1);
+    const start = performance.now();
+    v.koer(5);
+    expect(performance.now() - start).toBeLessThan(400);
+  });
+
+  it('en ridder, der får besked på at angribe en fjende langt væk, går hele vejen', () => {
+    const v = new Verden(katalog, testBane(128, [], [t('borg', 0, 2, 2)], 'sandkasse', { arbejdere: 0 }));
+    const r = skabt(v, 'ridder', 0, 10, 60);
+    const f = skabt(v, 'fjenderidder', 1, 120, 60);
+    f.liv = 5;
+    v.angrib([r.id], f.id);
+    v.koer(80);
+    expect(v.ting(f.id)).toBeUndefined();
   });
 });
