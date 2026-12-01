@@ -13,26 +13,17 @@ import { SPILLER } from '../core/indhold';
 import type { Bygning, Figur, Haendelse, Verden } from '../core/verden';
 import { tileToScreen } from './iso';
 import { DYBDE_TING, RAMMER, SKALA, type Ramme } from './tegninger';
-import { figurFil, type Tilstand } from './billedark';
+import { bygningsFil, figurFil, type Tilstand } from './billedark';
 import { bygningsDybde, figurDybde } from './dybde';
 import { fodpunkt } from '../ui/styring';
 
 const FIGUR_SKALA = 0.9;
 const MAPPE = '/midlertidig/';
 
-/** Midlertidig grafik til det, der endnu ikke har sin endelige tegning (fase 6 tegner resten). */
+/** Midlertidig grafik til det, der endnu ikke har sin endelige tegning (ny indhold, før det er tegnet). */
 const FIGURER = ['ridder', 'bueskytte', 'fjenderidder', 'trold'];
-const BYGNINGER: Record<string, number> = {
-  hus: 1,
-  moelle: 2,
-  taarn: 1,
-  'taarn-fjende': 1,
-  kaserne: 2,
-  fjendeport: 2,
-  'mur-x': 1,
-  'mur-y': 1,
-  voldgrav: 1,
-};
+/** Midlertidige bygninger: et hus til 1x1 og en kaserne til 2x2. */
+const BYGNINGER: Record<string, number> = { hus: 1, kaserne: 2 };
 const BYG_PAD = 18;
 const BYG_TOP = 150;
 
@@ -68,9 +59,9 @@ interface Sprite {
 /** En tegning: enten en ramme på billedarket (den endelige grafik) eller en midlertidig tekstur. */
 type Tegning = { ark: Ramme } | { tekstur: string };
 
-/** Den endelige tegning af en bygning, hvis den findes: content/bygninger/<navn>/grafik/<navn>.svg. */
-function bygningsRamme(navn: string): Ramme | undefined {
-  return RAMMER.get(`bygninger/${navn}/${navn}`);
+/** Den endelige tegning af en bygning, hvis den findes: content/bygninger/<navn>/grafik/<fil>.svg (se bygningsFil). */
+function bygningsRamme(navn: string, fil: string | undefined): Ramme | undefined {
+  return fil ? RAMMER.get(`bygninger/${navn}/${fil}`) : undefined;
 }
 
 /** Den endelige tegning af en figur i en tilstand, hvis figuren har endelige tegninger (se figurFil). */
@@ -123,7 +114,7 @@ export class SpilLag {
         this.skyggeBilleder.push(b);
       }
       b.setVisible(true);
-      this.saetBygningsbillede(b, navn === 'mur' ? 'mur-x' : navn, s);
+      this.saetBygningsbillede(b, navn, navn, s);
       b.setPosition(a.x * SKALA, a.y * SKALA);
       b.setDepth(bygningsDybde({ kol: t.kol, raek: t.raek, s }) + 0.5);
       b.setAlpha(0.6).setTint(t.ok ? 0xc8ffc8 : 0xff8080);
@@ -171,7 +162,7 @@ export class SpilLag {
     if (s.navn !== navn) {
       if ('ark' in tegning) {
         const r = tegning.ark;
-        s.billede.setTexture('ark', r.navn).setOrigin(r.ax / r.w, r.ay / r.h);
+        s.billede.setTexture(r.ark, r.navn).setOrigin(r.ax / r.w, r.ay / r.h);
       } else {
         s.billede.setTexture(tegning.tekstur);
       }
@@ -181,45 +172,52 @@ export class SpilLag {
   }
 
   /**
-   * Sæt en bygnings billede: den endelige tegning, hvis den findes, ellers den midlertidige.
-   * Ankeret er det øverste hjørne af bygningens første tern. Giver navnet på den midlertidige tegning, der blev brugt.
+   * Sæt en bygnings billede: den endelige tegning (filen `fil`), hvis den findes, ellers den midlertidige.
+   * Ankeret er det øverste hjørne af bygningens første tern.
    */
-  private saetBygningsbillede(billede: Phaser.GameObjects.Image, navn: string, s: number): string {
-    const ramme = bygningsRamme(navn);
+  private saetBygningsbillede(billede: Phaser.GameObjects.Image, navn: string, fil: string | undefined, s: number): void {
+    const ramme = bygningsRamme(navn, fil ?? navn);
     if (ramme) {
-      billede.setTexture('ark', ramme.navn).setOrigin(ramme.ax / ramme.w, ramme.ay / ramme.h).setScale(1);
-      return navn;
+      billede.setTexture(ramme.ark, ramme.navn).setOrigin(ramme.ax / ramme.w, ramme.ay / ramme.h).setScale(1);
+      return;
     }
-    const n = BYGNINGER[navn] ? navn : s === 2 ? 'kaserne' : 'hus';
+    const n = s === 2 ? 'kaserne' : 'hus';
     const ts = BYGNINGER[n];
     const w = ts * 64 + 2 * BYG_PAD;
     const h = ts * 32 + BYG_TOP + 20;
-    billede.setTexture('byg-' + n).setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h);
-    // En 2x2-tegning på en 1x1-bygning (eller omvendt) skaleres, så den passer til grunden.
-    billede.setScale(s / ts);
-    return n;
+    billede.setTexture('byg-' + n).setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h).setScale(1);
+  }
+
+  /** Den tegning, en bygning skal vises med: fjendens udgave, og mure og voldgrave efter naboerne. */
+  private bygningsFil(b: Bygning): string | undefined {
+    const d = this.v.katalog.bygninger.get(b.navn);
+    const nabo = (dk: number, dr: number) => {
+      const k = b.kol + dk;
+      const r = b.raek + dr;
+      return this.v.kort.indenfor(k, r) && this.v.bygningPaa(k, r)?.navn === b.navn;
+    };
+    return bygningsFil(b.navn, b.hold !== SPILLER, !!d?.traekkes, nabo, (f) => RAMMER.has(`bygninger/${b.navn}/${f}`));
   }
 
   private tegnBygning(b: Bygning, valgt: boolean): void {
-    let navn = b.navn;
-    if (navn === 'mur') navn = this.murRetning(b);
-    if (navn === 'taarn' && b.hold !== SPILLER) navn = 'taarn-fjende';
+    const fil = this.bygningsFil(b);
     let s = this.sprites.get(b.id);
     if (!s) {
       s = { billede: this.scene.add.image(0, 0, '__DEFAULT'), navn: '' };
       this.sprites.set(b.id, s);
     }
     const billede = s.billede;
-    let n = navn;
+    const navn = fil ?? '?';
     if (s.navn !== navn) {
-      n = this.saetBygningsbillede(billede, navn, b.s);
+      this.saetBygningsbillede(billede, b.navn, fil, b.s);
       s.navn = navn;
     }
     const top = tileToScreen(b.kol - 0.5, b.raek - 0.5);
     billede.setPosition(top.x * SKALA, top.y * SKALA);
     billede.setDepth(bygningsDybde(b));
     billede.setAlpha(b.faerdig ? 1 : 0.55);
-    const roed = ['fjendeborg', 'fjendeport', 'taarn-fjende'].includes(n);
+    // Fjendens bygninger er røde. Har en bygning ingen rød udgave, farves den rødlig.
+    const roed = fil?.endsWith('-fjende') || this.v.katalog.bygninger.get(b.navn)?.kunHold === 'fjende';
     billede.setTint(b.hold !== SPILLER && !roed ? 0xff9a9a : 0xffffff);
 
     const midt = tileToScreen(b.kol + (b.s - 1) / 2, b.raek + (b.s - 1) / 2);
@@ -227,14 +225,6 @@ export class SpilLag {
     const hoej = b.s === 1 ? 62 : 84;
     if (!b.faerdig) this.bjaelke(midt.x, top.y - hoej, b.fremdrift, 0x3b8cff, b.s * 26);
     else if (b.maksLiv > 0 && b.liv < b.maksLiv) this.bjaelke(midt.x, top.y - hoej, b.liv / b.maksLiv, b.hold === SPILLER ? 0x57d163 : 0xff5a4a, b.s * 26);
-  }
-
-  /** Mure vender efter naboerne, så en trukket mur hænger sammen. */
-  private murRetning(b: Bygning): string {
-    const mur = (k: number, r: number) => this.v.kort.indenfor(k, r) && this.v.bygningPaa(k, r)?.navn === 'mur';
-    const x = mur(b.kol - 1, b.raek) || mur(b.kol + 1, b.raek);
-    const y = mur(b.kol, b.raek - 1) || mur(b.kol, b.raek + 1);
-    return y && !x ? 'mur-y' : 'mur-x';
   }
 
   private tegnFigur(f: Figur, andel: number, valgt: boolean): void {

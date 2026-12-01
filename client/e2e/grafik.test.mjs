@@ -21,10 +21,13 @@ describe('grafikstilen i spillet', () => {
       for (const navn of ['bygninger/borg/borg', 'figurer/arbejder/staa', 'figurer/arbejder/gaa-3', 'landskaber/skoven/fyr', 'landskaber/skoven/jord-graes-0']) {
         assert.ok(g.endelige.includes(navn), `${navn} ligger på billedarket`);
       }
-      // Billedarket skal kunne være på grafikkortet i en iPad (højst 4096 x 4096) og være en potens af 2 (mipmaps).
-      assert.ok(g.bredde <= 4096 && g.hoejde <= 4096, `billedark ${g.bredde} x ${g.hoejde}`);
-      assert.equal(g.bredde & (g.bredde - 1), 0);
-      assert.equal(g.hoejde & (g.hoejde - 1), 0);
+      // Hvert billedark skal kunne være på grafikkortet i en iPad (højst 4096 x 4096) og være en potens af 2 (mipmaps).
+      assert.ok(g.ark.length >= 2, 'landskabet på ét ark, bygninger og figurer på de næste');
+      for (const a of g.ark) {
+        assert.ok(a.bredde <= 4096 && a.hoejde <= 4096, `${a.navn} ${a.bredde} x ${a.hoejde}`);
+        assert.equal(a.bredde & (a.bredde - 1), 0);
+        assert.equal(a.hoejde & (a.hoejde - 1), 0);
+      }
 
       const s = await page.evaluate(() => window.aos.spil());
       const borg = s.bygninger.find((b) => b.navn === 'borg');
@@ -46,6 +49,47 @@ describe('grafikstilen i spillet', () => {
       await screenshot(page, 'grafik-ipad-arbejder-gaar-bag-borgen');
       const efter = (await page.evaluate(() => window.aos.spil())).figurer.find((x) => x.id === arbejder.id);
       assert.ok(efter.x !== arbejder.x || efter.y !== arbejder.y, 'arbejderen går');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('fase 6: alle bygninger i endelig stil, og mure og voldgrave sætter sig sammen med naboerne', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const sat = await page.evaluate(({ k, r }) => {
+        const ud = {};
+        const saet = (n, h, dk, dr) => (ud[`${n}:${dk}:${dr}`] = window.aos.saet(n, h, k + dk, r + dr));
+        saet('hus', 0, 3, 0);
+        saet('hus', 0, 3, 1);
+        saet('taarn', 0, 4, -2);
+        saet('taarn', 1, 5, -2);
+        saet('moelle', 0, -3, 2);
+        saet('kaserne', 0, 0, 3);
+        saet('fjendeport', 1, 5, 2);
+        // en mur med et hjørne og en T, og en voldgrav med et hjørne
+        for (let i = 0; i < 5; i++) saet('mur', 0, -4 + i, -3);
+        for (let i = 1; i < 4; i++) saet('mur', 0, -4, -3 + i);
+        saet('mur', 0, -2, -2);
+        for (let i = 0; i < 4; i++) saet('voldgrav', 0, -4 + i, 6);
+        for (let i = 1; i < 3; i++) saet('voldgrav', 0, -4, 6 - i);
+        return ud;
+      }, { k: borg.kol, r: borg.raek });
+      for (const [n, id] of Object.entries(sat)) assert.ok(id !== null, `${n} kunne sættes`);
+
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const navn of ['hus/hus', 'taarn/taarn', 'taarn/taarn-fjende', 'moelle/moelle', 'kaserne/kaserne', 'fjendeport/fjendeport', 'mur/mur', 'mur/mur-nv-sv', 'voldgrav/voldgrav']) {
+        assert.ok(g.endelige.includes(`bygninger/${navn}`), `${navn} ligger på et billedark`);
+      }
+      await page.evaluate(() => window.aos.zoom(1.3));
+      await page.waitForTimeout(500);
+      await screenshot(page, 'fase6-bygninger-ipad');
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.waitForTimeout(500);
+      await screenshot(page, 'fase6-bygninger-ipad-zoom-2');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

@@ -399,6 +399,9 @@ def main():
     vb2 = (-74, -132, 148, 206)
     skriv("bygninger/borg", "borg", b_borg("blue"), vb2)
     skriv("bygninger/fjendeborg", "fjendeborg", b_borg("red"), vb2)
+    # resten af bygningerne (fase 6)
+    import endelig_bygninger
+    endelig_bygninger.tegn(skriv)
 
     # ---------- figurer: anker ved fødderne
     vbf = (-46, -78, 92, 84)

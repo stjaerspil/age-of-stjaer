@@ -74,14 +74,23 @@ python3 design/tegnekode/endelig.py
 ```
 
 Scriptet skriver filerne, og de lægges i git sammen med koden. Spillet finder dem selv: Vite samler dem ind, når
-spillet bygges, og når spillet starter, tegnes de alle på ét billedark i fire gange designets pixel, så de er skarpe
+spillet bygges, og når spillet starter, tegnes de alle på billedark i fire gange designets pixel, så de er skarpe
 ved største zoom på en iPad. Fast regel: viewBox'ens (0, 0) er ankeret, det punkt der lægges på kortet.
 
 | Slags | Filer i `grafik/` | Anker (0, 0) |
 |---|---|---|
-| bygning | `<navn>.svg` | øverste hjørne af bygningens første tern (som `P(0, 0)` i art.py) |
+| bygning | `<navn>.svg`, og gerne `<navn>-fjende.svg` (fjendens udgave). Det, der trækkes (mur, voldgrav), har også `<navn>-<naboer>.svg` | øverste hjørne af bygningens første tern (som `P(0, 0)` i art.py) |
 | figur | `staa`, `gaa-0..3`, og gerne `arbejd-0..1`, `slaa-0..1`, `trae-staa`, `trae-gaa-0..3`, `guld-...` | midt mellem fødderne, tegnet vendt mod højre |
 | landskab | `jord-<terræn>-0` og `-1` for alt sit terræn, og pynt: `trae-0..2`, `fyr`, `busk`, `bjerg`, `guld`, `kyst-n/o/s/v`, `tot-0..2`, ... | ternets midte |
+
+Naboerne i et filnavn står i fast rækkefølge `nv`, `no`, `so`, `sv` (nabotern i kol - 1, raek - 1, kol + 1, raek + 1),
+fx `mur-nv-sv.svg`. Den lige mur langs kol (og en mur uden naboer) er `mur.svg`. Se `bygningsFil` i
+`client/src/render/billedark.ts`. Har en fjendtlig bygning ingen `-fjende`, farves den rødlig.
+
+Landskabet ligger på det første billedark (`ark`), bygninger og figurer på de næste (`ark-1`, `ark-2`, ...), hver
+højst 4096 x 4096. Der kommer selv flere ark til, når der tegnes mere.
+
+Bygningerne tegnes i `design/tegnekode/endelig_bygninger.py`, som `endelig.py` kalder.
 
 Mangler en figur en tegning (fx `slaa`), bruges den nærmeste, der findes (se `figurFil` i `client/src/render/billedark.ts`).
 Har en ting endnu ingen `grafik/`, tegnes den midlertidige grafik fra `client/public/midlertidig/`.

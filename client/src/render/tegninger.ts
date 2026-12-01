@@ -1,7 +1,10 @@
 /**
- * Billedarket: alt på kortet tegnes fra ét billede (canvas), så grafikkortet kan tegne det hele i få omgange.
+ * Billedarkene: alt på kortet tegnes fra få store billeder (canvas), så grafikkortet kan tegne det hele i få omgange.
  *
- * På arket ligger
+ * Det første ark ("ark") har landskabet, fordi kortets jord og pynt tegnes med Blitters, som kun kan bruge ét billede.
+ * Bygninger og figurer ligger på de næste ark ("ark-1", "ark-2", ...), så der er plads til alt indholdet.
+ *
+ * På arkene ligger
  * - den endelige grafik: vektortegningerne fra indholdets mapper (billedark.ts), fx "landskaber/skoven/fyr",
  * - den gamle grafik fra fase 2 nedenfor (former og farver fra designudkastet), som bruges til det,
  *   der endnu ikke har fået sin endelige tegning (fase 6).
@@ -30,9 +33,11 @@ export const FARVE = {
   lava: ['#ff7a2e', '#f0612a'],
 } satisfies Record<Terraen, [string, string]>;
 
-/** En tegning på billedarket. (ax, ay) er det punkt i rammen, der lægges på ternets midte eller figurens fødder. */
+/** En tegning på et billedark. (ax, ay) er det punkt i rammen, der lægges på ternets midte eller figurens fødder. */
 export interface Ramme {
   navn: string;
+  /** Billedarket (teksturen), tegningen ligger på: "ark" for landskabet, "ark-1", "ark-2", ... for resten. */
+  ark: string;
   x: number;
   y: number;
   w: number;
@@ -240,14 +245,60 @@ const LUFT = 32;
 /** Det største billedark, en iPad kan tegne og have på grafikkortet. */
 export const MAKS_ARK = 4096;
 
-/** Alle rammer på det seneste billedark, efter navn. */
+/** Alle rammer på de seneste billedark, efter navn. */
 export const RAMMER = new Map<string, Ramme>();
 
+/** Et færdigt billedark. */
+export interface Ark {
+  navn: string;
+  canvas: HTMLCanvasElement;
+}
+
+/** Bygninger og figurer ligger på de næste ark, alt andet (landskabet) på det første. */
+const paaFoersteArk = (navn: string) => !/^(bygninger|figurer)\//.test(navn);
+
 /**
- * Tegn hele billedarket med den gamle grafik og vektortegningerne (`billeder`, gjort klar i SKALA).
+ * Læg tegningerne i rækker på ark på højst MAKS_ARK x MAKS_ARK. Giver rammerne og hvert arks højde.
+ * `foerste` er navnet på det første ark. Fylder tegningerne mere end ét ark, kommer de næste efter (ark-1, ark-2, ...).
+ */
+export function pak(liste: { navn: string; boks: [number, number, number, number] }[], foerste: string, naeste: (i: number) => string): { rammer: Ramme[]; hoejder: Map<string, number> } {
+  const rammer: Ramme[] = [];
+  const hoejder = new Map<string, number>();
+  let ark = foerste;
+  let nr = 0;
+  let x = LUFT;
+  let y = LUFT;
+  let raekke = 0;
+  for (const o of liste) {
+    const [l, t, r, b] = o.boks;
+    const w = Math.ceil((r - l) * SKALA);
+    const h = Math.ceil((b - t) * SKALA);
+    if (x + w + LUFT > MAKS_ARK) {
+      x = LUFT;
+      y += raekke + LUFT;
+      raekke = 0;
+    }
+    if (y + h + LUFT > MAKS_ARK) {
+      // Arket er fuldt: videre på et nyt.
+      nr++;
+      ark = naeste(nr);
+      x = LUFT;
+      y = LUFT;
+      raekke = 0;
+    }
+    rammer.push({ navn: o.navn, ark, x, y, w, h, ax: -l * SKALA, ay: -t * SKALA });
+    x += w + LUFT;
+    raekke = Math.max(raekke, h);
+    hoejder.set(ark, y + raekke + LUFT);
+  }
+  return { rammer, hoejder };
+}
+
+/**
+ * Tegn billedarkene med den gamle grafik og vektortegningerne (`billeder`, gjort klar i SKALA).
  * Bredden og højden er potenser af 2, så grafikkortet kan lave mipmaps.
  */
-export function tegnBilledark(billeder: Billede[] = [], landskaber: string[] = []): { canvas: HTMLCanvasElement; rammer: Ramme[] } {
+export function tegnBilledark(billeder: Billede[] = [], landskaber: string[] = []): { ark: Ark[]; rammer: Ramme[] } {
   // Den gamle tegning springes over, når alle landskaber har deres egen med samme navn (så arket ikke bliver større
   // end nødvendigt). Mangler bare ét landskab den, bruger det den gamle.
   const egne = (navn: string) => landskaber.every((l) => billeder.some(({ v }) => v.navn === `landskaber/${l}/${navn}`));
@@ -261,49 +312,43 @@ export function tegnBilledark(billeder: Billede[] = [], landskaber: string[] = [
   ];
   // De højeste først, så rækkerne på arket bliver tætte.
   liste.sort((a, b) => b.boks[3] - b.boks[1] - (a.boks[3] - a.boks[1]));
-  const bredde = MAKS_ARK;
-  const rammer: Ramme[] = [];
-  let x = LUFT;
-  let y = LUFT;
-  let raekke = 0;
-  for (const o of liste) {
-    const [l, t, r, b] = o.boks;
-    const w = Math.ceil((r - l) * SKALA);
-    const h = Math.ceil((b - t) * SKALA);
-    if (x + w + LUFT > bredde) {
-      x = LUFT;
-      y += raekke + LUFT;
-      raekke = 0;
-    }
-    rammer.push({ navn: o.navn, x, y, w, h, ax: -l * SKALA, ay: -t * SKALA });
-    x += w + LUFT;
-    raekke = Math.max(raekke, h);
-  }
-  let hoejde = 1;
-  while (hoejde < y + raekke + LUFT) hoejde *= 2;
-  // En iPad kan højst have et lærred på 4096 x 4096. Bliver der brug for mere (fase 6), skal arket deles i flere.
-  if (hoejde > MAKS_ARK) throw new Error(`Billedarket er for stort: ${bredde} x ${hoejde}`);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = bredde;
-  canvas.height = hoejde;
-  const c = canvas.getContext('2d')!;
-  liste.forEach((o, i) => {
-    const f = rammer[i];
-    c.save();
-    c.beginPath();
-    c.rect(f.x, f.y, f.w, f.h);
-    c.clip();
-    if (o.billede) {
-      c.drawImage(o.billede, f.x, f.y, f.w, f.h);
-    } else if (o.tegn) {
-      c.translate(f.x + f.ax, f.y + f.ay);
-      c.scale(SKALA, SKALA);
-      o.tegn(c);
-    }
-    c.restore();
+  const landskab = liste.filter((o) => paaFoersteArk(o.navn));
+  const resten = liste.filter((o) => !paaFoersteArk(o.navn));
+  const a = pak(landskab, 'ark', () => {
+    // Landskabet skal kunne være på ét ark, fordi Blitters kun kan bruge ét billede.
+    throw new Error('Landskabet fylder mere end ét billedark');
   });
+  const b = pak(resten, 'ark-1', (i) => `ark-${i + 1}`);
+  const rammer = [...a.rammer, ...b.rammer];
+  const opskrift = new Map([...landskab, ...resten].map((o) => [o.navn, o]));
+
+  const ark: Ark[] = [];
+  for (const [navn, brugt] of [...a.hoejder, ...b.hoejder]) {
+    let hoejde = 1;
+    while (hoejde < brugt) hoejde *= 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = MAKS_ARK;
+    canvas.height = hoejde;
+    const c = canvas.getContext('2d')!;
+    for (const f of rammer) {
+      if (f.ark !== navn) continue;
+      const o = opskrift.get(f.navn)!;
+      c.save();
+      c.beginPath();
+      c.rect(f.x, f.y, f.w, f.h);
+      c.clip();
+      if (o.billede) {
+        c.drawImage(o.billede, f.x, f.y, f.w, f.h);
+      } else if (o.tegn) {
+        c.translate(f.x + f.ax, f.y + f.ay);
+        c.scale(SKALA, SKALA);
+        o.tegn(c);
+      }
+      c.restore();
+    }
+    ark.push({ navn, canvas });
+  }
   RAMMER.clear();
   for (const r of rammer) RAMMER.set(r.navn, r);
-  return { canvas, rammer };
+  return { ark, rammer };
 }

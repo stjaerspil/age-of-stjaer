@@ -116,3 +116,36 @@ export function figurFil(tilstand: Tilstand, billede: number, last: string | und
   ];
   return forsoeg.find((f) => f && findes(f));
 }
+
+/** Nabotern, set på skærmen: nv = kol - 1, no = raek - 1, so = kol + 1, sv = raek + 1. */
+export const RETNINGER = [
+  ['nv', -1, 0],
+  ['no', 0, -1],
+  ['so', 1, 0],
+  ['sv', 0, 1],
+] as const;
+
+/**
+ * Hvilken af en bygnings tegninger, der skal vises. Filerne i content/bygninger/<navn>/grafik/ hedder
+ * - `<navn>`: bygningen selv (og den lige mur eller voldgrav langs kol, som også bruges, når der ingen naboer er),
+ * - `<navn>-fjende`: fjendens udgave, hvis den har sin egen,
+ * - `<navn>-<retninger>`: for det, der trækkes med fingeren (mur, voldgrav), med naboer i de retninger, fx mur-nv-sv.
+ * `nabo(dk, dr)` fortæller, om nabotern har en bygning af samme slags. Giver undefined, hvis bygningen ingen tegning har.
+ */
+export function bygningsFil(
+  navn: string,
+  fjende: boolean,
+  traekkes: boolean,
+  nabo: (dk: number, dr: number) => boolean,
+  findes: (fil: string) => boolean,
+): string | undefined {
+  const forsoeg: string[] = [];
+  if (traekkes) {
+    const arme = RETNINGER.filter(([, dk, dr]) => nabo(dk, dr)).map(([r]) => r);
+    const lige = arme.length === 0 || arme.join('-') === 'nv-so';
+    if (!lige) forsoeg.push(`${navn}-${arme.join('-')}`);
+  }
+  if (fjende) forsoeg.push(`${navn}-fjende`);
+  forsoeg.push(navn);
+  return forsoeg.find(findes);
+}

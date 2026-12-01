@@ -161,8 +161,9 @@ declare global {
       spol: (sekunder: number) => void;
       terraen: (kol: number, raek: number) => string | null;
       giv: (trae: number, guld: number) => void;
+      saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
-      grafik: () => { bredde: number; hoejde: number; endelige: string[] };
+      grafik: () => { ark: { navn: string; bredde: number; hoejde: number }[]; endelige: string[] };
     };
   }
 }
@@ -210,9 +211,15 @@ window.aos = {
   spol: (s) => spil?.spol(s),
   skygge: () => spil?.skyggeNu() ?? null,
   giv: (trae, guld) => spil?.v.giv(0, { trae, guld }),
+  // Til browsertestene: sæt en færdig bygning på kortet (som en bane gør).
+  saet: (navn, hold, kol, raek) => spil?.v.saetBygning(navn, hold, kol, raek, true)?.id ?? null,
   grafik: () => {
-    const ark = game.textures.get('ark').getSourceImage() as HTMLCanvasElement;
-    return { bredde: ark.width, hoejde: ark.height, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')) };
+    const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
+    const ark = navne.map((navn) => {
+      const c = game.textures.get(navn).getSourceImage() as HTMLCanvasElement;
+      return { navn, bredde: c.width, hoejde: c.height };
+    });
+    return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')) };
   },
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
 };

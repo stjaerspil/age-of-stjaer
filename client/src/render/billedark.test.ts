@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { katalog } from '../content';
-import { alleVektorer, figurFil, laesVektor } from './billedark';
+import { alleVektorer, bygningsFil, figurFil, laesVektor, RETNINGER } from './billedark';
+import { MAKS_ARK, pak, SKALA } from './tegninger';
 import { TILE_H, TILE_W } from './iso';
 
 const vektorer = alleVektorer();
@@ -43,6 +44,22 @@ describe('Vektortegningerne', () => {
     expect(v!.top + v!.hoejde).toBeGreaterThanOrEqual(s * TILE_H);
   });
 
+  it('alle bygninger, der kan bygges eller står på banerne, har deres endelige tegning (fase 6)', () => {
+    for (const navn of katalog.bygninger.keys()) expect(ting('bygninger'), navn).toContain(navn);
+  });
+
+  it.each([...katalog.bygninger.values()].filter((d) => d.traekkes).map((d) => d.navn))(
+    '%s, der trækkes med fingeren, har en tegning til hvert sæt naboer',
+    (navn) => {
+      const filer = new Set(fra('bygninger').filter((v) => v.navn.split('/')[1] === navn).map((v) => v.navn.split('/')[2]));
+      for (let maske = 0; maske < 16; maske++) {
+        const fil = bygningsFil(navn, false, true, (dk, dr) => RETNINGER.some(([, k, r], i) => (maske & (1 << i)) > 0 && k === dk && r === dr), (f) => filer.has(f));
+        expect(fil, `maske ${maske}`).toBeDefined();
+        if (maske !== 0 && maske !== 0b0101) expect(fil).not.toBe(navn);
+      }
+    },
+  );
+
   it.each(ting('figurer'))('figuren %s findes og kan stå og gå', (navn) => {
     expect(katalog.figurer.get(navn), `ukendt figur ${navn}`).toBeDefined();
     const filer = new Set(fra('figurer').filter((v) => v.navn.split('/')[1] === navn).map((v) => v.navn.split('/')[2]));
@@ -78,5 +95,64 @@ describe('figurFil', () => {
     expect(figurFil('gaa', 1, 'trae', findes)).toBe('trae-staa');
     expect(figurFil('gaa', 1, 'guld', findes)).toBe('staa');
     expect(figurFil('gaa', 1, undefined, () => false)).toBeUndefined();
+  });
+});
+
+describe('bygningsFil', () => {
+  const alle = new Set(['mur', 'mur-nv-sv', 'mur-no-sv', 'taarn', 'taarn-fjende']);
+  const findes = (f: string) => alle.has(f);
+  const naboer = (...r: string[]) => (dk: number, dr: number) => RETNINGER.some(([n, k, rr]) => r.includes(n) && k === dk && rr === dr);
+
+  it('vælger muren efter naboerne', () => {
+    expect(bygningsFil('mur', false, true, naboer(), findes)).toBe('mur');
+    expect(bygningsFil('mur', false, true, naboer('nv', 'so'), findes)).toBe('mur');
+    expect(bygningsFil('mur', false, true, naboer('nv', 'sv'), findes)).toBe('mur-nv-sv');
+    expect(bygningsFil('mur', false, true, naboer('no', 'sv'), findes)).toBe('mur-no-sv');
+    // mangler tegningen, bruges den lige mur
+    expect(bygningsFil('mur', false, true, naboer('nv'), findes)).toBe('mur');
+  });
+
+  it('bruger fjendens udgave, hvis den findes', () => {
+    expect(bygningsFil('taarn', true, false, naboer(), findes)).toBe('taarn-fjende');
+    expect(bygningsFil('taarn', false, false, naboer(), findes)).toBe('taarn');
+    expect(bygningsFil('mur', true, true, naboer(), findes)).toBe('mur');
+    expect(bygningsFil('hus', false, false, naboer(), findes)).toBeUndefined();
+  });
+});
+
+describe('billedarkene', () => {
+  const boks = (w: number, h: number): [number, number, number, number] => [-w / 2, -h, w / 2, 0];
+
+  it('lægger tegningerne på flere ark, når ét ikke er nok, og intet går ud over kanten', () => {
+    const liste = Array.from({ length: 200 }, (_, i) => ({ navn: `figurer/x/${i}`, boks: boks(100, 100) }));
+    const { rammer, hoejder } = pak(liste, 'ark-1', (i) => `ark-${i + 1}`);
+    expect(rammer).toHaveLength(200);
+    const ark = [...new Set(rammer.map((r) => r.ark))];
+    expect(ark.length).toBeGreaterThan(1);
+    expect(ark[0]).toBe('ark-1');
+    for (const r of rammer) {
+      expect(r.x + r.w).toBeLessThanOrEqual(MAKS_ARK);
+      expect(r.y + r.h).toBeLessThanOrEqual(MAKS_ARK);
+      expect(r.w).toBe(100 * SKALA);
+      expect(r.ax).toBe(50 * SKALA);
+      expect(r.ay).toBe(100 * SKALA);
+    }
+    for (const h of hoejder.values()) expect(h).toBeLessThanOrEqual(MAKS_ARK);
+    // ingen to rammer på samme ark overlapper
+    for (const a of rammer) {
+      for (const b of rammer) {
+        if (a === b || a.ark !== b.ark) continue;
+        expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+      }
+    }
+  });
+
+  it('melder fejl, hvis landskabet ikke kan være på ét ark', () => {
+    const liste = Array.from({ length: 200 }, (_, i) => ({ navn: `landskaber/x/${i}`, boks: boks(100, 100) }));
+    expect(() =>
+      pak(liste, 'ark', () => {
+        throw new Error('for stort');
+      }),
+    ).toThrow(/for stort/);
   });
 });
