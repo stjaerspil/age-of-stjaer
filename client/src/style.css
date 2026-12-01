@@ -56,7 +56,10 @@ body {
   color: var(--blaa);
 }
 .hud button,
-.bagtaeppe {
+.bagtaeppe,
+.ressourcer,
+.grupper {
+  /* Flader i menuen tager selv trykket, så et tryk ved siden af en knap ikke sender hæren af sted. */
   pointer-events: auto;
 }
 .hud [hidden],

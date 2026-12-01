@@ -48,12 +48,16 @@ export class Spil {
       pause: () => this.saetPause(!this.pause),
       fart: () => (this.fart = FARTER[(FARTER.indexOf(this.fart) + 1) % FARTER.length]),
       alle: () => {
-        if (this.styring.alle() === 0) this.hud.ryst('alle');
+        if (this.styring.alle() > 0) return void window.StjaerLyd?.tryk();
+        window.StjaerLyd?.forkert();
+        this.hud.ryst('alle');
       },
       gruppe: (i) => {
-        if (this.styring.gruppe(i) === 'intet') this.hud.ryst(`gruppe-${i + 1}`);
+        if (this.styring.gruppe(i) !== 'intet') return void window.StjaerLyd?.tryk();
+        window.StjaerLyd?.forkert();
+        this.hud.ryst(`gruppe-${i + 1}`);
       },
-      gemGruppe: (i) => void this.styring.gemGruppe(i),
+      gemGruppe: (i) => this.styring.gemGruppe(i),
       visValgt: () => {
         const m = this.styring.midte();
         if (m) this.scene.kamera.centrer(m.x, m.y);

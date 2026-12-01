@@ -17,7 +17,14 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', '
   document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 }
 // Træk for at genindlæse og at skubbe hele siden: ingen berøring må rulle siden.
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+// Kun en strimmel med knapper må rulle sidelæns, hvis der er flere knapper, end der er plads til.
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (!(e.target instanceof Element && e.target.closest('.strimmel-knapper'))) e.preventDefault();
+  },
+  { passive: false },
+);
 
 void startTopBar(document.getElementById('top')!).then((mig) => {
   document.body.dataset.player = mig.player?.id ?? '';
@@ -84,9 +91,15 @@ const baner = Object.entries(INDBYGGEDE_BANER).flatMap(([navn, json]) => {
 });
 
 function visBaner(): void {
+  const varISpil = !!spil;
   spil?.luk();
   spil = null;
   delete document.body.dataset.spil;
+  // Bag banevalget vises prøvekortet igen, uden den gamle banes rester.
+  if (varISpil) {
+    game.registry.remove('kort');
+    scene().scene.restart();
+  }
   banevalg?.remove();
   banevalg = visBanevalg(stage, baner, startBane);
 }

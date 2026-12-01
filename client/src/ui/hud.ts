@@ -102,7 +102,7 @@ export interface HudHandlinger {
   fart(): void;
   alle(): void;
   gruppe(i: number): void;
-  gemGruppe(i: number): void;
+  gemGruppe(i: number): boolean;
   visValgt(): void;
   traen(figur: string): void;
   fravaelg(): void;
@@ -156,21 +156,18 @@ export class Hud {
     for (let i = 0; i < 3; i++) {
       const b = billede(figurBillede('ridder'), 'fig');
       const antal = el('span', 'maerkat');
-      const k = knap('firkant gruppe tom', `gruppe-${i + 1}`, [b, antal], () => {
-        lyd.tryk();
-        h.gruppe(i);
-      });
+      const k = knap('firkant gruppe tom', `gruppe-${i + 1}`, [b, antal], () => h.gruppe(i));
       holdKnap(k, () => {
-        lyd.tryk();
-        h.gemGruppe(i);
+        if (h.gemGruppe(i)) lyd.tryk();
+        else {
+          lyd.forkert();
+          this.ryst(`gruppe-${i + 1}`);
+        }
       });
       grupper.append(k);
       this.gruppeKnapper.push({ knap: k, billede: b, antal });
     }
-    const alle = knap('rund alle', 'alle', [billede(ikon('alle'))], () => {
-      lyd.tryk();
-      h.alle();
-    });
+    const alle = knap('rund alle', 'alle', [billede(ikon('alle'))], () => h.alle());
     this.bundHoejre = el('div', 'hud-bund-del', alle);
     this.bund = el('div', 'hud-bund', el('div', 'hud-bund-del', this.valgtKnap, grupper), this.bundHoejre);
 

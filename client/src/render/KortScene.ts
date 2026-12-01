@@ -91,11 +91,14 @@ export class KortScene extends Phaser.Scene {
     this.gester = new Gester(this.kamera, SLAEK * this.dpr);
     this.kamera.visning(this.scale.width, this.scale.height);
     this.opdaterZoomGraenser();
-    this.scale.on(Phaser.Scale.Events.RESIZE, (size: Phaser.Structs.Size) => {
+    const nyStoerrelse = (size: Phaser.Structs.Size) => {
       this.cameras.main.setSize(size.width, size.height);
       this.kamera.visning(size.width, size.height);
       this.opdaterZoomGraenser();
-    });
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, nyStoerrelse);
+    // Scenen genstartes ved hver ny bane: lytteren må ikke blive hængende.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, nyStoerrelse));
 
     this.lytTilFingre();
     this.opdaterKamera();
