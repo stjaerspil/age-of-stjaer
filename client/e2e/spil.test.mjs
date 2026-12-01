@@ -37,23 +37,84 @@ async function trykKnap(page, f, navn) {
   await vent(page);
 }
 
-describe('banevalg', () => {
-  it('startsiden viser banerne som billeder, og et tryk starter banen', async () => {
+describe('startskærmen', () => {
+  it('viser banerne som billeder med stjerner og lås, og et tryk på det valgte kort starter banen', async () => {
     const { context, page, errors } = await open(browser, 'ipad', '/');
     try {
-      await page.waitForSelector('[data-knap^="bane-"]', { timeout: 15000 });
-      const knapper = await page.locator('[data-knap^="bane-"]').all();
-      assert.ok(knapper.length >= 7, `mindst 6 baner og sandkassen: ${knapper.length}`);
-      for (const k of knapper) {
+      await page.waitForSelector('.start [data-knap^="bane-"]', { timeout: 15000 });
+      const knapper = await page.locator('.start-gitter [data-knap^="bane-"]').all();
+      assert.ok(knapper.length >= 6, `mindst 6 baner med fjender: ${knapper.length}`);
+      for (const k of await page.locator('.start button:visible').all()) {
         const b = await k.boundingBox();
-        assert.ok(b.width >= 64 && b.height >= 64, 'store knapper');
-        assert.equal((await k.innerText()).trim(), '', 'ingen tekst');
+        assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: store knapper`);
       }
-      await screenshot(page, 'spil-banevalg-ipad');
+      assert.equal((await page.locator('.start').innerText()).trim(), '', 'ingen tekst');
+      // en ny spiller: kun den første bane er åben, resten har en lås
+      assert.equal(await page.locator('.start-kort.laast').count(), knapper.length - 1);
+      assert.equal(await page.locator('[data-knap="fortsaet-gemt"]:visible').count(), 0, 'intet gemt spil');
+      await screenshot(page, 'start-ny-ipad');
       const f = await fingre(page);
+      // en låst bane starter ikke
+      await trykKnap(page, f, 'bane-oe-vaelt-borgen');
+      assert.equal(await page.locator('.start').count(), 1);
+      // sværhedsgraden huskes
+      await trykKnap(page, f, 'svaerhed-let');
       await trykKnap(page, f, 'bane-skoven-1-vaelt-borgen');
       await page.waitForSelector('body[data-spil="skoven-1-vaelt-borgen"]', { timeout: 15000 });
-      assert.equal(await page.locator('.bagtaeppe').count(), 0, 'banevalget er væk');
+      assert.equal(await page.locator('.start').count(), 0, 'startskærmen er væk');
+      const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:fremskridt')));
+      assert.equal(gemt.svaerhed, 'let');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('stjerner åbner den næste bane, og SPIL starter det valgte kort', async () => {
+    const s = await open(browser, 'ipad', '/?kort=proeve');
+    try {
+      await s.page.evaluate(() =>
+        localStorage.setItem('aos:gaest:fremskridt', JSON.stringify({ stjerner: { 'skoven-1-vaelt-borgen': 3, 'skoven-2-hold-stand': 1 }, svaerhed: 'normal' })),
+      );
+      await s.page.goto(s.page.url().replace('?kort=proeve', ''));
+      await s.page.waitForSelector('.start', { timeout: 15000 });
+      const stjerner = await s.page.locator('[data-knap="bane-skoven-1-vaelt-borgen"]').getAttribute('data-stjerner');
+      assert.equal(stjerner, '3');
+      assert.equal(await s.page.locator('[data-knap="bane-flod-hold-stand"].laast').count(), 0, 'floden er åben');
+      assert.equal(await s.page.locator('[data-knap="bane-vulkan-vaelt-borgen"].laast').count(), 1, 'vulkanen er låst');
+      // den første bane uden stjerner er valgt
+      assert.equal(await s.page.locator('[data-knap="bane-flod-hold-stand"].on').count(), 1);
+      await screenshot(s.page, 'start-stjerner-ipad');
+      const f = await fingre(s.page);
+      await trykKnap(s.page, f, 'spil');
+      await s.page.waitForSelector('body[data-spil="flod-hold-stand"]', { timeout: 15000 });
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
+
+  it('spillet gemmes, og FORTSÆT starter det igen, hvor man slap', async () => {
+    const { context, page, f, errors } = await bane('ipad', 'skoven-sandkasse');
+    try {
+      await page.evaluate(() => window.aos.spol(20));
+      const foer = await spil(page);
+      await page.evaluate(() => window.aos.gemNu());
+      // pause og tilbage til startskærmen: FORTSÆT er der nu
+      await trykKnap(page, f, 'pause');
+      await trykKnap(page, f, 'banevalg');
+      await page.waitForSelector('.start [data-knap="fortsaet-gemt"]:visible', { timeout: 15000 });
+      await screenshot(page, 'start-fortsaet-ipad');
+      // også efter en genindlæsning (iPad'en har lukket siden)
+      await page.goto(page.url().replace(/\?.*$/, ''));
+      await page.waitForSelector('.start [data-knap="fortsaet-gemt"]:visible', { timeout: 15000 });
+      const f2 = await fingre(page);
+      await trykKnap(page, f2, 'fortsaet-gemt');
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      await vent(page, 400);
+      const efter = await spil(page);
+      assert.ok(efter.tid >= foer.tid && efter.tid < foer.tid + 5, `tiden fortsætter: ${foer.tid} -> ${efter.tid}`);
+      assert.equal(efter.figurer.length, foer.figurer.length);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

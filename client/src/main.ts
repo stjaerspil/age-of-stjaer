@@ -12,7 +12,14 @@ import { RAMMER, SKALA } from './render/tegninger';
 import { tileToScreen } from './render/iso';
 import { fodpunkt } from './ui/styring';
 import { Spil } from './ui/spil';
-import { lyd, visBanevalg } from './ui/hud';
+import { lyd } from './ui/hud';
+import { visStart, type StartBane } from './ui/start';
+import { tegnForhaand } from './render/forhaand';
+import { bygBillede } from './ui/billeder';
+import { browserStore } from './core/profil';
+import { erAaben, gemFremskridt, gemSpil, hentFremskridt, hentGemtSpil, sletGemtSpil, vundet } from './core/fremskridt';
+import { Verden } from './core/verden';
+import type { Resultat, Svaerhed } from './core/indhold';
 
 // Safari må ikke zoome hele siden (knib eller dobbelttryk) eller vise sin egen menu. Kortet zoomer selv.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu']) {
@@ -23,13 +30,15 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', '
 document.addEventListener(
   'touchmove',
   (e) => {
-    if (!(e.target instanceof Element && e.target.closest('.strimmel-knapper'))) e.preventDefault();
+    if (!(e.target instanceof Element && e.target.closest('.strimmel-knapper, .rul'))) e.preventDefault();
   },
   { passive: false },
 );
 
 void startTopBar(document.getElementById('top')!).then((mig) => {
   document.body.dataset.player = mig.player?.id ?? '';
+  // Fremskridtet hører til profilen: vis startskærmen igen med den rigtige profils stjerner.
+  if (banevalg) visBaner();
 });
 
 /** Lærredet tegnes i skærmens rigtige opløsning (retina), men højst 2x, så en iPad ikke skal tegne for mange pixel. */
@@ -93,7 +102,7 @@ game.events.on(Phaser.Core.Events.POST_RENDER, () => {
 const scene = () => game.scene.getScene('kort') as KortScene;
 const stage = document.querySelector<HTMLElement>('.stage')!;
 
-// ---------- Banevalg og spillet ----------
+// ---------- Startskærmen, banerne og det gemte spil ----------
 
 /** ?kort=proeve viser kun prøvekortet fra fase 2 (kameraets browsertests). ?bane=<navn> starter en bane med det samme. */
 const params = new URLSearchParams(location.search);
@@ -101,20 +110,28 @@ const kunKort = params.get('kort') === 'proeve';
 let spil: Spil | null = null;
 let banevalg: HTMLElement | null = null;
 
-// Banerne i den rækkefølge, de spilles ("nr" i banen), og sandkassen sidst.
+/** Fremskridt og gemt spil ligger i localStorage pr. profil (gæst uden login). */
+const lager = browserStore();
+const spiller = () => document.body.dataset.player || null;
+
+// Banerne i den rækkefølge, de spilles ("nr" i banen). Sandkassen har sin egen knap.
 const baner = Object.entries(INDBYGGEDE_BANER)
   .flatMap(([navn, json]) => {
     const l = laesTiled(json);
-    return l.bane ? [{ navn, banetype: l.bane.banetype, landskab: l.bane.landskab, nr: l.bane.tal.nr || 1000 }] : [];
+    return l.bane ? [{ navn, bane: l.bane, nr: l.bane.tal.nr || 1000 }] : [];
   })
   .sort((a, b) => a.nr - b.nr || a.navn.localeCompare(b.navn));
+const medFjender = baner.filter((b) => b.bane.banetype !== 'sandkasse');
+const sandkasse = baner.find((b) => b.bane.banetype === 'sandkasse')?.navn ?? null;
+const forhaand = new Map<string, HTMLCanvasElement>();
 
 function visBaner(): void {
   const varISpil = !!spil;
+  gemNu();
   spil?.luk();
   spil = null;
   delete document.body.dataset.spil;
-  // Bag banevalget vises prøvekortet igen, uden den gamle banes rester.
+  // Bag startskærmen vises prøvekortet igen, uden den gamle banes rester.
   if (varISpil) {
     game.registry.remove('kort');
     game.registry.remove('landskab');
@@ -122,39 +139,96 @@ function visBaner(): void {
     scene().scene.restart();
   }
   banevalg?.remove();
-  banevalg = visBanevalg(stage, baner, startBane);
+  const f = hentFremskridt(lager, spiller());
+  const navne = medFjender.map((b) => b.navn);
+  const startBaner: StartBane[] = medFjender.map((b, i) => {
+    let c = forhaand.get(b.navn);
+    if (!c) forhaand.set(b.navn, (c = tegnForhaand(b.bane, katalog, bygBillede)));
+    return { navn: b.navn, banetype: b.bane.banetype, landskab: b.bane.landskab, forhaand: c, stjerner: f.stjerner[b.navn] ?? 0, aaben: erAaben(f, navne, i) };
+  });
+  banevalg = visStart(
+    stage,
+    { baner: startBaner, sandkasse, svaerhed: f.svaerhed, gemt: !!hentGemtSpil(lager, spiller()) },
+    {
+      spil: (navn, s) => startBane(navn, s),
+      svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
+      fortsaet,
+    },
+  );
 }
 
-function startBane(navn: string): void {
-  const aaben = aabnBane(INDBYGGEDE_BANER[navn], katalog);
+function startBane(navn: string, svaerhed: Svaerhed): void {
+  const aaben = aabnBane(INDBYGGEDE_BANER[navn], katalog, { svaerhed, froe: (Math.random() * 2 ** 31) >>> 0 });
   if (!aaben.verden) {
     // En ødelagt bane startes ikke (planen afsnit 5). Det sker kun, hvis en indbygget bane er gået i stykker.
     lyd.forkert();
     return;
   }
+  // Et nyt spil erstatter det gemte (der er kun plads til ét).
+  sletGemtSpil(lager, spiller());
+  startVerden(navn, aaben.verden);
+}
+
+/** FORTSÆT: indlæs det gemte spil. Er det ødelagt, slettes det. */
+function fortsaet(): void {
+  const g = hentGemtSpil(lager, spiller());
+  const v = g && g.bane in INDBYGGEDE_BANER ? Verden.indlaes(g.spil, katalog) : null;
+  if (!g || !v) {
+    sletGemtSpil(lager, spiller());
+    lyd.forkert();
+    visBaner();
+    return;
+  }
+  startVerden(g.bane, v);
+}
+
+function startVerden(navn: string, verden: Verden): void {
   banevalg?.remove();
   banevalg = null;
   spil?.luk();
   spil = null;
   delete document.body.dataset.spil;
-  game.registry.set('kort', aaben.verden.kort);
-  game.registry.set('landskab', katalog.landskabKaede(aaben.verden.bane.landskab));
-  game.registry.set('landskabFarver', katalog.landskaber.get(aaben.verden.bane.landskab)?.farver);
+  game.registry.set('kort', verden.kort);
+  game.registry.set('landskab', katalog.landskabKaede(verden.bane.landskab));
+  game.registry.set('landskabFarver', katalog.landskaber.get(verden.bane.landskab)?.farver);
   game.events.once('aos-ready', () => {
     const sc = scene();
     void hentGrafik(sc).then(() => {
-      spil = new Spil(sc, aaben.verden, stage, { bane: navn, tilBanevalg: visBaner, igen: () => startBane(navn) });
+      spil = new Spil(sc, verden, stage, {
+        bane: navn,
+        tilBanevalg: visBaner,
+        igen: () => startBane(navn, verden.t.svaerhed),
+        slut: (r) => slut(navn, verden.t.svaerhed, r),
+      });
       document.body.dataset.spil = navn;
     });
   });
   scene().scene.restart();
 }
 
+/** Banen er slut: det gemte spil slettes, og en sejr giver stjerner. */
+function slut(navn: string, svaerhed: Svaerhed, r: Resultat): void {
+  sletGemtSpil(lager, spiller());
+  if (r === 'vundet') gemFremskridt(lager, spiller(), vundet(hentFremskridt(lager, spiller()), navn, svaerhed));
+}
+
+/** Gem spillet, der er i gang (til FORTSÆT). Et spil, der er slut, gemmes ikke. */
+function gemNu(): void {
+  if (!spil || spil.resultat || spil.v.resultat !== 'igang') return;
+  gemSpil(lager, spiller(), { bane: spil.bane, spil: spil.v.gem() });
+}
+// Spillet gemmes jævnligt, og når iPad'en lægger siden i baggrunden eller lukker den.
+window.setInterval(gemNu, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') gemNu();
+});
+window.addEventListener('pagehide', gemNu);
+
 game.events.once('aos-ready', () => {
   document.body.dataset.ready = '1';
   if (kunKort) return;
   const bane = params.get('bane');
-  if (bane && bane in INDBYGGEDE_BANER) startBane(bane);
+  if (bane && bane in INDBYGGEDE_BANER) startBane(bane, hentFremskridt(lager, spiller()).svaerhed);
   else visBaner();
 });
 
@@ -176,6 +250,7 @@ declare global {
       skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       flyt: (id: number, kol: number, raek: number) => void;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
+      gemNu: () => void;
       grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[]; webgl: boolean };
     };
   }
@@ -230,6 +305,8 @@ window.aos = {
   skab: (navn, hold, kol, raek) => spil?.v.skab(navn, hold, kol, raek)?.id ?? null,
   // Til browsertestene: send en figur hen til et tern.
   flyt: (id, kol, raek) => spil?.v.flyt([id], kol, raek),
+  // Til browsertestene: gem spillet med det samme (ellers hvert 15. sekund).
+  gemNu,
   grafik: () => {
     const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
     const ark = navne.map((navn) => {

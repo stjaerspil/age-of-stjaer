@@ -71,8 +71,7 @@ body {
 .knap,
 .firkant,
 .rund,
-.bt,
-.banekort {
+.bt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,8 +90,7 @@ body {
 .knap:active,
 .firkant:active,
 .rund:active,
-.bt:active,
-.banekort:active {
+.bt:active {
   transform: translateY(3px) scale(0.96);
 }
 .knap {
@@ -359,44 +357,6 @@ body {
 .pausekort {
   flex-direction: row;
 }
-.banekort-raekke {
-  display: flex;
-  gap: 26px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.banekort {
-  flex-direction: column;
-  width: 200px;
-  height: 200px;
-  border-radius: 30px;
-  background: #8fd15c;
-}
-/* Banekortets farve viser landskabet. */
-.banekort.land-sne {
-  background: #e4eef5;
-}
-.banekort.land-vulkan {
-  background: #b4aa9a;
-}
-.banekort.land-jungle {
-  background: #4fae5a;
-}
-.banekort.land-oe {
-  background: #4fb6ea;
-}
-.banekort.land-flod {
-  background: #86d0ee;
-}
-.banekort-billede {
-  width: 150px;
-  height: 120px;
-  object-fit: contain;
-}
-.banekort-ikon {
-  width: 56px;
-  height: 56px;
-}
 .stjerner {
   display: flex;
   gap: 10px;
@@ -452,14 +412,6 @@ body {
   .bt {
     width: 84px;
     height: 110px;
-  }
-  .banekort {
-    width: 150px;
-    height: 150px;
-  }
-  .banekort-billede {
-    width: 110px;
-    height: 84px;
   }
   .hud-top {
     top: 6px;
@@ -606,4 +558,261 @@ img.fig {
 .bt .stjerner img {
   width: 26px;
   height: 26px;
+}
+
+/* ---------- Startskærmen (designets tavle "Startskærm og baner") ---------- */
+.start {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 20px 24px 22px;
+  background: linear-gradient(#7fd3ee 0, #7fd3ee 90px, #8fd15c 90px);
+  font-family: Nunito, ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+}
+.start-midte {
+  display: flex;
+  gap: 20px;
+  min-height: 0;
+  justify-content: center;
+}
+.start-gitter {
+  display: grid;
+  grid-template-columns: repeat(4, 236px);
+  gap: 18px 20px;
+  align-content: start;
+  overflow: auto;
+  padding: 4px 4px 10px;
+}
+.start-kort {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 236px;
+  height: 200px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: var(--skygge);
+  overflow: hidden;
+  cursor: pointer;
+}
+.start-kort.on {
+  border-color: #1d3557;
+  background: #ffd23f;
+}
+.start-kort:active {
+  transform: translateY(3px) scale(0.97);
+}
+.start-billede {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 228px;
+  height: 152px;
+  background: #cfe9f5;
+}
+.start-kort.land-sne .start-billede {
+  background: #dfeef7;
+}
+.start-kort.land-vulkan .start-billede {
+  background: #6f6660;
+}
+.start-kort.land-jungle .start-billede {
+  background: #2f7a3a;
+}
+.start-kort.land-oe .start-billede {
+  background: #2f7fb8;
+}
+.start-billede canvas {
+  width: 220px;
+  height: 120px;
+  object-fit: contain;
+}
+.start-type {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 0 rgba(29, 53, 87, 0.28);
+}
+.start-type img {
+  width: 32px;
+  height: 32px;
+}
+.start-stjerner {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 40px;
+}
+.start-stjerner img {
+  width: 30px;
+  height: 30px;
+}
+.start-laas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 152px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(213, 219, 208, 0.78);
+}
+.start-laas img {
+  width: 64px;
+  height: 64px;
+}
+.start-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.start-sidekort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--skygge);
+}
+.start-sidekort img {
+  width: 64px;
+  height: 64px;
+}
+.start-bund {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.start-svaerheder,
+.start-gaa {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.start-svaer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 76px;
+  min-width: 76px;
+  padding: 0 14px;
+  border: 4px solid #fff;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--skygge);
+}
+.start-svaer.on {
+  border-color: #1d3557;
+  background: #ffd23f;
+}
+.start-svaer-stjerner {
+  display: flex;
+}
+.start-svaer-stjerner img {
+  width: 36px;
+  height: 36px;
+}
+.start-fortsaet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 92px;
+  padding: 0 18px;
+  border: 4px solid #fff;
+  border-radius: 999px;
+  background: #7fd3ee;
+  box-shadow: var(--skygge);
+}
+.start-fortsaet-borg {
+  width: 88px;
+  height: 76px;
+  object-fit: contain;
+}
+.start-fortsaet img:last-child {
+  width: 34px;
+  height: 34px;
+}
+.start-spil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 116px;
+  height: 116px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 999px;
+  background: #2e9e4f;
+  box-shadow: var(--skygge);
+}
+.start-spil img {
+  width: 60px;
+  height: 60px;
+  margin-left: 8px;
+}
+.start-fortsaet[hidden] {
+  display: none;
+}
+/* Smalle skærme (iPad på højkant): tre kort i bredden. */
+@media (max-width: 1000px) {
+  .start-gitter {
+    grid-template-columns: repeat(3, 236px);
+  }
+}
+/* Lave skærme (en telefon på langs): kortene i én række, der kan rulles sidelæns, og mindre knapper forneden. */
+@media (max-height: 600px) {
+  .start {
+    padding: 8px 12px 10px;
+    gap: 8px;
+  }
+  .start-gitter {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 236px;
+    max-width: calc(100vw - 150px);
+  }
+  .start-spil {
+    width: 80px;
+    height: 80px;
+  }
+  .start-spil img {
+    width: 44px;
+    height: 44px;
+  }
+  .start-fortsaet {
+    height: 76px;
+  }
+  .start-svaer {
+    height: 68px;
+    min-width: 68px;
+    padding: 0 8px;
+  }
+  .start-svaer-stjerner img {
+    width: 26px;
+    height: 26px;
+  }
 }

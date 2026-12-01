@@ -5,6 +5,7 @@
  */
 import Phaser from 'phaser';
 import { SPILLER, type Resultat } from '../core/indhold';
+import { stjernerFor } from '../core/fremskridt';
 import { TRIN, type Bygning, type Verden } from '../core/verden';
 import type { KortScene } from '../render/KortScene';
 import { tileToScreen, TILE_H } from '../render/iso';
@@ -25,6 +26,8 @@ export interface SpilValg {
   tilBanevalg(): void;
   /** Start banen forfra. */
   igen(): void;
+  /** Banen er slut (vundet eller tabt). */
+  slut?(resultat: Resultat): void;
 }
 
 export class Spil {
@@ -398,9 +401,11 @@ export class Spil {
     this.slut = resultat;
     this.lukByg();
     this.kort?.remove();
+    this.valg.slut?.(resultat);
     this.kort = visSlut(
       this.stage,
       resultat,
+      stjernerFor(this.v.t.svaerhed),
       () => this.valg.igen(),
       () => this.valg.tilBanevalg(),
     );
