@@ -11,6 +11,7 @@ const katapult: FigurData = {
   pris: { trae: 80, guld: 60 },
   traeningstid: 12,
   syn: 7,
+  lyd: 'saet',
   evner: { skyder: { skade: 14, raekkevidde: 6, pause: 2.4, modBygning: 4, omraade: 1 } },
 };
 export default katapult;

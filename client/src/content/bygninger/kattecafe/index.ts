@@ -8,6 +8,7 @@ const kattecafe: BygningsData = {
   pris: { trae: 100, guld: 40 },
   byggetid: 12,
   kanBygges: true,
+  lyd: 'mjav',
   evner: { laver: { figurer: ['kat'] } },
 };
 export default kattecafe;

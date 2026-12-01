@@ -12,13 +12,18 @@
 import type { Pris, Resultat } from '../core/indhold';
 
 import { bygBillede, figurBillede, ikon } from './billeder';
+import { lydspiller } from './lydspiller';
+import type { LydNavn } from './lyde';
 
 export { bygBillede, figurBillede, ikon };
 
-/** Lyd ved tryk, fra den fælles lydfil (stjaer-lyd.js). Lyd og tale kommer for alvor i fase 8. */
+/** Lydeffekter (lyde.ts) og tale (client/tale), gennem lydspilleren. */
 export const lyd = {
-  tryk: () => window.StjaerLyd?.tryk(),
-  forkert: () => window.StjaerLyd?.forkert(),
+  tryk: () => lydspiller.spil('tryk'),
+  forkert: () => lydspiller.spil('forkert'),
+  plop: () => lydspiller.spil('plop'),
+  spil: (navn: LydNavn) => lydspiller.spil(navn),
+  sig: (navn: string) => lydspiller.sig(navn),
 };
 
 type Born = (Node | string | null | undefined | false)[];

@@ -10,6 +10,7 @@ const kat: FigurData = {
   fart: 2.2,
   pris: { trae: 0, guld: 50 },
   traeningstid: 7,
+  lyd: 'mjav',
   evner: { klappes: { raekkevidde: 1.5, tid: 4, pause: 6 } },
 };
 export default kat;

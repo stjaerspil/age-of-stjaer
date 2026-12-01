@@ -9,6 +9,7 @@ const voldgrav: BygningsData = {
   byggetid: 2,
   kanBygges: true,
   traekkes: true,
+  lyd: 'plask',
   evner: { port: {} },
 };
 export default voldgrav;

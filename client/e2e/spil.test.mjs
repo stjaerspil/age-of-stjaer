@@ -301,6 +301,40 @@ describe('spillet med fingre på iPad', () => {
     }
   });
 
+  it('lyd: byggeri, nye figurer og kamp giver lyd, og talen siger tingens navn første gang', async () => {
+    const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
+    try {
+      const lyde = () => page.evaluate(() => window.aos.lyde());
+      const s = await spil(page);
+      const borg = s.bygninger.find((b) => b.navn === 'borg');
+      await trykTern(page, f, borg.kol + 1, borg.raek + 1);
+      assert.ok((await lyde()).includes('tale:borg'), 'borgens navn siges ved første tryk');
+      await trykKnap(page, f, 'laver-arbejder');
+      assert.ok((await lyde()).includes('tale:arbejder'));
+      await page.evaluate(() => window.aos.spol(20));
+      assert.ok((await lyde()).includes('klar'), 'en ny arbejder siger klar');
+      await trykKnap(page, f, 'tilbage');
+      // Andet tryk på borgen siger ikke navnet igen.
+      const foer = (await lyde()).filter((l) => l === 'tale:borg').length;
+      await trykTern(page, f, borg.kol + 1, borg.raek + 1);
+      assert.equal((await lyde()).filter((l) => l === 'tale:borg').length, foer);
+      await trykKnap(page, f, 'tilbage');
+      // En T-rex brøler, når den bliver lavet, og en kamp giver lyd.
+      await page.evaluate(([k, r]) => window.aos.saet('dinorede', 0, k, r), [borg.kol + 4, borg.raek + 4]);
+      await page.evaluate(([k, r]) => window.aos.skab('fjenderidder', 1, k, r), [borg.kol + 3, borg.raek - 1]);
+      await page.evaluate(() => window.aos.giv(500, 500));
+      await trykTern(page, f, borg.kol + 5, borg.raek + 5);
+      await trykKnap(page, f, 'laver-trex');
+      await page.evaluate(() => window.aos.spol(25));
+      const efter = await lyde();
+      assert.ok(efter.includes('broel'), `T-rex brøler (${efter.join(' ')})`);
+      assert.ok(efter.includes('slag') || efter.includes('puf'), 'kampen kan høres');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   it('pause stopper tiden, og fart-knappen gør det hurtigere', async () => {
     const { context, page, f, errors } = await bane('ipad', 'skoven-sandkasse');
     try {

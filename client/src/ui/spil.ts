@@ -10,10 +10,11 @@ import { TRIN, type Bygning, type Verden } from '../core/verden';
 import type { KortScene } from '../render/KortScene';
 import { tileToScreen, TILE_H } from '../render/iso';
 import { SpilLag } from '../render/SpilLag';
-import { Hud, visPause, visSlut, type HudData } from './hud';
+import { Hud, lyd, visPause, visSlut, type HudData } from './hud';
 import { bygBillede, tegning } from './billeder';
 import { Styring, type TrykSvar } from './styring';
 import { Guide } from './guide';
+import { lydFor } from './lydvalg';
 import type { Tern } from '../core/sti';
 import type { Tegner } from '../render/KortScene';
 
@@ -31,6 +32,8 @@ export interface SpilValg {
   slut?(resultat: Resultat): void;
   /** Vis den pegende hånd (den guidede første bane). */
   guide?: boolean;
+  /** Barnet har lavet en figur (til albummet). */
+  lavet?(navn: string): void;
 }
 
 export class Spil {
@@ -77,13 +80,13 @@ export class Spil {
       pause: () => this.saetPause(!this.pause),
       fart: () => (this.fart = FARTER[(FARTER.indexOf(this.fart) + 1) % FARTER.length]),
       alle: () => {
-        if (this.styring.alle() > 0) return void window.StjaerLyd?.tryk();
-        window.StjaerLyd?.forkert();
+        if (this.styring.alle() > 0) return void lyd.tryk();
+        lyd.forkert();
         this.hud.ryst('alle');
       },
       gruppe: (i) => {
-        if (this.styring.gruppe(i) !== 'intet') return void window.StjaerLyd?.tryk();
-        window.StjaerLyd?.forkert();
+        if (this.styring.gruppe(i) !== 'intet') return void lyd.tryk();
+        lyd.forkert();
         this.hud.ryst(`gruppe-${i + 1}`);
       },
       gemGruppe: (i) => this.styring.gemGruppe(i),
@@ -93,18 +96,18 @@ export class Spil {
       },
       traen: (navn) => this.traen(navn),
       handel: (fra) => {
-        if (this.v.handel(SPILLER, fra)) window.StjaerLyd?.tryk();
-        else window.StjaerLyd?.forkert();
+        if (this.v.handel(SPILLER, fra)) lyd.tryk();
+        else lyd.forkert();
       },
       port: () => {
         const b = this.styring.bygning();
-        if (b && this.v.skiftPort(b.id)) window.StjaerLyd?.plop();
-        else window.StjaerLyd?.forkert();
+        if (b && this.v.skiftPort(b.id)) lyd.plop();
+        else lyd.forkert();
       },
       opgrader: () => {
         const b = this.styring.bygning();
-        if (b && this.v.opgrader(b.id) > 0) window.StjaerLyd?.plop();
-        else window.StjaerLyd?.forkert();
+        if (b && this.v.opgrader(b.id) > 0) lyd.plop();
+        else lyd.forkert();
       },
       fravaelg: () => (this.styring.valgtBygning = null),
       aabnByg: () => {
@@ -115,8 +118,8 @@ export class Spil {
       vaelgByg: (navn) => this.vaelgByg(navn),
       hammer: () => this.bekraeftByg(),
       fjern: () => {
-        if (this.styring.fjern()) window.StjaerLyd?.tryk();
-        else window.StjaerLyd?.forkert();
+        if (this.styring.fjern()) lyd.tryk();
+        else lyd.forkert();
       },
     });
     this.guide = valg.guide
@@ -155,7 +158,16 @@ export class Spil {
     return !!this.bygValgt && !!this.v.katalog.bygninger.get(this.bygValgt)?.traekkes;
   }
 
+  /** Talen siger, hvad en ting er, første gang barnet trykker på den i denne bane. */
+  private readonly sagt = new Set<string>();
+  private sigFoersteGang(navn: string): void {
+    if (this.sagt.has(navn)) return;
+    this.sagt.add(navn);
+    lyd.sig(navn);
+  }
+
   private vaelgByg(navn: string): void {
+    if (this.bygValgt !== navn) this.sigFoersteGang(navn);
     if (this.bygValgt === navn) {
       this.fravaelgByg();
       return;
@@ -209,7 +221,7 @@ export class Spil {
     if (this.traekkes()) {
       const antal = this.styring.bygLinje(navn, this.skyggeTern);
       if (antal > 0) {
-        window.StjaerLyd?.tryk();
+        lyd.tryk();
         this.skyggeTern = [];
       } else this.forkertByg(navn);
       return;
@@ -217,13 +229,13 @@ export class Spil {
     const [kol, raek] = this.skyggeTern[0];
     const svar = this.styring.byg(navn, kol, raek);
     if (typeof svar === 'object') {
-      window.StjaerLyd?.tryk();
+      lyd.tryk();
       this.fravaelgByg();
     } else this.forkertByg(navn);
   }
 
   private forkertByg(navn: string): void {
-    window.StjaerLyd?.forkert();
+    lyd.forkert();
     this.hud.ryst('hammer');
     const d = this.v.katalog.bygninger.get(navn);
     const r = this.v.ressourcer(SPILLER);
@@ -287,12 +299,13 @@ export class Spil {
   private traen(navn: string): void {
     const b = this.styring.bygning();
     if (!b) return;
+    this.sigFoersteGang(navn);
     const svar = this.v.traen(b.id, navn);
     if (svar === 'ok') {
-      window.StjaerLyd?.tryk();
+      lyd.tryk();
       return;
     }
-    window.StjaerLyd?.forkert();
+    lyd.forkert();
     this.hud.ryst(`laver-${navn}`);
     if (svar === 'ingen-plads') this.hud.blink('folk');
     if (svar === 'for-dyr') {
@@ -311,7 +324,7 @@ export class Spil {
       case 'saml': {
         const p = tileToScreen(svar.kol, svar.raek);
         this.lag.maerke(p.x, p.y, 0x57d163);
-        window.StjaerLyd?.tryk();
+        lyd.tryk();
         break;
       }
       case 'angrib':
@@ -321,12 +334,15 @@ export class Spil {
           const p = t.slags === 'figur' ? tileToScreen(t.x - 0.5, t.y - 0.5) : tileToScreen(t.kol + (t.s - 1) / 2, t.raek + (t.s - 1) / 2);
           this.lag.maerke(p.x, p.y, svar.t === 'angrib' ? 0xff5a4a : 0x3b8cff);
         }
-        window.StjaerLyd?.tryk();
+        lyd.tryk();
         break;
       }
-      case 'valgt':
-        window.StjaerLyd?.tryk();
+      case 'valgt': {
+        lyd.tryk();
+        const t = this.v.ting(svar.id);
+        if (t) this.sigFoersteGang(t.navn);
         break;
+      }
     }
   }
 
@@ -334,18 +350,11 @@ export class Spil {
     this.lag.foerTrin();
     this.v.trin();
     for (const h of this.v.tagHaendelser()) {
+      const l = lydFor(h, this.v);
+      if (l) lyd.spil(l);
+      if (h.t === 'lavet' && h.hold === SPILLER) this.valg.lavet?.(h.navn);
       if (h.t === 'tomt') this.scene.tegnTernIgen(h.kol, h.raek);
       else if (h.t === 'slut') this.visSlut(h.resultat);
-      else if (h.t === 'hop') {
-        // boing: en af egne figurer hopper fra en trampolin
-        if (this.v.ting(h.id)?.hold === SPILLER) window.StjaerLyd?.plop();
-        this.lag.vis(h);
-      }
-      else if (h.t === 'karavane') {
-        // en gave fra æselkaravanen: en glad lyd, så barnet hører det, selv uden at se markedet
-        if (this.v.ting(h.id)?.hold === SPILLER) window.StjaerLyd?.rigtigt();
-        this.lag.vis(h);
-      }
       else this.lag.vis(h);
     }
     this.styring.ryd();
@@ -424,6 +433,7 @@ export class Spil {
     this.lukByg();
     this.kort?.remove();
     this.valg.slut?.(resultat);
+    lyd.sig(resultat);
     this.kort = visSlut(
       this.stage,
       resultat,
@@ -431,8 +441,6 @@ export class Spil {
       () => this.valg.igen(),
       () => this.valg.tilBanevalg(),
     );
-    if (resultat === 'vundet') window.StjaerLyd?.tryk();
-    else window.StjaerLyd?.forkert();
   }
 
   get resultat(): Resultat | null {

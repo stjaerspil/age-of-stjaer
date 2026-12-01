@@ -8,6 +8,7 @@ const dinorede: BygningsData = {
   pris: { trae: 120, guld: 120 },
   byggetid: 16,
   kanBygges: true,
+  lyd: 'broel',
   evner: { laver: { figurer: ['triceratops', 'trex', 'flyveoegle'] } },
 };
 export default dinorede;

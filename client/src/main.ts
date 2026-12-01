@@ -13,6 +13,7 @@ import { tileToScreen } from './render/iso';
 import { fodpunkt } from './ui/styring';
 import { Spil } from './ui/spil';
 import { lyd } from './ui/hud';
+import { lydspiller } from './ui/lydspiller';
 import { visStart, type StartBane } from './ui/start';
 import { tegnForhaand } from './render/forhaand';
 import { bygBillede } from './ui/billeder';
@@ -270,6 +271,8 @@ declare global {
       flyt: (id: number, kol: number, raek: number) => void;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
       gemNu: () => void;
+      /** De sidste lyde og ord (`tale:<ord>`), der er spillet, nyeste sidst. */
+      lyde: () => string[];
       grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[]; webgl: boolean };
     };
   }
@@ -327,6 +330,7 @@ window.aos = {
   flyt: (id, kol, raek) => spil?.v.flyt([id], kol, raek),
   // Til browsertestene: gem spillet med det samme (ellers hvert 15. sekund).
   gemNu,
+  lyde: () => [...lydspiller.log],
   grafik: () => {
     const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
     const ark = navne.map((navn) => {

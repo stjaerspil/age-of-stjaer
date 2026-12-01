@@ -10,6 +10,7 @@ const havn: BygningsData = {
   kanBygges: true,
   vedVand: true,
   kunHold: 'spiller',
+  lyd: 'plask',
   evner: { laver: { figurer: ['hangarskib'] } },
 };
 export default havn;

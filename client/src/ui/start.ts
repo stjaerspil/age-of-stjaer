@@ -64,6 +64,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
         return;
       }
       lyd.tryk();
+      lyd.sig(b.banetype);
       // Et tryk på det valgte kort starter det (så små fingre ikke skal finde SPIL-knappen).
       if (valgt === b.navn) return h.spil(b.navn, svaerhed);
       valgt = b.navn;
@@ -76,6 +77,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
   const svaer = SVAERHEDER.map((s) =>
     knap('start-svaer', `svaerhed-${s}`, [stjerneRaekke(stjernerFor(s), stjernerFor(s), 'start-svaer-stjerner')], () => {
       lyd.tryk();
+      lyd.sig(s);
       svaerhed = s;
       h.svaerhed(s);
       opdater();
@@ -89,6 +91,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
   });
   const fortsaet = knap('start-fortsaet', 'fortsaet-gemt', [billede(bygBillede('borg'), 'start-fortsaet-borg'), billede(ikon('play'))], () => {
     lyd.tryk();
+    lyd.sig('fortsaet');
     h.fortsaet();
   });
   fortsaet.hidden = !d.gemt;
@@ -99,6 +102,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
     side.append(
       knap('start-sidekort', `bane-${navn}`, [billede(ikon('sandkasse'))], () => {
         lyd.tryk();
+        lyd.sig('sandkasse');
         h.spil(navn, svaerhed);
       }),
     );

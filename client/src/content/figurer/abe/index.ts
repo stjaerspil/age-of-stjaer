@@ -8,6 +8,7 @@ const abe: FigurData = {
   pris: { trae: 30, guld: 70 },
   traeningstid: 9,
   syn: 7,
+  lyd: 'pip',
   evner: { klatrer: {}, skyder: { skade: 10, raekkevidde: 4.5, pause: 1.2, modBygning: 0.5 } },
 };
 export default abe;
