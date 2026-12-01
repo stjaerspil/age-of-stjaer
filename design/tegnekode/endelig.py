@@ -433,6 +433,8 @@ def main():
     endelig_smaadyr.tegn(skriv)
     import endelig_bier
     endelig_bier.tegn(skriv)
+    import endelig_udkig
+    endelig_udkig.tegn(skriv)
 
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"

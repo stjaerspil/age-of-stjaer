@@ -98,6 +98,8 @@ export type Haendelse =
   | { t: 'slag'; fra: number; til: number }
   | { t: 'heler'; fra: number; til: number }
   | { t: 'klap'; fra: number; til: number }
+  /** Udkigstårnets klokke ringer: en fjende (maal) nærmer sig. */
+  | { t: 'klokke'; id: number; maal: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
   | { t: 'tomt'; kol: number; raek: number }
   | { t: 'boelge'; hold: Hold; nr: number }

@@ -400,6 +400,34 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6l: udkigstårnet ringer med klokken og kalder ridderen', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/udkigstaarn/udkigstaarn'));
+      await page.evaluate(() => window.aos.zoom(2));
+      // ridderen kan ikke selv se trolden, men tårnet kan; alt i ét kald, så CI ikke når at køre videre imens
+      const s = await page.evaluate(([k, r]) => {
+        const taarn = window.aos.saet('udkigstaarn', 0, k + 5, r + 1);
+        const ridder = window.aos.skab('ridder', 0, k + 3, r + 1);
+        const trold = window.aos.skab('trold', 1, k + 12, r + 1);
+        window.aos.spol(0.2);
+        const f = window.aos.spil().figurer;
+        return { taarn, ridder: f.find((x) => x.id === ridder), trold: f.find((x) => x.id === trold) };
+      }, [k, r]);
+      assert.ok(s.taarn !== null && s.ridder && s.trold, 'kunne sættes');
+      assert.equal(s.ridder.ordre, 'angrib', 'ridderen blev ikke kaldt');
+      // klokken svinger over tårnet i to sekunder af spillets tid
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6l-udkigstaarn-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
