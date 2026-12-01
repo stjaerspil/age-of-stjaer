@@ -50,6 +50,8 @@ export interface FigurData {
   traeningstid: number;
   /** Hvor mange tern væk den ser fjender. Standard 6. */
   syn?: number;
+  /** Hvor meget større end en almindelig figur den er tegnet, så den kan rammes med fingeren overalt. Standard 1. */
+  stoerrelse?: number;
   evner: Evner;
 }
 

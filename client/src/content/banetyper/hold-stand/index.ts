@@ -10,7 +10,7 @@ export const HOLD_STAND_PLAN: Record<Svaerhed, { foerste: number; mellemrum: num
   svaer: { foerste: 60, mellemrum: 45, stoerrelse: (nr) => 2 * nr + 2, store: 3 },
 };
 export const STANDARD_BOELGER = 5;
-/** Bossen (kæmpetrolden) kommer kun med den sidste bølge på baner med mindst så mange bølger. */
+/** Bossen (kæmpetrolden) kommer kun med den sidste bølge på baner med mindst så mange bølger, og ikke på "let". */
 export const BOSS_FRA_BOELGER = 3;
 
 interface Tilstand {
@@ -57,7 +57,7 @@ const holdStand: Banetype = {
           if (f) nye.push(f);
         }
         // den sidste bølge får bossen med fra den første port, der har en
-        const bossPort = t.nr === t.boelger && t.boelger >= BOSS_FRA_BOELGER ? porte.find((b) => v.egenskaber(b).boss) : undefined;
+        const bossPort = t.nr === t.boelger && t.boelger >= BOSS_FRA_BOELGER && v.t.svaerhed !== 'let' ? porte.find((b) => v.egenskaber(b).boss) : undefined;
         const boss = bossPort && v.skabVed(v.egenskaber(bossPort).boss!, bossPort.hold, bossPort);
         if (boss) nye.push(boss);
         sendAngreb(v, nye);

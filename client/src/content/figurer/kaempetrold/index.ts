@@ -8,6 +8,8 @@ const kaempetrold: FigurData = {
   pris: { trae: 0, guld: 0 },
   traeningstid: 30,
   syn: 7,
-  evner: { slaar: { skade: 40, pause: 1.8, modBygning: 3 } },
+  // tegnet halvanden gang så stor, med krone; trykfeltet går helt op til kronen
+  stoerrelse: 1.7,
+  evner: { slaar: { skade: 40, pause: 1.8, modBygning: 1.5 } },
 };
 export default kaempetrold;

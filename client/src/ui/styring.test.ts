@@ -44,6 +44,18 @@ describe('Styring: tryk på kortet', () => {
     expect(s.valgt, 'fjenden bliver ikke valgt').toEqual([r.id]);
   });
 
+  it('tryk på kæmpetroldens hoved eller krone angriber den', () => {
+    const { v, s } = spil();
+    const r = v.skab('ridder', 0, 8, 8)!;
+    const k = v.skab('kaempetrold', 1, 14, 14)!;
+    s.tryk(...krop(r));
+    const p = fodpunkt(k);
+    // hovedet sidder ca. 85 og kronen ca. 105 punkter over fødderne
+    expect(s.tryk(p.x, p.y - 85)).toMatchObject({ t: 'angrib', id: k.id });
+    s.tryk(...krop(r));
+    expect(s.tryk(p.x + 5, p.y - 105)).toMatchObject({ t: 'angrib', id: k.id });
+  });
+
   it('en fjende kan ikke vælges, og uden soldater sker der intet', () => {
     const { v, s } = spil();
     const f = v.skab('trold', 1, 12, 12)!;

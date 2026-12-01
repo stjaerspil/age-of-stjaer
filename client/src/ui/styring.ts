@@ -94,8 +94,10 @@ export class Styring {
     for (const f of this.v.figurer) {
       if (f.liv <= 0) continue;
       const p = fodpunkt(f);
-      if (Math.abs(wx - p.x) > FIGUR_BREDDE || wy < p.y - FIGUR_TOP || wy > p.y + FIGUR_BUND) continue;
-      const d = Math.hypot(wx - p.x, wy - (p.y - FIGUR_TOP / 2));
+      // store figurer (kæmpetrolden) kan rammes på hele kroppen, også hovedet
+      const k = this.v.katalog.figurer.get(f.navn)?.stoerrelse ?? 1;
+      if (Math.abs(wx - p.x) > FIGUR_BREDDE * k || wy < p.y - FIGUR_TOP * k || wy > p.y + FIGUR_BUND) continue;
+      const d = Math.hypot(wx - p.x, wy - (p.y - (FIGUR_TOP * k) / 2)) / k;
       if (d < bd) {
         bd = d;
         bedst = f;
