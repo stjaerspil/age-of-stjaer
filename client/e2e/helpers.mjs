@@ -23,6 +23,9 @@ export async function launch() {
  */
 export async function open(browser, size, sti = '/?kort=proeve') {
   const context = await browser.newContext(SIZES[size]);
+  // Portalen svarer ikke på en lokal adresse. Afvis kaldene med det samme, så siden ikke venter på dem (load-hændelsen
+  // venter på portalens script), og testene ikke afhænger af, om portalen kan nås fra CI.
+  await context.route(/^https:\/\/([a-z0-9-]+\.)?stjaerspillet\.dk\//, (r) => r.abort());
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

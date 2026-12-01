@@ -100,14 +100,16 @@ export class KortScene extends Phaser.Scene {
     // Landskabets egne tegninger (fx "landskaber/skoven/fyr") bruges før den gamle grafik med samme navn.
     this.landskab = (this.registry.get('landskab') as string | undefined) ?? 'skoven';
     this.rammer.clear();
-    // Billedarket er det samme for alle baner: det tegnes og lægges på grafikkortet kun første gang.
+    // Billedarkene er de samme for alle baner: de tegnes og lægges på grafikkortet kun første gang.
     if (!this.textures.exists('ark')) {
-      const { canvas, rammer } = tegnBilledark(
+      const { ark, rammer } = tegnBilledark(
         (this.registry.get('billeder') as Billede[] | undefined) ?? [],
         (this.registry.get('landskaber') as string[] | undefined) ?? [],
       );
-      const tekstur = this.textures.addCanvas('ark', canvas)!;
-      for (const r of rammer) tekstur.add(r.navn, 0, r.x, r.y, r.w, r.h);
+      for (const a of ark) {
+        const tekstur = this.textures.addCanvas(a.navn, a.canvas)!;
+        for (const r of rammer) if (r.ark === a.navn) tekstur.add(r.navn, 0, r.x, r.y, r.w, r.h);
+      }
     }
     for (const [navn, r] of RAMMER) this.rammer.set(navn, r);
 
