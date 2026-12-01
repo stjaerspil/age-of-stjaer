@@ -5,10 +5,11 @@ import { join } from 'node:path';
 /** Adressen på en kørende vært (docker run -p 8080:8080 ...). */
 export const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:8080';
 
-/** iPad i liggende format (først) og en telefon. Touch er slået til begge steder. */
+/** iPad i liggende format (først) og en telefon med touch, og en PC med mus. */
 export const SIZES = {
   ipad: { ...devices['iPad (gen 7) landscape'] },
   telefon: { ...devices['iPhone 13 landscape'] },
+  pc: { ...devices['Desktop Chrome'] },
 };
 
 export async function launch() {
@@ -43,4 +44,36 @@ export async function screenshot(page, name) {
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: join(dir, `${name}.png`) });
+}
+
+/**
+ * Rigtige berøringer med flere fingre gennem Chrome DevTools (Playwright kan selv kun lave et enkelt tryk).
+ * Punkter er i CSS-pixel på siden.
+ */
+export async function fingre(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, punkter) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkter.map(([x, y], id) => ({ x, y, id })) });
+  return {
+    /** Bevæg fingrene fra `fra` til `til` i `skridt` små ryk, som en rigtig finger (ca. 60 billeder i sekundet). */
+    async bevaeg(fra, til, skridt = 12) {
+      await send('touchStart', fra);
+      for (let i = 1; i <= skridt; i++) {
+        const t = i / skridt;
+        await send('touchMove', fra.map(([x, y], k) => [x + (til[k][0] - x) * t, y + (til[k][1] - y) * t]));
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(150); // hold stille, så kortet ikke glider videre
+      await send('touchEnd', []);
+    },
+    async tryk(x, y) {
+      await send('touchStart', [[x, y]]);
+      await page.waitForTimeout(40);
+      await send('touchEnd', []);
+    },
+  };
+}
+
+export async function status(page) {
+  return page.evaluate(() => window.aos.status());
 }

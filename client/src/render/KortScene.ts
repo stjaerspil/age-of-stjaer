@@ -1,0 +1,327 @@
+import Phaser from 'phaser';
+import { lavProevekort, tilfaeldig, type Kort, type Terraen } from '../core/kort';
+import { mapCorners, screenToTile, tileToScreen, TILE_H, TILE_W } from './iso';
+import { Gester, Kamera } from './kamera';
+import { SKALA, tegnBilledark, type Ramme } from './tegninger';
+
+/** Kortet deles i bidder på 16 x 16 tern. Kun de bidder, der kan ses, tegnes. */
+const BID = 16;
+/** Zoom i skærmpunkter: ved 1 er et tern 64 x 32 punkter, som i designet. */
+export const MIN_ZOOM = 0.2;
+export const MAX_ZOOM = 2;
+export const START_ZOOM = 1;
+/** Hvor langt en finger må flytte sig (skærmpunkter) og stadig tælle som et tryk. */
+const SLAEK = 10;
+/** Det højeste, en tegning rager op over sit tern (træer og bjerge). */
+const OVERHOEJDE = 90;
+
+interface Bid {
+  jord: Phaser.GameObjects.Blitter;
+  pynt: Phaser.GameObjects.Blitter;
+  venstre: number;
+  top: number;
+  hoejre: number;
+  bund: number;
+}
+
+/** Det, scenen fortæller omverdenen (main.ts og browsertestene). */
+export interface KortStatus {
+  x: number;
+  y: number;
+  zoom: number;
+  synligeBidder: number;
+  bidder: number;
+  fingre: number;
+  heleKortet: boolean;
+  minZoom: number;
+}
+
+/**
+ * Kameraet (Kamera) regner i designets pixel, hvor et tern er 64 x 32. Phasers verden er SKALA gange større,
+ * fordi billedarket er tegnet i dobbelt opløsning, og Blitters ikke kan skaleres ned.
+ *
+ * Fase 2: et stort isometrisk kort (96 x 96 tern) med træk, knib og musehjul.
+ * Kortet tegnes med Blitters (mange små billeder fra ét billedark), delt i bidder, så kun det synlige tegnes.
+ */
+export class KortScene extends Phaser.Scene {
+  kort!: Kort;
+  kamera!: Kamera;
+  private gester!: Gester;
+  private dpr = 1;
+  private bidder: Bid[] = [];
+  private rammer = new Map<string, Ramme>();
+  private markoer?: Phaser.GameObjects.Image;
+
+  constructor() {
+    super('kort');
+  }
+
+  create(): void {
+    this.dpr = (this.registry.get('dpr') as number | undefined) ?? 1;
+    this.kort = lavProevekort();
+
+    const { canvas, rammer } = tegnBilledark();
+    if (this.textures.exists('ark')) this.textures.remove('ark');
+    const tekstur = this.textures.addCanvas('ark', canvas)!;
+    for (const r of rammer) {
+      tekstur.add(r.navn, 0, r.x, r.y, r.w, r.h);
+      this.rammer.set(r.navn, r);
+    }
+
+    this.tegnKant();
+    this.byggBidder();
+
+    this.markoer = this.add.image(0, 0, 'ark', 'markoer').setVisible(false);
+    const m = this.rammer.get('markoer')!;
+    this.markoer.setOrigin(m.ax / m.w, m.ay / m.h);
+
+    this.kamera = new Kamera({
+      kortStoerrelse: this.kort.stoerrelse,
+      minZoom: MIN_ZOOM * this.dpr,
+      maxZoom: MAX_ZOOM * this.dpr,
+      zoom: START_ZOOM * this.dpr,
+    });
+    this.gester = new Gester(this.kamera, SLAEK * this.dpr);
+    this.kamera.visning(this.scale.width, this.scale.height);
+    this.opdaterZoomGraenser();
+    this.scale.on(Phaser.Scale.Events.RESIZE, (size: Phaser.Structs.Size) => {
+      this.cameras.main.setSize(size.width, size.height);
+      this.kamera.visning(size.width, size.height);
+      this.opdaterZoomGraenser();
+    });
+
+    this.lytTilFingre();
+    this.opdaterKamera();
+    this.game.events.emit('aos-ready');
+  }
+
+  override update(_tid: number, delta: number): void {
+    this.kamera.opdater(delta / 1000);
+    this.opdaterKamera();
+  }
+
+  /** Kameraets tilstand i skærmpunkter (uden retina-faktoren), til tests og fejlfinding. */
+  status(): KortStatus {
+    return {
+      x: this.kamera.x,
+      y: this.kamera.y,
+      zoom: this.kamera.zoom / this.dpr,
+      synligeBidder: this.bidder.filter((b) => b.jord.visible).length,
+      bidder: this.bidder.length,
+      fingre: this.gester.antalFingre,
+      heleKortet: this.heleKortetSynligt(),
+      minZoom: this.kamera.minZoom / this.dpr,
+    };
+  }
+
+  /** Sæt zoom (i skærmpunkter) omkring skærmens midte. Bruges af browsertestene. */
+  saetZoom(z: number): void {
+    this.kamera.zoomOmkring(this.kamera.bredde / 2, this.kamera.hoejde / 2, (z * this.dpr) / this.kamera.zoom);
+  }
+
+  /**
+   * Fingre og mus læses direkte fra lærredet med pointer-hændelser, ikke gennem Phaser:
+   * med "pointer capture" følger kortet fingeren, også når den glider ud over topbjælken,
+   * og en finger, som iPad tager fra os (systemgestus, håndflade), kommer som "pointercancel".
+   */
+  private lytTilFingre(): void {
+    const canvas = this.game.canvas;
+    const punkt = (e: PointerEvent | WheelEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) * canvas.width) / r.width, y: ((e.clientY - r.top) * canvas.height) / r.height };
+    };
+    const ned = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return; // kun venstre musetast
+      canvas.setPointerCapture?.(e.pointerId);
+      const p = punkt(e);
+      this.gester.ned(e.pointerId, p.x, p.y, e.timeStamp);
+    };
+    const flyt = (e: PointerEvent) => {
+      const p = punkt(e);
+      this.gester.flyt(e.pointerId, p.x, p.y, e.timeStamp);
+    };
+    const op = (e: PointerEvent) => {
+      const p = punkt(e);
+      const slut = this.gester.op(e.pointerId, p.x, p.y, e.timeStamp);
+      if (slut) this.tryk(slut.tryk.x, slut.tryk.y);
+    };
+    const annuller = (e: PointerEvent) => this.gester.annuller(e.pointerId);
+    const hjul = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = punkt(e);
+      const linje = e.deltaMode === 1 ? 32 : 1;
+      this.gester.hjul(p.x, p.y, e.deltaY * linje);
+    };
+    canvas.addEventListener('pointerdown', ned);
+    canvas.addEventListener('pointermove', flyt);
+    canvas.addEventListener('pointerup', op);
+    canvas.addEventListener('pointercancel', annuller);
+    canvas.addEventListener('lostpointercapture', annuller);
+    canvas.addEventListener('wheel', hjul, { passive: false });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      canvas.removeEventListener('pointerdown', ned);
+      canvas.removeEventListener('pointermove', flyt);
+      canvas.removeEventListener('pointerup', op);
+      canvas.removeEventListener('pointercancel', annuller);
+      canvas.removeEventListener('lostpointercapture', annuller);
+      canvas.removeEventListener('wheel', hjul);
+    });
+  }
+
+  /** Man kan altid zoome så langt ud, at hele kortet kan ses, men aldrig længere ud end MIN_ZOOM, hvis det er nok. */
+  private opdaterZoomGraenser(): void {
+    const { left, right, top, bottom } = mapCorners(this.kort.stoerrelse);
+    const passer = Math.min(this.kamera.bredde / (right.x - left.x), this.kamera.hoejde / (bottom.y + 20 - top.y)) * 0.95;
+    this.kamera.graenser(Math.min(MIN_ZOOM * this.dpr, passer), MAX_ZOOM * this.dpr);
+  }
+
+  /** Kan hele kortet ses lige nu? */
+  private heleKortetSynligt(): boolean {
+    const { left, right, top, bottom } = mapCorners(this.kort.stoerrelse);
+    const u = this.kamera.udsnit();
+    return left.x >= u.venstre && right.x <= u.hoejre && top.y >= u.top && bottom.y <= u.bund;
+  }
+
+  /** Et tryk på kortet markerer ternet. I fase 4 bliver det til at vælge og sende figurer. */
+  private tryk(sx: number, sy: number): void {
+    const w = this.kamera.tilVerden(sx, sy);
+    const t = screenToTile(w.x, w.y);
+    if (!this.kort.indenfor(t.col, t.row)) {
+      this.markoer?.setVisible(false);
+      return;
+    }
+    const p = tileToScreen(t.col, t.row);
+    this.markoer?.setPosition(p.x * SKALA, p.y * SKALA).setVisible(true);
+    this.game.events.emit('aos-tern', t.col, t.row, this.kort.hent(t.col, t.row));
+  }
+
+  private opdaterKamera(): void {
+    const cam = this.cameras.main;
+    cam.setZoom(this.kamera.zoom / SKALA);
+    cam.centerOn(this.kamera.x * SKALA, this.kamera.y * SKALA);
+    const u = this.kamera.udsnit();
+    for (const b of this.bidder) {
+      const synlig = b.hoejre >= u.venstre && b.venstre <= u.hoejre && b.bund >= u.top && b.top <= u.bund;
+      if (b.jord.visible !== synlig) {
+        b.jord.setVisible(synlig);
+        b.pynt.setVisible(synlig);
+      }
+    }
+  }
+
+  /** Spillepladens kant under kortet, som i designet. */
+  private tegnKant(): void {
+    const { right, bottom, left } = mapCorners(this.kort.stoerrelse);
+    const dyb = 20;
+    const strimmel = 7;
+    // Blitters kan ikke skaleres, så Phasers verden er i billedarkets opløsning: alle tal ganges med SKALA.
+    const g = this.add.graphics().setScale(SKALA);
+    type P = { x: number; y: number };
+    const polygon = (punkter: P[], luk: boolean) => {
+      g.beginPath();
+      g.moveTo(punkter[0].x, punkter[0].y);
+      for (const p of punkter.slice(1)) g.lineTo(p.x, p.y);
+      if (luk) g.closePath();
+    };
+    const flade = (a: P, b: P, d: number, farve: number) => {
+      g.fillStyle(farve, 1);
+      polygon([a, b, { x: b.x, y: b.y + d }, { x: a.x, y: a.y + d }], true);
+      g.fillPath();
+    };
+    flade(left, bottom, dyb, 0x9b6a3c);
+    flade(bottom, right, dyb, 0x7a4f2a);
+    flade(left, bottom, strimmel, 0x84c853);
+    flade(bottom, right, strimmel, 0x6fae45);
+    g.lineStyle(2.5, 0x2b2420, 1);
+    polygon([left, { x: left.x, y: left.y + dyb }, { x: bottom.x, y: bottom.y + dyb }, { x: right.x, y: right.y + dyb }, right], false);
+    g.strokePath();
+  }
+
+  private byggBidder(): void {
+    const n = this.kort.stoerrelse;
+    const antal = Math.ceil(n / BID);
+    const rnd = tilfaeldig(11);
+    const jordLag: Phaser.GameObjects.Blitter[] = [];
+    const pyntLag: { b: Bid; dybde: number }[] = [];
+    for (let br = 0; br < antal; br++) {
+      for (let bk = 0; bk < antal; bk++) {
+        const jord = this.add.blitter(0, 0, 'ark');
+        const pynt = this.add.blitter(0, 0, 'ark');
+        const k0 = bk * BID;
+        const r0 = br * BID;
+        const k1 = Math.min(n, k0 + BID) - 1;
+        const r1 = Math.min(n, r0 + BID) - 1;
+        for (let r = r0; r <= r1; r++) {
+          for (let k = k0; k <= k1; k++) {
+            const t = this.kort.hent(k, r);
+            this.saet(jord, `jord-${t}-${(k + r) % 2}`, k, r);
+            this.pynt(pynt, t, k, r, rnd);
+          }
+        }
+        const b: Bid = {
+          jord,
+          pynt,
+          venstre: tileToScreen(k0, r1).x - TILE_W,
+          hoejre: tileToScreen(k1, r0).x + TILE_W,
+          top: tileToScreen(k0, r0).y - TILE_H - OVERHOEJDE,
+          bund: tileToScreen(k1, r1).y + TILE_H,
+        };
+        this.bidder.push(b);
+        jordLag.push(jord);
+        pyntLag.push({ b, dybde: bk + br });
+      }
+    }
+    // Al jord nederst, så pynten (træer, bjerge) bagfra og frem, så det forreste står foran.
+    for (const j of jordLag) this.children.bringToTop(j);
+    pyntLag.sort((a, b) => a.dybde - b.dybde);
+    for (const p of pyntLag) this.children.bringToTop(p.b.pynt);
+  }
+
+  private saet(lag: Phaser.GameObjects.Blitter, navn: string, kol: number, raek: number, dx = 0, dy = 0): void {
+    const f = this.rammer.get(navn)!;
+    const p = tileToScreen(kol, raek);
+    lag.create((p.x + dx) * SKALA - f.ax, (p.y + dy) * SKALA - f.ay, navn);
+  }
+
+  private vaad(kol: number, raek: number): boolean {
+    if (!this.kort.indenfor(kol, raek)) return true; // ingen kystlinje mod kortets kant
+    const t = this.kort.hent(kol, raek);
+    return t === 'vand' || t === 'vadested';
+  }
+
+  /** Træer, blomster, bølger og kystlinjer på et tern. Tilfældigt, men det samme hver gang. */
+  private pynt(lag: Phaser.GameObjects.Blitter, t: Terraen, k: number, r: number, rnd: () => number): void {
+    const u = (a: number) => (rnd() * 2 - 1) * a;
+    switch (t) {
+      case 'skov':
+        if (rnd() < 0.45) this.saet(lag, 'fyr', k, r, u(6), 6 + u(3));
+        else this.saet(lag, `trae-${[0, 0, 1, 2][Math.floor(rnd() * 4)]}`, k, r, u(6), 6 + u(3));
+        break;
+      case 'graes': {
+        const x = rnd();
+        if (x < 0.05) this.saet(lag, rnd() < 0.5 ? 'busk' : 'busk-baer', k, r, u(10), 4);
+        else if (x < 0.15) this.saet(lag, `blomst-${Math.floor(rnd() * 4)}`, k, r, u(14), u(4));
+        break;
+      }
+      case 'bjerg':
+        // Ikke en top på hvert tern, ellers ligner bjerget en savklinge.
+        if ((k + r) % 2 === 0 || rnd() < 0.3) this.saet(lag, 'bjerg', k, r, u(4), 8);
+        break;
+      case 'guld':
+        this.saet(lag, 'guld', k, r, 0, 6);
+        break;
+      case 'lava':
+        if ((k * 5 + r) % 3 === 0) this.saet(lag, 'lava-boble', k, r);
+        break;
+      case 'vand':
+      case 'vadested':
+        if (!this.vaad(k, r - 1)) this.saet(lag, 'kyst-n', k, r);
+        if (!this.vaad(k + 1, r)) this.saet(lag, 'kyst-o', k, r);
+        if (!this.vaad(k, r + 1)) this.saet(lag, 'kyst-s', k, r);
+        if (!this.vaad(k - 1, r)) this.saet(lag, 'kyst-v', k, r);
+        if (t === 'vadested') this.saet(lag, 'sten', k, r);
+        else if ((k * 7 + r * 3) % 4 === 0) this.saet(lag, 'boelge', k, r);
+        break;
+    }
+  }
+}
