@@ -212,7 +212,13 @@ export class SpilLag {
       const r = b.raek + dr;
       return this.v.kort.indenfor(k, r) && this.v.bygningPaa(k, r)?.navn === b.navn;
     };
-    return bygningsFil(b.navn, b.hold !== SPILLER, !!d?.traekkes, nabo, (f) => RAMMER.has(`bygninger/${b.navn}/${f}`));
+    const findes = (f: string) => RAMMER.has(`bygninger/${b.navn}/${f}`);
+    // En åben port eller vindebro vender samme vej som muren (voldgraven), den sidder i.
+    if (this.v.erAaben(b)) {
+      const fil = `${b.navn}-aaben-${nabo(0, -1) || nabo(0, 1) ? (nabo(-1, 0) || nabo(1, 0) ? 'x' : 'y') : 'x'}`;
+      if (findes(fil)) return fil;
+    }
+    return bygningsFil(b.navn, b.hold !== SPILLER, !!d?.traekkes, nabo, findes);
   }
 
   private tegnBygning(b: Bygning, valgt: boolean): void {

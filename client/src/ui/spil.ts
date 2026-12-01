@@ -10,6 +10,7 @@ import type { KortScene } from '../render/KortScene';
 import { tileToScreen, TILE_H } from '../render/iso';
 import { SpilLag } from '../render/SpilLag';
 import { Hud, visPause, visSlut, type HudData } from './hud';
+import { bygBillede, tegning } from './billeder';
 import { Styring, type TrykSvar } from './styring';
 import type { Tern } from '../core/sti';
 import type { Tegner } from '../render/KortScene';
@@ -86,6 +87,11 @@ export class Spil {
       traen: (navn) => this.traen(navn),
       handel: (fra) => {
         if (this.v.handel(SPILLER, fra)) window.StjaerLyd?.tryk();
+        else window.StjaerLyd?.forkert();
+      },
+      port: () => {
+        const b = this.styring.bygning();
+        if (b && this.v.skiftPort(b.id)) window.StjaerLyd?.plop();
         else window.StjaerLyd?.forkert();
       },
       fravaelg: () => (this.styring.valgtBygning = null),
@@ -364,6 +370,7 @@ export class Spil {
               return { navn, pris: d.pris, kanBetale: v.kanBetale(SPILLER, d.pris), iKoe: b.koe.filter((k) => k.figur === navn).length };
             }),
             marked: markedData(v, b),
+            port: portData(v, b),
           }
         : null,
       pause: this.pause,
@@ -411,6 +418,13 @@ export class Spil {
     this.hud.luk();
     this.lag.luk();
   }
+}
+
+/** Kan den valgte bygning laves om til en port eller bro? Knappen viser det, den bliver til. */
+function portData(v: Verden, b: Bygning): NonNullable<HudData['bygning']>['port'] {
+  if (!v.kanSkiftePort(b)) return undefined;
+  const fil = v.erAaben(b) ? b.navn : `${b.navn}-aaben-x`;
+  return { billede: tegning('bygninger', b.navn, fil) ?? bygBillede(b.navn) };
 }
 
 /** Markedets byttekurs, hvis den valgte bygning er spillerens marked, og om der er nok at give. */

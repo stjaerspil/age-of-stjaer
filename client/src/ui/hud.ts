@@ -104,6 +104,8 @@ export interface HudData {
     faerdig: boolean;
     /** Et marked: giv så meget for at få så meget, og om der er nok træ eller guld at give. */
     marked?: { give: number; faa: number; kan: Record<'trae' | 'guld', boolean> };
+    /** En mur eller voldgrav, der kan laves om: billedet af det, den bliver til (port, bro eller lukket igen). */
+    port?: { billede: string };
   } | null;
   pause: boolean;
   fart: number;
@@ -123,6 +125,8 @@ export interface HudHandlinger {
   traen(figur: string): void;
   /** Byt på markedet: giv træ og få guld, eller omvendt. */
   handel(fra: 'trae' | 'guld'): void;
+  /** Lav muren om til en port (voldgraven til en bro), eller tilbage igen. */
+  port(): void;
   fravaelg(): void;
   aabnByg(): void;
   lukByg(): void;
@@ -294,7 +298,7 @@ export class Hud {
       k.classList.toggle('on', d.byg.valgt === x.navn);
     });
     // Knapperne laves kun, når en anden bygning vælges, så et tryk ikke går tabt, mens tallene skifter.
-    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}:${b.marked ? 'marked' : ''}` : '';
+    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}:${b.marked ? 'marked' : ''}:${b.port?.billede ?? ''}` : '';
     if (laverNoegle !== this.laverNoegle) {
       this.laverNoegle = laverNoegle;
       this.laver.replaceChildren(
@@ -303,6 +307,7 @@ export class Hud {
           return k;
         }),
         ...(b?.marked ? (['trae', 'guld'] as const).map((fra) => handelKnap(fra, b.marked!.give, b.marked!.faa, () => this.h.handel(fra))) : []),
+        ...(b?.port ? [knap('bt', 'port', [el('span', 'pic-boks', billede(b.port.billede, 'byg'))], () => this.h.port())] : []),
       );
     }
     if (b) {

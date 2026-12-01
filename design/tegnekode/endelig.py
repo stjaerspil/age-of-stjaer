@@ -443,6 +443,8 @@ def main():
     endelig_trampolin.tegn(skriv)
     import endelig_jordhaj
     endelig_jordhaj.tegn(skriv)
+    import endelig_port
+    endelig_port.tegn(skriv)
 
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"

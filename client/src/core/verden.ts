@@ -117,6 +117,8 @@ export type Haendelse =
   | { t: 'hop'; id: number; trampolin: number }
   /** Ørnen (id) griber en fjende (maal) og flyver væk med den. */
   | { t: 'greb'; id: number; maal: number }
+  /** En port eller vindebro (id) er åbnet eller lukket. */
+  | { t: 'port'; id: number; aaben: boolean }
   /** Ørnen slipper fjenden (maal), som falder ned. */
   | { t: 'slip'; id: number; maal: number }
   | { t: 'aflever'; hold: Hold; ressource: Ressource; maengde: number }
@@ -668,6 +670,56 @@ export class Verden {
     for (const { evne, tal } of e.medTrin) evne.trin!(this, b, tal, dt);
   }
 
+  /** Er bygningen en åben port eller vindebro? */
+  erAaben(b: Ting): boolean {
+    return b.slags === 'bygning' && b.ur.aaben === 1;
+  }
+
+  /** Kan bygningen laves om til en port (eller tilbage igen) af holdet? */
+  kanSkiftePort(b: Ting, hold: Hold = SPILLER): boolean {
+    return b.slags === 'bygning' && b.hold === hold && b.faerdig && b.liv > 0 && !!this.egenskaber(b).port;
+  }
+
+  /**
+   * Lav en mur om til en port, eller en voldgrav til en vindebro, eller tilbage igen. Lukkes den, mens nogen går
+   * igennem, kommer de ud på det nærmeste frie tern.
+   */
+  skiftPort(id: number, hold: Hold = SPILLER): boolean {
+    const b = this.indeks.get(id);
+    if (!b || b.slags !== 'bygning' || !this.kanSkiftePort(b, hold)) return false;
+    if (this.erAaben(b)) delete b.ur.aaben;
+    else b.ur.aaben = 1;
+    if (!this.erAaben(b)) {
+      for (const f of this.t.figurer) {
+        const bv = this.egenskaber(f).bevaegelse;
+        if (f.liv <= 0 || bv.flyver || bv.klatrer || this.bygningPaa(Math.floor(f.x), Math.floor(f.y)) !== b) continue;
+        const fri = this.naermesteFri(f, Math.floor(f.x), Math.floor(f.y));
+        if (fri) [f.x, f.y] = [fri[0] + 0.5, fri[1] + 0.5];
+        f.sti = [];
+        f.stiUr = 0;
+      }
+    }
+    for (const f of this.t.figurer) {
+      if (f.liv <= 0) continue;
+      f.sti = [];
+      f.stiUr = 0;
+    }
+    this.haendelse({ t: 'port', id: b.id, aaben: this.erAaben(b) });
+    return true;
+  }
+
+  /** Står figuren inde i en bygning, den går igennem (en åben port, eller en klatrer på en mur)? Så skal den videre. */
+  private iGennemgang(f: Figur, e: Egenskaber): boolean {
+    if (e.bevaegelse.flyver) return false;
+    const b = this.bygningPaa(Math.floor(f.x), Math.floor(f.y));
+    return !!b && this.gennemgang(f, e, b);
+  }
+
+  /** Kan figuren gå gennem bygningen? Egne åbne porte og vindebroer, og en klatrer over alt. */
+  private gennemgang(f: Figur, e: Egenskaber, b: Bygning): boolean {
+    return !!e.bevaegelse.klatrer || (b.hold === f.hold && this.erAaben(b));
+  }
+
   /** Hænger figuren i ørnens kløer? */
   holdtAf(f: Figur): boolean {
     return f.ur.holdtAf !== undefined;
@@ -836,7 +888,7 @@ export class Verden {
     }
     const fri = this.kanBetraede(f, o.kol, o.raek);
     const ramt = (k: number, r: number) => Math.max(Math.abs(k - o.kol), Math.abs(r - o.raek)) <= (fri ? 0 : 1);
-    if (f.sti.length === 0 && ramt(Math.floor(f.x), Math.floor(f.y))) {
+    if (f.sti.length === 0 && ramt(Math.floor(f.x), Math.floor(f.y)) && !this.iGennemgang(f, e)) {
       this.centrer(f, dt);
       if (Math.abs(f.x - Math.floor(f.x) - 0.5) < 0.01 && Math.abs(f.y - Math.floor(f.y) - 0.5) < 0.01) f.ordre = { t: 'hvil' };
       return;
@@ -869,9 +921,8 @@ export class Verden {
       }
     }
     const raekkevidde = a.raekkevidde + (m.slags === 'figur' ? 0.5 : 0);
-    // En klatrer oppe på en mur klatrer ned, før den slås eller skyder.
-    const paaMur = e.bevaegelse.klatrer && !!this.bygningPaa(Math.floor(f.x), Math.floor(f.y));
-    if (this.afstand(f, m) <= raekkevidde && !paaMur) {
+    // En klatrer oppe på en mur klatrer ned, og ingen står i en port og slås eller skyder.
+    if (this.afstand(f, m) <= raekkevidde && !this.iGennemgang(f, e)) {
       f.sti = [];
       if (f.pause <= 0 && e.loefter && m.slags === 'figur' && f.ur.baerer === undefined && this.kanLoeftes(m)) {
         f.pause = a.pause;
@@ -1191,9 +1242,8 @@ export class Verden {
     if (e.bevaegelse.flyver) return () => 1;
     return (k, r) => {
       if (!TERRAEN_REGLER[this.kort.hent(k, r)].gaa) return Infinity;
-      if (e.bevaegelse.klatrer) return 1;
       const b = this.bygningPaa(k, r);
-      if (!b) return 1;
+      if (!b || this.gennemgang(f, e, b)) return 1;
       return gennem && fjendtlige(f.hold, b.hold) && b.maksLiv > 0 ? GENNEM_PRIS : Infinity;
     };
   }
@@ -1203,8 +1253,11 @@ export class Verden {
    * (kun med gennem), og som skal væltes først.
    */
   private gaaMod(f: Figur, e: Egenskaber, dt: number, maal: (k: number, r: number) => boolean, mx: number, my: number, gennem: boolean, raekkevidde = 0, maksSoeg?: number): 'gaar' | 'umulig' | Bygning {
-    // En klatrer må gå hen over mure og huse, men skal ende ved siden af dem, ikke inde i dem.
-    const ramt = e.bevaegelse.klatrer ? (k: number, r: number) => maal(k, r) && !this.bygningPaa(k, r) : maal;
+    // En klatrer, eller en der går gennem en port, skal ende ved siden af bygningen, ikke inde i den.
+    const ramt = e.bevaegelse.flyver ? maal : (k: number, r: number) => {
+      const b = this.bygningPaa(k, r);
+      return maal(k, r) && !(b && this.gennemgang(f, e, b));
+    };
     if (f.sti.length === 0) {
       if (f.stiUr > 0) {
         this.centrer(f, dt);
@@ -1235,8 +1288,8 @@ export class Verden {
     while (rest > 0 && f.sti.length > 0) {
       const [k, r] = f.sti[0];
       if (!e.bevaegelse.flyver) {
-        const b = e.bevaegelse.klatrer ? undefined : this.bygningPaa(k, r);
-        if (b) {
+        const b = this.bygningPaa(k, r);
+        if (b && !this.gennemgang(f, e, b)) {
           f.sti = [];
           if (gennem && fjendtlige(f.hold, b.hold) && b.maksLiv > 0) return b;
           return 'gaar'; // der er kommet en bygning i vejen: søg en ny vej
