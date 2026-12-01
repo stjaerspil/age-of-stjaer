@@ -421,6 +421,8 @@ def main():
     endelig_figurer.tegn(skriv)
     import endelig_dyr
     endelig_dyr.tegn(skriv)
+    import endelig_magi
+    endelig_magi.tegn(skriv)
 
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"

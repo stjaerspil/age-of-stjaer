@@ -165,4 +165,44 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6e: troldmandstårn, dyrehospital, troldmand og enhjørning, mens de går og slås', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const sat = await page.evaluate(([k, r]) => [window.aos.saet('dyrehospital', 0, k + 3, r - 3), window.aos.saet('troldmandstaarn', 0, k - 1, r + 4)], [k, r]);
+      for (const id of sat) assert.ok(id !== null, 'bygningen kunne sættes');
+      const ids = await page.evaluate(([k, r]) => {
+        const ud = [];
+        for (const [n, h, dk, dr] of [['troldmand', 0, 4, 0], ['enhjoerning', 0, 3, 2], ['fjenderidder', 1, 7, 0], ['trold', 1, 7, 2]]) {
+          ud.push(window.aos.skab(n, h, k + dk, r + dr));
+        }
+        return ud;
+      }, [k, r]);
+      for (const id of ids) assert.ok(id !== null, 'figuren kunne skabes');
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const navn of ['troldmandstaarn', 'dyrehospital']) assert.ok(g.endelige.includes(`bygninger/${navn}/${navn}`), navn);
+      for (const navn of ['troldmand', 'enhjoerning']) {
+        for (const fil of ['staa', 'gaa-0', 'gaa-1', 'gaa-2', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+      }
+      // vælg hospitalet med fingeren: strimlen viser enhjørningen
+      const f = await fingre(page);
+      await trykPaaTern(page, f, k + 4, r - 2);
+      await page.waitForSelector('[data-knap="laver-enhjoerning"]', { state: 'visible', timeout: 5000 });
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6e-magi-ipad');
+      await page.evaluate(() => window.aos.spol(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6e-magi-ipad-kamp');
+      const efter = await page.evaluate(() => window.aos.spil());
+      // kun troldmanden kan ramme her (tårnet står for langt væk), så en ramt fjende viser, at han skyder
+      const fjender = efter.figurer.filter((x) => x.hold === 1);
+      assert.ok(fjender.length < 2 || fjender.some((x) => x.liv < x.maksLiv), 'troldmanden har ikke ramt');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
 });
