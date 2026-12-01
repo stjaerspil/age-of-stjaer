@@ -35,11 +35,26 @@ document.addEventListener(
   { passive: false },
 );
 
-void startTopBar(document.getElementById('top')!).then((mig) => {
+/**
+ * Hvem spiller? Fremskridt og gemt spil hører til profilen, så startskærmen venter på svaret fra portalen
+ * (højst et par sekunder; uden svar spilles der som gæst). Kommer svaret senere, vises startskærmen igen.
+ */
+let ventetidOver = false;
+const migKlar = startTopBar(document.getElementById('top')!).then((mig) => {
   document.body.dataset.player = mig.player?.id ?? '';
-  // Fremskridtet hører til profilen: vis startskærmen igen med den rigtige profils stjerner.
-  if (banevalg) visBaner();
+  // Svarede portalen først efter ventetiden, og står startskærmen fremme, vises den igen med profilens stjerner.
+  if (ventetidOver && banevalg) visBaner();
 });
+const venterPaaMig = () =>
+  Promise.race([
+    migKlar,
+    new Promise<void>((ok) =>
+      window.setTimeout(() => {
+        ventetidOver = true;
+        ok();
+      }, 6000),
+    ),
+  ]);
 
 /** Lærredet tegnes i skærmens rigtige opløsning (retina), men højst 2x, så en iPad ikke skal tegne for mange pixel. */
 const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
@@ -199,6 +214,8 @@ function startVerden(navn: string, verden: Verden): void {
         tilBanevalg: visBaner,
         igen: () => startBane(navn, verden.t.svaerhed),
         slut: (r) => slut(navn, verden.t.svaerhed, r),
+        // Den første bane er guidet, til den er vundet første gang.
+        guide: navn === medFjender[0]?.navn && !(hentFremskridt(lager, spiller()).stjerner[navn] > 0),
       });
       document.body.dataset.spil = navn;
     });
@@ -227,9 +244,11 @@ window.addEventListener('pagehide', gemNu);
 game.events.once('aos-ready', () => {
   document.body.dataset.ready = '1';
   if (kunKort) return;
-  const bane = params.get('bane');
-  if (bane && bane in INDBYGGEDE_BANER) startBane(bane, hentFremskridt(lager, spiller()).svaerhed);
-  else visBaner();
+  void venterPaaMig().then(() => {
+    const bane = params.get('bane');
+    if (bane && bane in INDBYGGEDE_BANER) startBane(bane, hentFremskridt(lager, spiller()).svaerhed);
+    else visBaner();
+  });
 });
 
 /** Til browsertestene og fejlfinding: kameraets tilstand, billeder pr. sekund og tid pr. billede, og spillets tilstand. */
@@ -264,6 +283,7 @@ function spilStatus() {
     tid: v.tid,
     resultat: spil.resultat ?? v.resultat,
     pause: spil.pause,
+    guide: spil.guide?.skridtNu ?? null,
     fart: spil.fart,
     ressourcer: { ...v.ressourcer(0) },
     valgt: [...spil.styring.valgt],

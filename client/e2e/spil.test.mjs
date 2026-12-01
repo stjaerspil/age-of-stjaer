@@ -122,6 +122,56 @@ describe('startskærmen', () => {
   });
 });
 
+describe('den guidede første bane', () => {
+  it('et barn, der kun trykker, hvor hånden peger, bygger hus og kaserne og sender en ridder mod fjenden', async () => {
+    const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
+    try {
+      const skridt = async () => (await spil(page)).guide;
+      assert.equal(await skridt(), 'arbejder');
+      await screenshot(page, 'guide-arbejder-ipad');
+      const set = [];
+      for (let i = 0; i < 60 && (await skridt()); i++) {
+        const navn = await skridt();
+        if (!set.includes(navn)) set.push(navn);
+        const haand = page.locator('.guide-haand');
+        if (!(await haand.isVisible())) {
+          // målet er ikke på skærmen endnu (fx en kaserne, der bygges, eller en ridder, der trænes): lad tiden gå
+          await page.evaluate(() => window.aos.spol(5));
+          continue;
+        }
+        if (navn === 'hus-hammer') await screenshot(page, 'guide-hammer-ipad');
+        // fingerspidsen: hånden er 96 x 96 med spidsen 54 inde og 78 nede (minus hoppet)
+        const b = await haand.boundingBox();
+        await f.tryk(b.x + 54, b.y + 84);
+        await vent(page, 300);
+        if ((await skridt()) === navn) {
+          // der mangler træ, eller noget skal bygges færdigt: lad tiden gå, og giv lidt, så testen ikke tager for lang tid
+          await page.evaluate(() => {
+            window.aos.giv(100, 50);
+            window.aos.spol(8);
+          });
+        }
+      }
+      assert.equal(await skridt(), null, `guiden blev færdig: ${set.join(', ')}`);
+      for (const s of ['trae', 'hus-hammer', 'kaserne-hammer', 'kaserne-ridder', 'alle', 'angrib']) assert.ok(set.includes(s), `skridtet ${s}`);
+      assert.ok((await spil(page)).figurer.some((x) => x.navn === 'ridder' && x.hold === 0 && x.ordre === 'angrib'));
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('den anden bane har ingen hånd', async () => {
+    const { context, page } = await bane('ipad', 'skoven-2-hold-stand');
+    try {
+      assert.equal((await spil(page)).guide, null);
+      assert.equal(await page.locator('.guide-haand').count(), 0);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('landskaberne', () => {
   // Hvert landskab har sin egen bane. Banen starter, landskabets egne tegninger er på arket, og der er ingen fejl.
   for (const [navn, landskab] of [

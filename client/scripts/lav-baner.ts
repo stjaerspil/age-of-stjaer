@@ -166,6 +166,9 @@ const ting = (navn: string, hold: 0 | 1 | 2, kol: number, raek: number): BaneTin
   cirkel(kort, 24, 24, 8, 'graes');
   cirkel(kort, 30, 18, 2, 'skov');
   guldbjerg(kort, 17, 29);
+  // en flod langs den nederste kant med et vadested, så havnen også kan bygges i sandkassen
+  flodTvaers(kort, 41, 2, 32, 'vand', [24], 'vadested');
+  sti(kort, [24, 30], [24, 40]);
   gem('skoven-sandkasse', {
     kort,
     banetype: 'sandkasse',

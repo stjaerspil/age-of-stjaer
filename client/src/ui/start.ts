@@ -46,7 +46,7 @@ function stjerneRaekke(antal: number, ialt = 3, klasse = 'start-stjerner'): HTML
 /** Vis startskærmen. Giver roden, som fjernes, når en bane startes. */
 export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinger): HTMLElement {
   let svaerhed = d.svaerhed;
-  // Det valgte kort: den sidste åbne bane, man ikke har tre stjerner på (ellers den første).
+  // Det valgte kort: den første åbne bane uden stjerner, ellers den første med færre end tre, ellers den første.
   const aabne = d.baner.filter((b) => b.aaben);
   let valgt = (aabne.find((b) => b.stjerner === 0) ?? aabne.find((b) => b.stjerner < 3) ?? aabne[0])?.navn ?? null;
 

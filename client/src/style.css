@@ -777,10 +777,15 @@ img.fig {
 .start-fortsaet[hidden] {
   display: none;
 }
-/* Smalle skærme (iPad på højkant): tre kort i bredden. */
+/* Smalle skærme (iPad på højkant): to eller tre kort i bredden. */
 @media (max-width: 1000px) {
   .start-gitter {
     grid-template-columns: repeat(3, 236px);
+  }
+}
+@media (max-width: 880px) {
+  .start-gitter {
+    grid-template-columns: repeat(2, 236px);
   }
 }
 /* Lave skærme (en telefon på langs): kortene i én række, der kan rulles sidelæns, og mindre knapper forneden. */
@@ -814,5 +819,33 @@ img.fig {
   .start-svaer-stjerner img {
     width: 26px;
     height: 26px;
+  }
+}
+
+/* ---------- Den pegende hånd i den guidede første bane ---------- */
+.guide-haand {
+  position: absolute;
+  z-index: 6;
+  width: 96px;
+  height: 96px;
+  margin: -78px 0 0 -54px; /* fingerspidsen på målet */
+  pointer-events: none;
+  animation: peg 0.9s ease-in-out infinite;
+}
+.guide-haand img {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.25));
+}
+.guide-haand[hidden] {
+  display: none;
+}
+@keyframes peg {
+  0%,
+  100% {
+    transform: translateY(-12px);
+  }
+  50% {
+    transform: translateY(0);
   }
 }
