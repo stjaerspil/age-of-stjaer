@@ -64,6 +64,7 @@ describe('byggeri med fingeren på iPad', () => {
       await page.waitForTimeout(200);
       s = await spilNu(page);
       assert.equal(s.bygninger.filter((b) => b.navn === 'hus').length, 0, 'fingeren alene bygger ikke');
+      await page.locator('[data-knap="hammer"]').waitFor({ state: 'visible', timeout: 20000 });
       const hammer = await page.locator('[data-knap="hammer"]').boundingBox();
       assert.ok(hammer.width >= 64 && hammer.height >= 64, 'hammeren er stor nok');
       await screenshot(page, 'byg-hammer-ipad');

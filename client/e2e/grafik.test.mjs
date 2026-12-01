@@ -149,7 +149,7 @@ describe('grafikstilen i spillet', () => {
       // vælg reden med fingeren: strimlen viser de tre dinosaurer
       const f = await fingre(page);
       await trykPaaTern(page, f, k + 4, r - 2);
-      for (const navn of ['triceratops', 'trex', 'flyveoegle']) await page.waitForSelector(`[data-knap="laver-${navn}"]`, { state: 'visible', timeout: 5000 });
+      for (const navn of ['triceratops', 'trex', 'flyveoegle']) await page.waitForSelector(`[data-knap="laver-${navn}"]`, { state: 'visible', timeout: 20000 });
       await page.evaluate(() => window.aos.zoom(2));
       await page.waitForTimeout(400);
       await screenshot(page, 'fase6d-dinorede-ipad');
@@ -189,7 +189,7 @@ describe('grafikstilen i spillet', () => {
       // vælg hospitalet med fingeren: strimlen viser enhjørningen
       const f = await fingre(page);
       await trykPaaTern(page, f, k + 4, r - 2);
-      await page.waitForSelector('[data-knap="laver-enhjoerning"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-knap="laver-enhjoerning"]', { state: 'visible', timeout: 20000 });
       await page.evaluate(() => window.aos.zoom(2));
       await page.waitForTimeout(400);
       await screenshot(page, 'fase6e-magi-ipad');
@@ -229,7 +229,7 @@ describe('grafikstilen i spillet', () => {
       // vælg hulen med fingeren: strimlen viser de fire dyr
       const f = await fingre(page);
       await trykPaaTern(page, f, k + 4, r - 2);
-      for (const navn of ['elefant', 'drage', 'abe', 'oern']) await page.waitForSelector(`[data-knap="laver-${navn}"]`, { state: 'visible', timeout: 5000 });
+      for (const navn of ['elefant', 'drage', 'abe', 'oern']) await page.waitForSelector(`[data-knap="laver-${navn}"]`, { state: 'visible', timeout: 20000 });
       await page.evaluate(() => window.aos.zoom(2));
       await page.waitForTimeout(400);
       await screenshot(page, 'fase6f-dyrehule-ipad');

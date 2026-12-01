@@ -4,7 +4,7 @@
  * - Elefanten er mere end dobbelt så hurtig som en ridder og vinder over to fjendtlige riddere.
  * - Dragen flyver over vand og spyr ild på en fjende på den anden side.
  * - Aben rammer en fjende på afstand.
- * - Ørnen flyver over vand, men gør næsten intet ved en mur.
+ * - Ørnen flyver over vand, men gør næsten intet ved en mur og går ikke selv efter bygninger.
  */
 import { describe, expect, it } from 'vitest';
 import { testBane, t } from '../core/testhjaelp';
@@ -52,7 +52,8 @@ describe('Fase 6f: dyrehulen', () => {
     v.angrib([a.id], fjende.id);
     v.koer(1.5);
     expect(fjende.liv).toBeLessThan(fjende.maksLiv);
-    expect(Math.hypot(fjende.x - a.x, fjende.y - a.y)).toBeGreaterThan(2);
+    // aben stod allerede inden for rækkevidde og har kastet uden at gå
+    expect([a.x, a.y]).toEqual([10.5, 10.5]);
   });
 
   it('ørnen flyver over vand, men gør næsten intet ved en mur', () => {
@@ -64,6 +65,19 @@ describe('Fase 6f: dyrehulen', () => {
     const mur = v.saetBygning('mur', 1, 8, 18, true)!;
     v.angrib([o.id], mur.id);
     v.koer(15);
+    expect(mur.liv).toBeLessThan(mur.maksLiv);
     expect(mur.liv).toBeGreaterThan(mur.maksLiv * 0.8);
+  });
+
+  it('ørnen går ikke selv efter fjendens bygninger, men en elefant gør', () => {
+    const v = verden();
+    const borg = v.saetBygning('fjendeborg', 1, 14, 14, true)!;
+    const o = skabt(v, 'oern', 0, 11, 11);
+    v.koer(5);
+    expect(o.ordre.t).toBe('hvil');
+    expect(borg.liv).toBe(borg.maksLiv);
+    const el = skabt(v, 'elefant', 0, 11, 12);
+    v.koer(1);
+    expect(el.ordre.t).toBe('angrib');
   });
 });
