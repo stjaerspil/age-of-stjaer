@@ -189,12 +189,21 @@ export function omraader(n: number, kanGaa: (kol: number, raek: number) => boole
 export const MIN_OMRAADE = 16;
 
 /**
- * Ternet, hvor en figur kommer ud ved en bygning på s x s tern. Søger udad i ringe (rækken neden for først)
- * og tager det første tern i et område på mindst MIN_OMRAADE tern. Findes intet, fås ternet i det største område.
+ * Ternet, hvor en figur kommer ud ved en bygning på s x s tern. Søger udad i ringe (rækken neden for først).
+ * Bedst er et tern højst to ringe ude i et af de foretrukne områder (dem ved borgen) på mindst MIN_OMRAADE tern, så et tern i et
+ * foretrukket område, så et tern i ethvert område på mindst MIN_OMRAADE tern, og til sidst det største område.
  */
-export function udgangsTern(kol: number, raek: number, s: number, n: number, omr: { nr: Int32Array; stoerrelse: number[] }, fri: (k: number, r: number) => boolean): Tern | null {
+export function udgangsTern(
+  kol: number,
+  raek: number,
+  s: number,
+  n: number,
+  omr: { nr: Int32Array; stoerrelse: number[] },
+  fri: (k: number, r: number) => boolean,
+  foretrukne?: Set<number>,
+): Tern | null {
   let bedst: Tern | null = null;
-  let str = -1;
+  let point = -1;
   for (let ring = 1; ring <= 8; ring++) {
     for (let r = raek + s - 1 + ring; r >= raek - ring; r--) {
       for (let k = kol - ring; k <= kol + s - 1 + ring; k++) {
@@ -202,9 +211,16 @@ export function udgangsTern(kol: number, raek: number, s: number, n: number, omr
         if (!kant || k < 0 || r < 0 || k >= n || r >= n || !fri(k, r)) continue;
         const o = omr.nr[r * n + k];
         if (o < 0) continue;
-        if (omr.stoerrelse[o] >= MIN_OMRAADE) return [k, r];
-        if (omr.stoerrelse[o] > str) {
-          str = omr.stoerrelse[o];
+        const stor = omr.stoerrelse[o] >= MIN_OMRAADE;
+        // Kun tæt på bygningen (to ringe): figurer skal ikke komme ud på den anden side af en flod.
+        const foretrukket = ring <= 2 && (foretrukne?.has(o) ?? false);
+        // Point: 3 = foretrukket og stort, 2 = foretrukket, 1 = stort, 0 = resten. Inden for samme point vinder
+        // det første tern (det nærmeste), undtagen blandt de små områder, hvor det største vinder.
+        const p = (foretrukket ? 2 : 0) + (stor ? 1 : 0);
+        if (p === 3 || (foretrukne === undefined && stor)) return [k, r];
+        const vaerdi = p * 1e9 + (stor ? 0 : omr.stoerrelse[o]);
+        if (vaerdi > point) {
+          point = vaerdi;
           bedst = [k, r];
         }
       }

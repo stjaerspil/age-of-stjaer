@@ -315,3 +315,43 @@ describe('Rettelser fra review', () => {
     expect(bane.kort.hent(8, 7)).toBe('skov');
   });
 });
+
+describe('Rettelser fra review 2', () => {
+  it('en ridder, der har opgivet en fjende på en ø, forsvarer sig stadig mod andre', () => {
+    // Langt fra borgen, så borgen ikke skyder med.
+    const rows = ['', '', '', '', '', '', '', '', '', '', '...............~~~~~', '...............~~.~~', '...............~~~~~'];
+    const v = sandkasse(rows);
+    skabt(v, 'trold', 1, 17, 11);
+    const r = skabt(v, 'ridder', 0, 17, 6);
+    v.koer(0.3);
+    expect(r.ordre.t).toBe('hvil'); // trolden kan ikke nås
+    const fjende = skabt(v, 'fjenderidder', 1, 18, 6);
+    v.koer(1.5);
+    expect(fjende.liv).toBeLessThan(fjende.maksLiv);
+    expect(r.liv).toBeGreaterThan(0);
+  });
+
+  it('fjender kommer ikke ud i et lukket område, selv om spilleren bygger mure ved porten', () => {
+    const v = (() => {
+      const rows: string[] = [];
+      for (let r = 0; r < 19; r++) {
+        const row = [...'.'.repeat(24)];
+        if (r === 11) for (let k = 12; k <= 18; k++) row[k] = '~';
+        if (r >= 12 && r <= 17) [row[11], row[18]] = ['~', '~'];
+        if (r === 18) for (let k = 11; k <= 18; k++) row[k] = '~';
+        rows.push(row.join(''));
+      }
+      rows[6] = '.......TT' + rows[6].slice(9);
+      rows[7] = '......G' + rows[7].slice(7);
+      return new Verden(katalog, testBane(24, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 10, 10)], 'hold-stand', { arbejdere: 0 }));
+    })();
+    expect(v.kort.hent(12, 12)).toBe('graes');
+    v.byg(0, 'mur', 9, 12, []);
+    v.byg(0, 'mur', 10, 12, []);
+    v.koer(200);
+    const fjender = v.figurer.filter((f) => f.hold === 1);
+    for (const f of fjender) expect(Math.floor(f.x) >= 12 && Math.floor(f.y) >= 12 && Math.floor(f.x) <= 17 && Math.floor(f.y) <= 17).toBe(false);
+    const borg = bygning(v, 'borg');
+    expect(!borg || borg.liv < borg.maksLiv).toBe(true);
+  });
+});

@@ -79,7 +79,9 @@ export function validerBane(bane: Bane, katalog: Katalog): Fejl[] {
   // Figurer kommer ud i det største område, man kan gå i, ved siden af bygningen (som i spillet).
   // Derfra skal de kunne nå borgen.
   const omr = omraader(n, (k, r) => TERRAEN_REGLER[kort.hent(k, r)].gaa);
-  const udgang = (kol: number, raek: number, s: number) => udgangsTern(kol, raek, s, n, omr, (k, r) => !optaget[r * n + k]);
+  const vedBorgen = new Set<number>();
+  for (const [k, r] of rundtOm(borg.kol, borg.raek, sBorg)) if (kort.indenfor(k, r) && omr.nr[r * n + k] >= 0) vedBorgen.add(omr.nr[r * n + k]);
+  const udgang = (kol: number, raek: number, s: number) => udgangsTern(kol, raek, s, n, omr, (k, r) => !optaget[r * n + k], vedBorgen);
 
   for (const t of bane.ting) {
     if (!fjendtlige(SPILLER, t.hold) || katalog.egenskaber(t.navn).laver.length === 0) continue;

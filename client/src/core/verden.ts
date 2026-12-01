@@ -28,7 +28,7 @@ export const MAKS_KOE = 5;
 const GENNEM_PRIS = 12;
 /** Så tæt skal man være på en bygning (fra midten af figuren til bygningens kant) for at bygge eller aflevere. */
 const VED = 0.8;
-/** Sekunder en figur venter med at kigge efter fjender, når den ikke kunne nå sit mål. */
+/** Sekunder en figur lader et mål være, når den ikke kunne nå det. */
 const OPGIV_TID = 3;
 
 export type Ordre =
@@ -409,8 +409,15 @@ export class Verden {
     const n = this.kort.stoerrelse;
     const flyver = this.katalog.figurer.has(figur) && this.egenskaber(figur).bevaegelse.flyver;
     this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
-    const omr = flyver ? { nr: new Int32Array(n * n), stoerrelse: [n * n] } : this.omr;
-    return udgangsTern(b.kol, b.raek, b.s, n, omr, (k, r) => !this.bygningPaa(k, r));
+    if (flyver) return udgangsTern(b.kol, b.raek, b.s, n, { nr: new Int32Array(n * n), stoerrelse: [n * n] }, (k, r) => !this.bygningPaa(k, r));
+    // Helst et område, der hænger sammen med spillerens borg, så fjender altid kan nå den, og arbejdere kan komme rundt.
+    const ved = new Set<number>();
+    for (const h of this.hjerter(SPILLER)) {
+      for (let r = h.raek - 1; r <= h.raek + h.s; r++) {
+        for (let k = h.kol - 1; k <= h.kol + h.s; k++) if (this.kort.indenfor(k, r) && this.omr.nr[r * n + k] >= 0) ved.add(this.omr.nr[r * n + k]);
+      }
+    }
+    return udgangsTern(b.kol, b.raek, b.s, n, this.omr, (k, r) => !this.bygningPaa(k, r), ved);
   }
 
   private naermesteArbejder(hold: Hold, x: number, y: number): Figur | undefined {
@@ -492,11 +499,11 @@ export class Verden {
   }
 
   /** Den nærmeste fjende inden for en afstand: figurer først, så bygninger, der kan væltes. */
-  findFjende(fra: { x: number; y: number; hold: Hold }, afstand: number, ogsaaBygninger = true): Ting | undefined {
+  findFjende(fra: { x: number; y: number; hold: Hold }, afstand: number, ogsaaBygninger = true, ok?: (m: Ting) => boolean): Ting | undefined {
     let bedst: Ting | undefined;
     let bd = afstand;
     for (const f of this.t.figurer) {
-      if (f.liv <= 0 || !fjendtlige(fra.hold, f.hold)) continue;
+      if (f.liv <= 0 || !fjendtlige(fra.hold, f.hold) || (ok && !ok(f))) continue;
       const d = Math.hypot(f.x - fra.x, f.y - fra.y);
       if (d <= bd) {
         bd = d;
@@ -506,7 +513,7 @@ export class Verden {
     if (bedst || !ogsaaBygninger) return bedst;
     bd = afstand;
     for (const b of this.t.bygninger) {
-      if (b.liv <= 0 || b.maksLiv === 0 || !fjendtlige(fra.hold, b.hold)) continue;
+      if (b.liv <= 0 || b.maksLiv === 0 || !fjendtlige(fra.hold, b.hold) || (ok && !ok(b))) continue;
       const d = this.afstand(fra, b);
       if (d <= bd) {
         bd = d;
@@ -581,9 +588,9 @@ export class Verden {
     const o = f.ordre;
     switch (o.t) {
       case 'hvil': {
-        if (!e.angreb || this.venter(f, dt)) return;
+        if (!e.angreb) return;
         const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
-        const m = this.findFjende(f, syn);
+        const m = this.findFjende(f, syn, true, this.ikkeOpgivet(f, dt));
         if (m) f.ordre = { t: 'angrib', maal: m.id };
         return;
       }
@@ -600,17 +607,22 @@ export class Verden {
     }
   }
 
-  /** Venter figuren med at kigge efter fjender (efter et mål, den ikke kunne nå)? */
-  private venter(f: Figur, dt: number): boolean {
-    if (!f.ur.kig) return false;
-    f.ur.kig = Math.max(0, f.ur.kig - dt);
-    return f.ur.kig > 0;
+  /**
+   * Fjender, figuren ikke lige har opgivet. Kunne den ikke nå et mål (fx en fjende på en ø), springes netop det mål
+   * over et stykke tid, så stien ikke søges hvert trin. Alle andre fjender angriber den stadig.
+   */
+  private ikkeOpgivet(f: Figur, dt: number): ((m: Ting) => boolean) | undefined {
+    if (!f.ur.opgivetUr) return undefined;
+    f.ur.opgivetUr = Math.max(0, f.ur.opgivetUr - dt);
+    if (f.ur.opgivetUr === 0) return undefined;
+    const opgivet = f.ur.opgivet;
+    return (m) => m.id !== opgivet;
   }
 
   private gaa(f: Figur, o: Extract<Ordre, { t: 'gaa' }>, e: Egenskaber, dt: number): void {
-    if (o.jagt && e.angreb && !this.venter(f, dt)) {
+    if (o.jagt && e.angreb) {
       const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
-      const m = this.findFjende(f, syn);
+      const m = this.findFjende(f, syn, true, this.ikkeOpgivet(f, dt));
       if (m) {
         this.saetOrdre(f, { t: 'angrib', maal: m.id, derefter: kortOrdre(o) });
         return;
@@ -663,9 +675,10 @@ export class Verden {
     const my = m.slags === 'figur' ? m.y : m.raek + m.s / 2;
     const svar = this.gaaMod(f, e, dt, ramt, mx, my, true, raekkevidde);
     if (svar === 'umulig') {
-      // Målet kan ikke nås (fx en fjende på en ø). Kig ikke efter fjender et stykke tid, så stien ikke søges hvert trin.
+      // Målet kan ikke nås (fx en fjende på en ø). Lad netop det mål være et stykke tid.
       this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
-      f.ur.kig = OPGIV_TID;
+      f.ur.opgivet = m.id;
+      f.ur.opgivetUr = OPGIV_TID;
     }
     else if (typeof svar === 'object' && svar.id !== m.id) this.saetOrdre(f, { t: 'angrib', maal: svar.id, derefter: kortOrdre(o) });
   }
