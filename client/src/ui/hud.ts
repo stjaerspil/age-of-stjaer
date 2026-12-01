@@ -95,6 +95,10 @@ export interface HudData {
   bygning: { navn: string; laver: { navn: string; pris: Pris; kanBetale: boolean; iKoe: number }[]; faerdig: boolean } | null;
   pause: boolean;
   fart: number;
+  /** Byggemenuen: åben eller lukket, hvad der er valgt, og hvad der kan bygges. */
+  byg: { aaben: boolean; valgt: string | null; bygninger: { navn: string; pris: Pris; kanBetale: boolean }[] };
+  /** Kan den valgte bygning fjernes (skraldespanden vises)? */
+  kanFjernes: boolean;
 }
 
 export interface HudHandlinger {
@@ -106,6 +110,10 @@ export interface HudHandlinger {
   visValgt(): void;
   traen(figur: string): void;
   fravaelg(): void;
+  aabnByg(): void;
+  lukByg(): void;
+  vaelgByg(navn: string): void;
+  fjern(): void;
 }
 
 export class Hud {
@@ -125,6 +133,10 @@ export class Hud {
   readonly sideKnapper: HTMLElement;
   private sidst = '';
   private laverNoegle = '';
+  private bygNoegle = '';
+  private readonly bygStrimmel: HTMLElement;
+  private readonly bygKnapper: HTMLElement;
+  private readonly fjernKnap: HTMLButtonElement;
 
   constructor(
     forælder: HTMLElement,
@@ -168,7 +180,11 @@ export class Hud {
       this.gruppeKnapper.push({ knap: k, billede: b, antal });
     }
     const alle = knap('rund alle', 'alle', [billede(ikon('alle'))], () => h.alle());
-    this.bundHoejre = el('div', 'hud-bund-del', alle);
+    const byg = knap('firkant byg-knap', 'byg', [billede(figurBillede('arbejder'), 'fig')], () => {
+      lyd.tryk();
+      h.aabnByg();
+    });
+    this.bundHoejre = el('div', 'hud-bund-del', byg, alle);
     this.bund = el('div', 'hud-bund', el('div', 'hud-bund-del', this.valgtKnap, grupper), this.bundHoejre);
 
     this.laver = el('div', 'strimmel-knapper');
@@ -183,7 +199,22 @@ export class Hud {
     );
     this.strimmel.hidden = true;
 
-    this.rod = el('div', 'hud', top, this.sideKnapper, this.bund, this.strimmel);
+    this.bygKnapper = el('div', 'strimmel-knapper');
+    this.bygStrimmel = el(
+      'div',
+      'strimmel',
+      knap('knap knap-stor', 'byg-tilbage', [billede(ikon('tilbage'))], () => {
+        lyd.tryk();
+        h.lukByg();
+      }),
+      this.bygKnapper,
+    );
+    this.bygStrimmel.hidden = true;
+    this.fjernKnap = knap('knap knap-stor', 'fjern', [billede(ikon('skrald'))], () => h.fjern());
+    this.fjernKnap.hidden = true;
+    this.sideKnapper.append(this.fjernKnap);
+
+    this.rod = el('div', 'hud', top, this.sideKnapper, this.bund, this.strimmel, this.bygStrimmel);
     forælder.append(this.rod);
   }
 
@@ -214,16 +245,35 @@ export class Hud {
     this.fartKnap.querySelector('img')!.src = ikon(d.fart > 1 ? 'langsom' : 'hurtig');
     this.fartKnap.classList.toggle('on', d.fart > 1);
 
-    const b = d.bygning;
+    this.fjernKnap.hidden = !d.kanFjernes;
+    const b = d.byg.aaben ? null : d.bygning;
     this.strimmel.hidden = !b;
-    this.bund.hidden = !!b;
+    this.bygStrimmel.hidden = !d.byg.aaben;
+    this.bund.hidden = !!b || d.byg.aaben;
+    const bygNoegle = d.byg.bygninger.map((x) => x.navn).join(',');
+    if (bygNoegle !== this.bygNoegle) {
+      this.bygNoegle = bygNoegle;
+      this.bygKnapper.replaceChildren(
+        ...d.byg.bygninger.map((x) =>
+          knap('bt', `byg-${x.navn}`, [el('span', 'pic-boks', billede(bygBillede(x.navn), 'bygpic')), pris(x.pris)], () => {
+            lyd.tryk();
+            this.h.vaelgByg(x.navn);
+          }),
+        ),
+      );
+    }
+    d.byg.bygninger.forEach((x, i) => {
+      const k = this.bygKnapper.children[i] as HTMLElement;
+      k.classList.toggle('off', !x.kanBetale);
+      k.classList.toggle('on', d.byg.valgt === x.navn);
+    });
     // Knapperne laves kun, når en anden bygning vælges, så et tryk ikke går tabt, mens tallene skifter.
     const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}` : '';
     if (laverNoegle !== this.laverNoegle) {
       this.laverNoegle = laverNoegle;
       this.laver.replaceChildren(
         ...(b?.laver ?? []).map((f) => {
-          const k = knap('bt', `laver-${f.navn}`, [billede(figurBillede(f.navn), 'pic fig'), pris(f.pris), el('span', 'maerkat')], () => this.h.traen(f.navn));
+          const k = knap('bt', `laver-${f.navn}`, [el('span', 'pic-boks', billede(figurBillede(f.navn), 'fig')), pris(f.pris), el('span', 'maerkat')], () => this.h.traen(f.navn));
           return k;
         }),
       );

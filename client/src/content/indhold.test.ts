@@ -39,6 +39,7 @@ describe.each([...katalog.bygninger.values()].map((d) => [d.navn, d] as const))(
     expect(prisOk(d.pris)).toBe(true);
     if (d.kanBygges) expect(d.pris.trae + d.pris.guld).toBeGreaterThan(0);
     for (const terr of d.staarPaa ?? []) expect(TERRAEN).toContain(terr);
+    if (d.traekkes) expect(d.stoerrelse, 'kun 1x1 kan trækkes').toBe(1);
   });
 
   it('har kendte evner med gyldige tal', () => {

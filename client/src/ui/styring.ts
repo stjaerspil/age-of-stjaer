@@ -10,8 +10,9 @@
  */
 import { fjendtlige, SPILLER } from '../core/indhold';
 import { TERRAEN_REGLER } from '../core/terraen';
-import type { Bygning, Figur, Ting, Verden } from '../core/verden';
-import { screenToTile, tileToScreen, TILE_H, TILE_W } from '../render/iso';
+import type { ByggeSvar, Bygning, Figur, Ting, Verden } from '../core/verden';
+import type { Tern } from '../core/sti';
+import { screenToTile, screenToTileF, tileToScreen, TILE_H, TILE_W } from '../render/iso';
 
 export const ANTAL_GRUPPER = 3;
 
@@ -233,6 +234,98 @@ export class Styring {
       }
     }
     return bedst;
+  }
+
+  // ---------- Byggeri ----------
+
+  /** Grunden for en bygning med fingeren i (wx, wy): en 2x2-bygning lægges, så fingeren er midt på den. */
+  grund(navn: string, wx: number, wy: number): Tern {
+    const s = this.v.katalog.bygninger.get(navn)?.stoerrelse ?? 1;
+    const t = screenToTileF(wx, wy);
+    return [Math.round(t.col - (s - 1) / 2), Math.round(t.row - (s - 1) / 2)];
+  }
+
+  /** Grøn eller rød skygge: kan bygningen stå her, og er der råd? */
+  kanBygge(navn: string, kol: number, raek: number): boolean {
+    const d = this.v.katalog.bygninger.get(navn);
+    return !!d && d.kanBygges && this.v.kanPlacere(navn, kol, raek) && this.v.kanBetale(SPILLER, d.pris);
+  }
+
+  /** De valgte arbejdere, eller undefined (så sendes den nærmeste ledige). */
+  private bygherrer(): number[] | undefined {
+    const a = this.valgte().filter((f) => this.v.egenskaber(f).bygger);
+    return a.length > 0 ? a.map((f) => f.id) : undefined;
+  }
+
+  byg(navn: string, kol: number, raek: number): ByggeSvar {
+    return this.v.byg(SPILLER, navn, kol, raek, this.bygherrer());
+  }
+
+  /** Ternene på en lige linje fra a til b (hvert tern rører det forrige, også på skrå). */
+  static linje(a: Tern, b: Tern): Tern[] {
+    const ud: Tern[] = [];
+    const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+    for (let i = 0; i <= n; i++) {
+      const t = n === 0 ? 0 : i / n;
+      const p: Tern = [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t)];
+      const sidst = ud[ud.length - 1];
+      if (!sidst || sidst[0] !== p[0] || sidst[1] !== p[1]) ud.push(p);
+    }
+    return ud;
+  }
+
+  /** Skyggen for en trukket mur: hvert tern er grønt, hvis der er plads og råd til det og alle før det. */
+  linjeSkygge(navn: string, tern: Tern[]): { kol: number; raek: number; ok: boolean }[] {
+    const d = this.v.katalog.bygninger.get(navn);
+    const r = { ...this.v.ressourcer(SPILLER) };
+    return tern.map(([kol, raek]) => {
+      let ok = !!d && d.kanBygges && this.v.kanPlacere(navn, kol, raek) && r.trae >= d.pris.trae && r.guld >= d.pris.guld;
+      if (ok && d) {
+        r.trae -= d.pris.trae;
+        r.guld -= d.pris.guld;
+      } else ok = false;
+      return { kol, raek, ok };
+    });
+  }
+
+  /**
+   * Byg en trukket mur. Samme arbejder bygger det hele og begynder i den ende, der er nærmest,
+   * så den ikke først skal gå uden om hele muren. Giver, hvor mange stykker der blev lagt.
+   */
+  bygLinje(navn: string, tern: Tern[]): number {
+    // De stykker, der er plads og råd til, regnes fra start som i skyggen.
+    const ok: Tern[] = this.linjeSkygge(navn, tern).filter((t) => t.ok).map((t) => [t.kol, t.raek]);
+    if (ok.length === 0) return 0;
+    const forrest = this.v.byg(SPILLER, navn, ok[0][0], ok[0][1], this.bygherrer());
+    if (typeof forrest !== 'object') return 0;
+    const arbejdere = this.v.figurer.filter((f) => f.ordre.t === 'byg' && f.ordre.maal === forrest.id);
+    const ids = arbejdere.map((f) => f.id);
+    const lagt = [forrest];
+    for (const [kol, raek] of ok.slice(1)) {
+      const b = this.v.byg(SPILLER, navn, kol, raek, ids.length > 0 ? ids : undefined);
+      if (typeof b === 'object') lagt.push(b);
+    }
+    if (arbejdere.length > 0) {
+      const a = arbejdere[0];
+      const afstand = (b: Bygning) => Math.hypot(b.kol + 0.5 - a.x, b.raek + 0.5 - a.y);
+      const naermest = lagt.reduce((m, b) => (afstand(b) < afstand(m) ? b : m));
+      this.v.hjaelpByg(ids, naermest.id);
+    }
+    return lagt.length;
+  }
+
+  /** Fjern den valgte bygning (man får halvdelen af prisen igen). Borgen kan ikke fjernes. */
+  fjern(): boolean {
+    const b = this.bygning();
+    if (!b || !this.v.fjern(b.id, SPILLER)) return false;
+    this.valgtBygning = null;
+    return true;
+  }
+
+  /** Kan den valgte bygning fjernes? */
+  kanFjernes(): boolean {
+    const b = this.bygning();
+    return !!b && b.hold === SPILLER && !this.v.egenskaber(b).hjerte;
   }
 
   /** Midten af det valgte (til at flytte kameraet derhen), i verden. */

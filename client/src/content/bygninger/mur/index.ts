@@ -8,6 +8,7 @@ const mur: BygningsData = {
   pris: { trae: 10, guld: 0 },
   byggetid: 2,
   kanBygges: true,
+  traekkes: true,
   evner: {},
 };
 export default mur;

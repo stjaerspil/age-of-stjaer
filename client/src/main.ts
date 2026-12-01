@@ -147,6 +147,8 @@ declare global {
       figur: (id: number) => { x: number; y: number } | null;
       spol: (sekunder: number) => void;
       terraen: (kol: number, raek: number) => string | null;
+      giv: (trae: number, guld: number) => void;
+      skygge: () => ReturnType<Spil['skyggeNu']> | null;
     };
   }
 }
@@ -192,5 +194,7 @@ window.aos = {
     return skaerm(p.x, p.y - 25);
   },
   spol: (s) => spil?.spol(s),
+  skygge: () => spil?.skyggeNu() ?? null,
+  giv: (trae, guld) => spil?.v.giv(0, { trae, guld }),
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
 };

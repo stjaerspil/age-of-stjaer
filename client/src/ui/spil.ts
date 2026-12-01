@@ -11,6 +11,8 @@ import { tileToScreen } from '../render/iso';
 import { SpilLag } from '../render/SpilLag';
 import { Hud, visPause, visSlut, type HudData } from './hud';
 import { Styring, type TrykSvar } from './styring';
+import type { Tern } from '../core/sti';
+import type { Tegner } from '../render/KortScene';
 
 /** Højst så mange trin pr. billede, så en langsom iPad ikke går i stå for at indhente tiden. */
 const MAKS_TRIN_PR_BILLEDE = 8;
@@ -35,6 +37,25 @@ export class Spil {
   private slut: Resultat | null = null;
   private readonly opdater = (_t: number, delta: number) => this.billede(delta);
   private readonly tryk = (wx: number, wy: number) => this.paaKortet(wx, wy);
+  /** Byggemenuen er åben, og hvad der er valgt i den. */
+  private bygAaben = false;
+  private bygValgt: string | null = null;
+  /** Skyggens tern: grunden for en bygning, eller hele linjen for en mur, der trækkes. */
+  private skyggeTern: Tern[] = [];
+  private linjeStart: Tern | null = null;
+  private readonly tegner: Tegner = {
+    ned: (wx, wy) => this.tegnNed(wx, wy),
+    flyt: (wx, wy) => this.tegnFlyt(wx, wy),
+    op: (wx, wy) => this.tegnOp(wx, wy),
+    annuller: () => {
+      this.linjeStart = null;
+      if (this.traekkes()) this.skyggeTern = [];
+    },
+    svaev: (wx, wy) => {
+      if (this.bygValgt) this.skyggeTern = [this.styring.grund(this.bygValgt, wx, wy)];
+    },
+    kantGlid: () => this.traekkes(),
+  };
 
   constructor(
     readonly scene: KortScene,
@@ -64,6 +85,16 @@ export class Spil {
       },
       traen: (navn) => this.traen(navn),
       fravaelg: () => (this.styring.valgtBygning = null),
+      aabnByg: () => {
+        this.bygAaben = true;
+        this.styring.valgtBygning = null;
+      },
+      lukByg: () => this.lukByg(),
+      vaelgByg: (navn) => this.vaelgByg(navn),
+      fjern: () => {
+        if (this.styring.fjern()) window.StjaerLyd?.tryk();
+        else window.StjaerLyd?.forkert();
+      },
     });
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.opdater);
     scene.game.events.on('aos-tryk', this.tryk);
@@ -82,9 +113,101 @@ export class Spil {
     return this.valg.bane;
   }
 
+  // ---------- Byggeri ----------
+
+  private traekkes(): boolean {
+    return !!this.bygValgt && !!this.v.katalog.bygninger.get(this.bygValgt)?.traekkes;
+  }
+
+  private vaelgByg(navn: string): void {
+    if (this.bygValgt === navn) {
+      this.fravaelgByg();
+      return;
+    }
+    this.bygValgt = navn;
+    this.linjeStart = null;
+    // Skyggen viser sig midt på skærmen, så barnet kan se den med det samme.
+    this.skyggeTern = this.traekkes() ? [] : [this.styring.grund(navn, this.scene.kamera.x, this.scene.kamera.y)];
+    this.scene.saetTegner(this.tegner);
+  }
+
+  private fravaelgByg(): void {
+    this.bygValgt = null;
+    this.skyggeTern = [];
+    this.linjeStart = null;
+    this.scene.saetTegner(null);
+  }
+
+  private lukByg(): void {
+    this.fravaelgByg();
+    this.bygAaben = false;
+  }
+
+  private tegnNed(wx: number, wy: number): void {
+    if (!this.bygValgt) return;
+    const t = this.styring.grund(this.bygValgt, wx, wy);
+    if (this.traekkes()) this.linjeStart = t;
+    this.skyggeTern = [t];
+  }
+
+  private tegnFlyt(wx: number, wy: number): void {
+    if (!this.bygValgt) return;
+    const t = this.styring.grund(this.bygValgt, wx, wy);
+    this.skyggeTern = this.traekkes() && this.linjeStart ? Styring.linje(this.linjeStart, t) : [t];
+  }
+
+  private tegnOp(wx: number, wy: number): void {
+    const navn = this.bygValgt;
+    if (!navn || this.pause || this.slut) return;
+    this.tegnFlyt(wx, wy);
+    if (this.traekkes()) {
+      const antal = this.styring.bygLinje(navn, this.skyggeTern);
+      this.linjeStart = null;
+      this.skyggeTern = [];
+      if (antal > 0) window.StjaerLyd?.tryk();
+      else this.forkertByg(navn);
+      return;
+    }
+    const [kol, raek] = this.skyggeTern[0];
+    const svar = this.styring.byg(navn, kol, raek);
+    if (typeof svar === 'object') {
+      window.StjaerLyd?.tryk();
+      this.fravaelgByg();
+    } else this.forkertByg(navn);
+  }
+
+  private forkertByg(navn: string): void {
+    window.StjaerLyd?.forkert();
+    const d = this.v.katalog.bygninger.get(navn);
+    const r = this.v.ressourcer(SPILLER);
+    if (d && d.pris.trae > r.trae) this.hud.blink('trae');
+    if (d && d.pris.guld > r.guld) this.hud.blink('guld');
+  }
+
+  /** Skyggen lige nu (til browsertestene): bygningen og ternene med grønt (ok) eller rødt. */
+  skyggeNu(): { navn: string | null; grunde: { kol: number; raek: number; ok: boolean }[] } {
+    const navn = this.bygValgt;
+    if (!navn) return { navn, grunde: [] };
+    const grunde = this.traekkes()
+      ? this.styring.linjeSkygge(navn, this.skyggeTern)
+      : this.skyggeTern.map(([kol, raek]) => ({ kol, raek, ok: this.styring.kanBygge(navn, kol, raek) }));
+    return { navn, grunde };
+  }
+
+  private tegnSkygge(): void {
+    const navn = this.bygValgt;
+    if (!navn || this.skyggeTern.length === 0) {
+      this.lag.skygge('', 1, []);
+      return;
+    }
+    const s = this.v.katalog.bygninger.get(navn)?.stoerrelse ?? 1;
+    this.lag.skygge(navn, s, this.skyggeNu().grunde);
+  }
+
   saetPause(p: boolean): void {
     if (this.slut) return;
     this.pause = p;
+    if (p) this.lukByg();
     this.kort?.remove();
     this.kort = p
       ? visPause(
@@ -172,6 +295,7 @@ export class Spil {
       if (n === MAKS_TRIN_PR_BILLEDE) this.akk = Math.min(this.akk, trin);
     }
     this.lag.tegn(this.pause || this.slut ? 1 : Math.min(1, this.akk / trin), this.valgtSaet());
+    this.tegnSkygge();
     this.hud.opdater(this.hudData());
   }
 
@@ -204,11 +328,20 @@ export class Spil {
         : null,
       pause: this.pause,
       fart: this.fart,
+      byg: {
+        aaben: this.bygAaben,
+        valgt: this.bygValgt,
+        bygninger: [...v.katalog.bygninger.values()]
+          .filter((d) => d.kanBygges && d.kunHold !== 'fjende')
+          .map((d) => ({ navn: d.navn, pris: d.pris, kanBetale: v.kanBetale(SPILLER, d.pris) })),
+      },
+      kanFjernes: !this.bygAaben && st.kanFjernes(),
     };
   }
 
   private visSlut(resultat: Resultat): void {
     this.slut = resultat;
+    this.lukByg();
     this.kort?.remove();
     this.kort = visSlut(
       this.stage,
@@ -231,6 +364,7 @@ export class Spil {
     this.lukket = true;
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.opdater);
     this.scene.game.events.off('aos-tryk', this.tryk);
+    this.scene.saetTegner(null);
     this.kort?.remove();
     this.hud.luk();
     this.lag.luk();

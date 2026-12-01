@@ -80,3 +80,20 @@ export async function fingre(page) {
 export async function status(page) {
   return page.evaluate(() => window.aos.status());
 }
+
+/** Spillets tilstand (se window.aos i main.ts). */
+export const spilNu = (page) => page.evaluate(() => window.aos.spil());
+
+/** Et tern og en knap som punkter på siden, og et tryk med en finger på dem. */
+export const ternPunkt = (page, kol, raek) => page.evaluate(([k, r]) => window.aos.tern(k, r), [kol, raek]);
+export async function trykPaaKnap(page, f, navn) {
+  const b = await page.locator(`[data-knap="${navn}"]`).boundingBox();
+  if (!b) throw new Error(`knappen ${navn} kan ikke ses`);
+  await f.tryk(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(200);
+}
+export async function trykPaaTern(page, f, kol, raek) {
+  const p = await ternPunkt(page, kol, raek);
+  await f.tryk(p.x, p.y);
+  await page.waitForTimeout(200);
+}

@@ -34,6 +34,8 @@ const OPGIV_TID = 3;
 const OPGIVET = 'opgivet:';
 /** En fjende, figuren selv har fået øje på, må højst koste så mange tern i stisøgningen. Så er den for langt væk. */
 const MAKS_SOEG_SELV = 1500;
+/** Så langt væk (tern) leder en arbejder efter det næste fundament, når den er færdig med et. */
+const NAESTE_FUNDAMENT = 8;
 
 export type Ordre =
   | { t: 'hvil' }
@@ -484,7 +486,8 @@ export class Verden {
     if (!b || b.slags !== 'bygning' || b.faerdig) return;
     for (const f of this.figurerMed(ids)) {
       if (!this.egenskaber(f).bygger || f.hold !== b.hold) continue;
-      const foer = f.ordre.t === 'saml' || f.ordre.t === 'aflever' ? kopi(f.ordre) : undefined;
+      // Det, arbejderen lavede før, huskes, også når den allerede var ved at bygge noget andet.
+      const foer = f.ordre.t === 'saml' || f.ordre.t === 'aflever' ? kopi(f.ordre) : f.ordre.t === 'byg' ? f.ordre.derefter : undefined;
       this.saetOrdre(f, { t: 'byg', maal: b.id, derefter: foer });
     }
   }
@@ -769,7 +772,9 @@ export class Verden {
     const b = this.indeks.get(o.maal);
     const by = e.bygger;
     if (!b || b.slags !== 'bygning' || b.faerdig || b.liv <= 0 || !by) {
-      this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
+      // Færdig: er der flere fundamenter tæt ved (fx en lang mur), bygges de også.
+      const naeste = by ? this.naesteFundament(f) : undefined;
+      this.saetOrdre(f, naeste ? { t: 'byg', maal: naeste.id, derefter: o.derefter } : (o.derefter ?? { t: 'hvil' }));
       return;
     }
     if (f.sti.length === 0 && this.afstand(f, b) <= VED) {
@@ -786,6 +791,21 @@ export class Verden {
     const ramt = (k: number, r: number) => afstandTilFelt(k + 0.5, r + 0.5, b.kol, b.raek, b.s) <= VED;
     const svar = this.gaaMod(f, e, dt, ramt, b.kol + b.s / 2, b.raek + b.s / 2, false);
     if (svar !== 'gaar') this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
+  }
+
+  /** Det nærmeste fundament på arbejderens hold inden for NAESTE_FUNDAMENT tern. */
+  private naesteFundament(f: Figur): Bygning | undefined {
+    let bedst: Bygning | undefined;
+    let bd = NAESTE_FUNDAMENT;
+    for (const b of this.t.bygninger) {
+      if (b.hold !== f.hold || b.faerdig || b.liv <= 0) continue;
+      const d = this.afstand(f, b);
+      if (d <= bd) {
+        bd = d;
+        bedst = b;
+      }
+    }
+    return bedst;
   }
 
   /** Det nærmeste tern med træ eller guld inden for en afstand, som en arbejder kan stå ved siden af. */
