@@ -1,26 +1,28 @@
 /**
- * Tegner spillets bygninger og figurer oven på kortet (KortScene), med midlertidig grafik fra
- * client/public/midlertidig (tegnet med designudkastets tegnekode). Den endelige grafik kommer i fase 5.
+ * Tegner spillets bygninger og figurer oven på kortet (KortScene).
+ *
+ * Har en ting sin endelige tegning i sin mappe (fx content/bygninger/borg/grafik/borg.svg), ligger den på
+ * billedarket og bruges. Ellers bruges den midlertidige grafik fra client/public/midlertidig, til fase 6 har tegnet resten.
  *
  * Phasers verden er SKALA gange designets pixel (se tegninger.ts). Dybden sættes efter ternene, så det forreste
- * står foran: terrænet har dybde 0, ringe under figurerne 5, bygninger og figurer 10 og op, liv og tegn øverst.
+ * står foran: terrænet har dybde 0, ringe under figurerne 5, bygninger, figurer og høj pynt 10 og op
+ * (DYBDE_TING + kol + raek), liv og tegn øverst.
  */
 import Phaser from 'phaser';
 import { SPILLER } from '../core/indhold';
 import type { Bygning, Figur, Haendelse, Verden } from '../core/verden';
 import { tileToScreen } from './iso';
-import { SKALA } from './tegninger';
+import { DYBDE_TING, RAMMER, SKALA, type Ramme } from './tegninger';
+import { figurFil, type Tilstand } from './billedark';
+import { bygningsDybde, figurDybde } from './dybde';
 import { fodpunkt } from '../ui/styring';
 
-/** Teksturerne tegnes i dobbelt opløsning af Phasers verden, så de er skarpe, når man zoomer ind på en retina-skærm. */
-const OPL = 2;
 const FIGUR_SKALA = 0.9;
 const MAPPE = '/midlertidig/';
 
-const FIGURER = ['arbejder', 'arbejder-trae', 'arbejder-guld', 'ridder', 'bueskytte', 'fjenderidder', 'trold'];
+/** Midlertidig grafik til det, der endnu ikke har sin endelige tegning (fase 6 tegner resten). */
+const FIGURER = ['ridder', 'bueskytte', 'fjenderidder', 'trold'];
 const BYGNINGER: Record<string, number> = {
-  borg: 2,
-  fjendeborg: 2,
   hus: 1,
   moelle: 2,
   taarn: 1,
@@ -34,7 +36,11 @@ const BYGNINGER: Record<string, number> = {
 const BYG_PAD = 18;
 const BYG_TOP = 150;
 
-const DYBDE = { ring: 5, ting: 10, liv: 100000, tegn: 100001 };
+const DYBDE = { ring: 5, ting: DYBDE_TING, liv: 100000, tegn: 100001 };
+
+/** Hvor mange billeder i sekundet figurerne går og arbejder med. */
+const GANG_FART = 8;
+const ARBEJDS_FART = 3;
 
 /** Hent den midlertidige grafik. Kaldes én gang, før spillet tegnes. */
 export function hentGrafik(scene: Phaser.Scene): Promise<void> {
@@ -43,7 +49,7 @@ export function hentGrafik(scene: Phaser.Scene): Promise<void> {
   for (const b of Object.keys(BYGNINGER)) if (!scene.textures.exists('byg-' + b)) mangler.push('byg-' + b);
   if (mangler.length === 0) return Promise.resolve();
   return new Promise((ok) => {
-    for (const navn of mangler) scene.load.svg(navn, MAPPE + navn + '.svg', { scale: SKALA * OPL });
+    for (const navn of mangler) scene.load.svg(navn, MAPPE + navn + '.svg', { scale: SKALA });
     scene.load.once(Phaser.Loader.Events.COMPLETE, () => ok());
     scene.load.start();
   });
@@ -51,13 +57,26 @@ export function hentGrafik(scene: Phaser.Scene): Promise<void> {
 
 /** Navnet på tegningen for en figur. Ukendte figurer får en ridder, til de får deres egen tegning. */
 function figurTegning(f: Figur): string {
-  if (f.navn === 'arbejder' && f.last) return f.last.ressource === 'trae' ? 'fig-arbejder-trae' : 'fig-arbejder-guld';
   return FIGURER.includes(f.navn) ? 'fig-' + f.navn : f.hold === SPILLER ? 'fig-ridder' : 'fig-fjenderidder';
 }
 
 interface Sprite {
   billede: Phaser.GameObjects.Image;
   navn: string;
+}
+
+/** En tegning: enten en ramme på billedarket (den endelige grafik) eller en midlertidig tekstur. */
+type Tegning = { ark: Ramme } | { tekstur: string };
+
+/** Den endelige tegning af en bygning, hvis den findes: content/bygninger/<navn>/grafik/<navn>.svg. */
+function bygningsRamme(navn: string): Ramme | undefined {
+  return RAMMER.get(`bygninger/${navn}/${navn}`);
+}
+
+/** Den endelige tegning af en figur i en tilstand, hvis figuren har endelige tegninger (se figurFil). */
+function figurRamme(navn: string, tilstand: Tilstand, billede: number, last?: string): Ramme | undefined {
+  const fil = figurFil(tilstand, billede, last, (f) => RAMMER.has(`figurer/${navn}/${f}`));
+  return fil ? RAMMER.get(`figurer/${navn}/${fil}`) : undefined;
 }
 
 export class SpilLag {
@@ -99,19 +118,14 @@ export class SpilLag {
       g.fillPath();
       g.strokePath();
       let b = this.skyggeBilleder[i];
-      const tegning = 'byg-' + (navn === 'mur' ? 'mur-x' : BYGNINGER[navn] ? navn : s === 2 ? 'kaserne' : 'hus');
       if (!b) {
-        b = this.scene.add.image(0, 0, tegning);
+        b = this.scene.add.image(0, 0, '__DEFAULT');
         this.skyggeBilleder.push(b);
       }
-      b.setTexture(tegning).setVisible(true);
-      const ts = BYGNINGER[tegning.slice(4)] ?? s;
-      const w = ts * 64 + 2 * BYG_PAD;
-      const h = ts * 32 + BYG_TOP + 20;
-      b.setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h);
-      b.setScale(s / ts / OPL);
+      b.setVisible(true);
+      this.saetBygningsbillede(b, navn === 'mur' ? 'mur-x' : navn, s);
       b.setPosition(a.x * SKALA, a.y * SKALA);
-      b.setDepth(DYBDE.ting + t.kol + t.raek + s + 0.5);
+      b.setDepth(bygningsDybde({ kol: t.kol, raek: t.raek, s }) + 0.5);
       b.setAlpha(0.6).setTint(t.ok ? 0xc8ffc8 : 0xff8080);
     });
     for (let i = grunde.length; i < this.skyggeBilleder.length; i++) this.skyggeBilleder[i].setVisible(false);
@@ -147,37 +161,66 @@ export class SpilLag {
     }
   }
 
-  private sprite(id: number, navn: string): Phaser.GameObjects.Image {
+  private sprite(id: number, tegning: Tegning): Phaser.GameObjects.Image {
+    const navn = 'ark' in tegning ? 'ark:' + tegning.ark.navn : tegning.tekstur;
     let s = this.sprites.get(id);
-    if (s && s.navn !== navn) {
-      s.billede.setTexture(navn);
-      s.navn = navn;
-    }
     if (!s) {
-      s = { billede: this.scene.add.image(0, 0, navn), navn };
+      s = { billede: this.scene.add.image(0, 0, '__DEFAULT'), navn: '' };
       this.sprites.set(id, s);
     }
+    if (s.navn !== navn) {
+      if ('ark' in tegning) {
+        const r = tegning.ark;
+        s.billede.setTexture('ark', r.navn).setOrigin(r.ax / r.w, r.ay / r.h);
+      } else {
+        s.billede.setTexture(tegning.tekstur);
+      }
+      s.navn = navn;
+    }
     return s.billede;
+  }
+
+  /**
+   * Sæt en bygnings billede: den endelige tegning, hvis den findes, ellers den midlertidige.
+   * Ankeret er det øverste hjørne af bygningens første tern. Giver navnet på den midlertidige tegning, der blev brugt.
+   */
+  private saetBygningsbillede(billede: Phaser.GameObjects.Image, navn: string, s: number): string {
+    const ramme = bygningsRamme(navn);
+    if (ramme) {
+      billede.setTexture('ark', ramme.navn).setOrigin(ramme.ax / ramme.w, ramme.ay / ramme.h).setScale(1);
+      return navn;
+    }
+    const n = BYGNINGER[navn] ? navn : s === 2 ? 'kaserne' : 'hus';
+    const ts = BYGNINGER[n];
+    const w = ts * 64 + 2 * BYG_PAD;
+    const h = ts * 32 + BYG_TOP + 20;
+    billede.setTexture('byg-' + n).setOrigin((ts * 32 + BYG_PAD) / w, BYG_TOP / h);
+    // En 2x2-tegning på en 1x1-bygning (eller omvendt) skaleres, så den passer til grunden.
+    billede.setScale(s / ts);
+    return n;
   }
 
   private tegnBygning(b: Bygning, valgt: boolean): void {
     let navn = b.navn;
     if (navn === 'mur') navn = this.murRetning(b);
     if (navn === 'taarn' && b.hold !== SPILLER) navn = 'taarn-fjende';
-    const n = BYGNINGER[navn] ? navn : b.s === 2 ? 'kaserne' : 'hus';
-    const s = BYGNINGER[n];
-    const billede = this.sprite(b.id, 'byg-' + n);
-    const w = s * 64 + 2 * BYG_PAD;
-    const h = s * 32 + BYG_TOP + 20;
-    billede.setOrigin((s * 32 + BYG_PAD) / w, BYG_TOP / h);
-    // En 2x2-tegning på en 1x1-bygning (eller omvendt) skaleres, så den passer til grunden.
-    const skala = b.s / s;
-    billede.setScale(skala / OPL);
+    let s = this.sprites.get(b.id);
+    if (!s) {
+      s = { billede: this.scene.add.image(0, 0, '__DEFAULT'), navn: '' };
+      this.sprites.set(b.id, s);
+    }
+    const billede = s.billede;
+    let n = navn;
+    if (s.navn !== navn) {
+      n = this.saetBygningsbillede(billede, navn, b.s);
+      s.navn = navn;
+    }
     const top = tileToScreen(b.kol - 0.5, b.raek - 0.5);
     billede.setPosition(top.x * SKALA, top.y * SKALA);
-    billede.setDepth(DYBDE.ting + b.kol + b.raek + b.s);
+    billede.setDepth(bygningsDybde(b));
     billede.setAlpha(b.faerdig ? 1 : 0.55);
-    billede.setTint(b.hold !== SPILLER && !['fjendeborg', 'fjendeport', 'taarn-fjende'].includes(n) ? 0xff9a9a : 0xffffff);
+    const roed = ['fjendeborg', 'fjendeport', 'taarn-fjende'].includes(n);
+    billede.setTint(b.hold !== SPILLER && !roed ? 0xff9a9a : 0xffffff);
 
     const midt = tileToScreen(b.kol + (b.s - 1) / 2, b.raek + (b.s - 1) / 2);
     if (valgt) this.ring(midt.x, midt.y, b.s * 30, 0xffe14d);
@@ -195,20 +238,27 @@ export class SpilLag {
   }
 
   private tegnFigur(f: Figur, andel: number, valgt: boolean): void {
-    const billede = this.sprite(f.id, figurTegning(f));
     const fra = this.forrige.get(f.id) ?? f;
     const x = fra.x + (f.x - fra.x) * andel;
     const y = fra.y + (f.y - fra.y) * andel;
     const p = fodpunkt({ x, y, id: f.id });
-    billede.setOrigin(62 / 124, 108 / 128);
+    const gaar = Math.abs(f.x - fra.x) + Math.abs(f.y - fra.y) > 1e-4;
+    // Hver figur har sit eget lille forspring i gangen, så en gruppe ikke går i takt.
+    const tid = this.scene.time.now / 1000 + (f.id % 7) * 0.13;
+    const tilstand: Tilstand = gaar ? 'gaa' : f.ordre.t === 'saml' || f.ordre.t === 'byg' ? 'arbejd' : f.ordre.t === 'angrib' ? 'slaa' : 'staa';
+    const nr = Math.floor(tid * (tilstand === 'gaa' ? GANG_FART : ARBEJDS_FART));
+    const ramme = figurRamme(f.navn, tilstand, nr, f.last?.ressource);
+    const billede = this.sprite(f.id, ramme ? { ark: ramme } : { tekstur: figurTegning(f) });
+    if (!ramme) billede.setOrigin(62 / 124, 108 / 128);
     // Figuren vender den vej, den går (på skærmen).
     const dx = (f.x - fra.x - (f.y - fra.y)) * 32;
     if (Math.abs(dx) > 0.01) this.vendt.set(f.id, dx < 0);
     const vendt = this.vendt.get(f.id) ?? f.hold !== SPILLER;
-    const naturlig = f.hold !== SPILLER; // fjendernes tegninger er spejlet fra start
-    billede.setScale(((vendt !== naturlig ? -1 : 1) * FIGUR_SKALA) / OPL, FIGUR_SKALA / OPL);
+    // De midlertidige fjender er tegnet spejlvendt. De endelige tegninger vender altid mod højre.
+    const naturlig = !ramme && f.hold !== SPILLER;
+    billede.setScale((vendt !== naturlig ? -1 : 1) * FIGUR_SKALA, FIGUR_SKALA);
     billede.setPosition(p.x * SKALA, p.y * SKALA);
-    billede.setDepth(DYBDE.ting + x + y);
+    billede.setDepth(figurDybde(x, y, this.v.bygninger));
     if (valgt) this.ring(p.x, p.y, 17, 0xffe14d);
     if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - 66, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
   }
