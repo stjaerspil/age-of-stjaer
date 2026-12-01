@@ -8,6 +8,6 @@ const taarn: BygningsData = {
   pris: { trae: 80, guld: 40 },
   byggetid: 12,
   kanBygges: true,
-  evner: { skyder: { skade: 10, raekkevidde: 5, pause: 1 } },
+  evner: { skyder: { skade: 10, raekkevidde: 5, pause: 1 }, opgraderes: { niveauer: 3, trae: 60, guld: 40 } },
 };
 export default taarn;

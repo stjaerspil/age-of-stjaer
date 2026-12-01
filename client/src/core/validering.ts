@@ -7,7 +7,7 @@ import { laesTiled, type Bane, type Fejl } from './bane';
 import { erBygningsData, fjendtlige, SPILLER, type Katalog } from './indhold';
 import type { Terraen } from './kort';
 import { afstande, omraader, udgangsTern, type Tern } from './sti';
-import { TERRAEN_REGLER, type Ressource } from './terraen';
+import { TERRAEN_REGLER, vedVand, type Ressource } from './terraen';
 import { Verden, type Valg } from './verden';
 
 /** Så mange skridt fra borgen skal der højst være til træ og til guld. */
@@ -52,6 +52,7 @@ export function validerBane(bane: Bane, katalog: Katalog): Fejl[] {
         optaget[r * n + k] = i + 1;
       }
     }
+    if (d.vedVand && !vedVand(kort, t.kol, t.raek, s)) return void fejl.push({ kode: 'ulovligt-tern', kol: t.kol, raek: t.raek, ting: t.navn });
   });
   if (fejl.length > 0) return fejl;
 

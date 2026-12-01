@@ -165,6 +165,7 @@ declare global {
       figur: (id: number) => { x: number; y: number } | null;
       spol: (sekunder: number) => void;
       terraen: (kol: number, raek: number) => string | null;
+      kig: (kol: number, raek: number) => void;
       giv: (trae: number, guld: number) => void;
       saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
@@ -189,7 +190,7 @@ function spilStatus() {
     valgtBygning: spil.styring.valgtBygning,
     grupper: spil.styring.grupper.map((g) => [...g]),
     figurer: v.figurer.map((f) => ({ id: f.id, navn: f.navn, hold: f.hold, x: f.x, y: f.y, ordre: f.ordre.t, liv: f.liv, maksLiv: f.maksLiv, stille: v.staarStille(f), hoejde: f.ur.hoejde ?? 0 })),
-    bygninger: v.bygninger.map((b) => ({ id: b.id, navn: b.navn, hold: b.hold, kol: b.kol, raek: b.raek, s: b.s, faerdig: b.faerdig, koe: b.koe.length, aaben: v.erAaben(b) })),
+    bygninger: v.bygninger.map((b) => ({ id: b.id, navn: b.navn, hold: b.hold, kol: b.kol, raek: b.raek, s: b.s, faerdig: b.faerdig, koe: b.koe.length, niveau: v.niveau(b), aaben: v.erAaben(b) })),
   };
 }
 
@@ -235,4 +236,9 @@ window.aos = {
     return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')), webgl: game.renderer.type === Phaser.WEBGL };
   },
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
+  // Til browsertestene: stil kameraet over et tern (fx floden, som ikke ligger ved borgen).
+  kig: (k, r) => {
+    const p = tileToScreen(k + 0.5, r + 0.5);
+    scene().kamera.centrer(p.x, p.y);
+  },
 };

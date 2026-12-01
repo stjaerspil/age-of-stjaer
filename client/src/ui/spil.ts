@@ -94,6 +94,11 @@ export class Spil {
         if (b && this.v.skiftPort(b.id)) window.StjaerLyd?.plop();
         else window.StjaerLyd?.forkert();
       },
+      opgrader: () => {
+        const b = this.styring.bygning();
+        if (b && this.v.opgrader(b.id) > 0) window.StjaerLyd?.plop();
+        else window.StjaerLyd?.forkert();
+      },
       fravaelg: () => (this.styring.valgtBygning = null),
       aabnByg: () => {
         this.bygAaben = true;
@@ -371,6 +376,7 @@ export class Spil {
             }),
             marked: markedData(v, b),
             port: portData(v, b),
+            opgrader: opgraderData(v, b),
           }
         : null,
       pause: this.pause,
@@ -425,6 +431,16 @@ function portData(v: Verden, b: Bygning): NonNullable<HudData['bygning']>['port'
   if (!v.kanSkiftePort(b)) return undefined;
   const fil = v.erAaben(b) ? b.navn : `${b.navn}-aaben-x`;
   return { billede: tegning('bygninger', b.navn, fil) ?? bygBillede(b.navn) };
+}
+
+/** Kan den valgte bygning opgraderes? Knappen viser bygningen, det næste niveau og prisen. */
+function opgraderData(v: Verden, b: Bygning): NonNullable<HudData['bygning']>['opgrader'] {
+  const p = v.kanOpgradere(b) ? v.opgraderPris(b) : null;
+  if (!p) return undefined;
+  // En mur opgraderes som hele stykket: knappen viser prisen for det hele. Er der kun råd til en del, tages så meget.
+  const alt = v.opgraderSaet(b).map((x) => v.opgraderPris(x)!);
+  const sum = { trae: alt.reduce((s, x) => s + x.trae, 0), guld: alt.reduce((s, x) => s + x.guld, 0) };
+  return { billede: bygBillede(b.navn), niveau: v.niveau(b) + 1, pris: sum, kanBetale: v.kanBetale(SPILLER, p) };
 }
 
 /** Markedets byttekurs, hvis den valgte bygning er spillerens marked, og om der er nok at give. */

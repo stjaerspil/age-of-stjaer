@@ -14,7 +14,8 @@ const NAVN = /^[a-z][a-z0-9-]{1,31}$/;
 const prisOk = (p: Pris) => Object.keys(p).sort().join() === 'guld,trae' && Object.values(p).every((x) => Number.isInteger(x) && x >= 0 && x <= 10000);
 
 /** En tom sandkasse at prøve ting af i. */
-const proeveVerden = () => new Verden(katalog, testBane(16, [], [t('borg', 0, 0, 0)], 'sandkasse', { arbejdere: 0 }));
+// Med vand i højre side, så havnen også har en plads.
+const proeveVerden = () => new Verden(katalog, testBane(16, Array.from({ length: 16 }, () => '.............~~~'), [t('borg', 0, 0, 0)], 'sandkasse', { arbejdere: 0 }));
 
 describe('Alt indhold', () => {
   for (const [slags, moduler] of Object.entries(MAPPER)) {
@@ -56,11 +57,14 @@ describe.each([...katalog.bygninger.values()].map((d) => [d.navn, d] as const))(
 
   it('kan placeres, gemmes og indlæses igen', () => {
     const v = proeveVerden();
-    const b = v.saetBygning(navn, 0, 6, 6, true)!;
+    // Det første sted, den må stå (havnen skal ligge ved vandet).
+    let [kol, raek] = [6, 6];
+    for (let i = 0; i < v.kort.stoerrelse ** 2 && !v.kanPlacere(navn, kol, raek); i++) [kol, raek] = [i % v.kort.stoerrelse, Math.floor(i / v.kort.stoerrelse)];
+    const b = v.saetBygning(navn, 0, kol, raek, true)!;
     expect(b).not.toBeNull();
-    expect(v.bygningPaa(6 + d.stoerrelse - 1, 6 + d.stoerrelse - 1)).toBe(b);
+    expect(v.bygningPaa(kol + d.stoerrelse - 1, raek + d.stoerrelse - 1)).toBe(b);
     const igen = Verden.indlaes(v.gem(), katalog)!;
-    expect(igen.ting(b.id)).toMatchObject({ navn, kol: 6, raek: 6, liv: b.liv });
+    expect(igen.ting(b.id)).toMatchObject({ navn, kol, raek, liv: b.liv });
   });
 });
 

@@ -82,6 +82,8 @@ export class SpilLag {
   private readonly sprites = new Map<number, Sprite>();
   /** Figurernes plads ved forrige trin, så de glider jævnt mellem trinene. */
   private forrige = new Map<number, { x: number; y: number; h: number }>();
+  /** Hvor mange skud hvert opgraderet kanontårn har skudt, så hvert fjerde kan være en vandballon. */
+  private readonly skud = new Map<number, number>();
   /** Trampoliner, der lige har skudt en figur op: id og tidspunkt (sekunder i scenen), så dugen kan fjedre. */
   private readonly hop = new Map<number, number>();
   private readonly ringe: Phaser.GameObjects.Graphics;
@@ -252,6 +254,24 @@ export class SpilLag {
     const hoej = b.s === 1 ? 62 : 84;
     if (!b.faerdig) this.bjaelke(midt.x, top.y - hoej, b.fremdrift, 0x3b8cff, b.s * 26);
     else if (b.maksLiv > 0 && b.liv < b.maksLiv) this.bjaelke(midt.x, top.y - hoej, b.liv / b.maksLiv, b.hold === SPILLER ? 0x57d163 : 0xff5a4a, b.s * 26);
+    // En opgraderet bygning har en guldstjerne for hvert niveau over det første.
+    const stjerner = this.v.niveau(b) - 1;
+    const lav = !!this.v.katalog.bygninger.get(b.navn)?.traekkes;
+    const r = lav ? 5 : 7;
+    for (let i = 0; i < stjerner; i++) this.stjerne(midt.x + (i - (stjerner - 1) / 2) * r * 2.3, lav ? top.y - 30 : top.y - hoej + 14, r);
+  }
+
+  private stjerne(x: number, y: number, r: number): void {
+    const punkter: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < 10; i++) {
+      const v = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 === 0 ? r : r * 0.45;
+      punkter.push(new Phaser.Math.Vector2(x + Math.cos(v) * rr, y + Math.sin(v) * rr));
+    }
+    this.liv.fillStyle(0xffcf33, 1);
+    this.liv.fillPoints(punkter, true);
+    this.liv.lineStyle(1.8, 0x2b2420, 1);
+    this.liv.strokePoints(punkter, true);
   }
 
   private tegnFigur(f: Figur, andel: number, valgt: boolean): void {
@@ -341,7 +361,31 @@ export class SpilLag {
       if (!angreb || angreb.raekkevidde <= 1.5) return;
       const a = this.punkt(fra);
       const b = this.punkt(til);
-      const pil = sc.add.circle(a.x * SKALA, (a.y - 40) * SKALA, 4 * SKALA, 0x2b2420).setDepth(DYBDE.tegn);
+      // Hangarskibet sender et lille fly, der flyver hen over målet og hjem igen.
+      const flyRamme = fra.slags === 'figur' && fra.navn === 'hangarskib' ? bygningsRamme('havn', 'fly') : undefined;
+      if (flyRamme) {
+        const fly = sc.add.image(a.x * SKALA, (a.y - 40) * SKALA, flyRamme.ark, flyRamme.navn).setDepth(DYBDE.tegn).setFlipX(b.x < a.x);
+        sc.tweens.add({
+          targets: fly,
+          x: b.x * SKALA,
+          y: (b.y - 70) * SKALA,
+          duration: 700,
+          ease: 'Sine.easeInOut',
+          yoyo: true,
+          onYoyo: () => fly.setFlipX(!fly.flipX),
+          onComplete: () => fly.destroy(),
+        });
+        return;
+      }
+      // Et opgraderet kanontårn skyder med ildkugler, og hvert fjerde skud er en vandballon (som i version 1).
+      let farve = 0x2b2420;
+      let r = 4;
+      if (fra.slags === 'bygning' && this.v.egenskaber(fra).opgraderes?.kunUdseende && this.v.niveau(fra) >= 2) {
+        const nr = (this.skud.get(fra.id) ?? 0) + 1;
+        this.skud.set(fra.id, nr);
+        [farve, r] = nr % 4 === 0 ? [0x4fb6ea, 7] : [0xff7a1a, 6];
+      }
+      const pil = sc.add.circle(a.x * SKALA, (a.y - 40) * SKALA, r * SKALA, farve).setDepth(DYBDE.tegn).setStrokeStyle(r > 4 ? 2 * SKALA : 0, 0x2b2420);
       sc.tweens.add({ targets: pil, x: b.x * SKALA, y: (b.y - 25) * SKALA, duration: 180, onComplete: () => pil.destroy() });
     } else if (h.t === 'karavane') {
       const marked = this.v.ting(h.id);

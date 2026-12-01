@@ -545,14 +545,15 @@ img.fig {
 }
 /* To priser (træ og guld) på én knap: lidt mindre tal, så de kan være der. */
 .pris:has(.pris-del + .pris-del) {
-  gap: 3px;
+  gap: 2px;
 }
 .pris:has(.pris-del + .pris-del) .pris-del {
-  font-size: 16px;
+  gap: 1px;
+  font-size: 14px;
 }
 .pris:has(.pris-del + .pris-del) .pris-del img {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 /* Små skærme: står efter grundreglen for .pic-boks, så den vinder. */
@@ -576,4 +577,17 @@ img.fig {
 .rund.hammer img {
   width: 64px;
   height: 64px;
+}
+
+/* Opgradering: en lille guldstjerne for hvert niveau i hjørnet af knappen. */
+.bt .stjerner {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  display: flex;
+  gap: 1px;
+}
+.bt .stjerner img {
+  width: 26px;
+  height: 26px;
 }

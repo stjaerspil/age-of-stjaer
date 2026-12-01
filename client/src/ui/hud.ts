@@ -91,7 +91,14 @@ function holdKnap(b: HTMLButtonElement, hold: () => void, ms = 600): void {
   );
 }
 
+/** Knappen, der opgraderer en bygning: bygningen med en stjerne for hvert niveau over det første, og prisen. */
+function opgraderKnap(o: { billede: string; niveau: number; pris: Pris }, tryk: () => void): HTMLButtonElement {
+  const stjerner = el('span', 'stjerner', ...Array.from({ length: o.niveau - 1 }, () => billede(ikon('stjerne'), 'stjerne')));
+  return knap('bt', 'opgrader', [el('span', 'pic-boks', billede(o.billede, 'bygpic')), stjerner, pris(o.pris)], tryk);
+}
+
 /** Det, menuen viser. Spillet giver et nyt billede af det hvert billede, og menuen ændrer kun det, der er nyt. */
+
 export interface HudData {
   ressourcer: Pris;
   befolkning: { brugt: number; plads: number };
@@ -106,6 +113,8 @@ export interface HudData {
     marked?: { give: number; faa: number; kan: Record<'trae' | 'guld', boolean> };
     /** En mur eller voldgrav, der kan laves om: billedet af det, den bliver til (port, bro eller lukket igen). */
     port?: { billede: string };
+    /** Kan opgraderes: billedet, det næste niveau (stjerner), prisen for det hele (hele muren), og om der er råd til noget. */
+    opgrader?: { billede: string; niveau: number; pris: Pris; kanBetale: boolean };
   } | null;
   pause: boolean;
   fart: number;
@@ -127,6 +136,8 @@ export interface HudHandlinger {
   handel(fra: 'trae' | 'guld'): void;
   /** Lav muren om til en port (voldgraven til en bro), eller tilbage igen. */
   port(): void;
+  /** Opgradér den valgte bygning (eller muren) ét niveau. */
+  opgrader(): void;
   fravaelg(): void;
   aabnByg(): void;
   lukByg(): void;
@@ -298,7 +309,7 @@ export class Hud {
       k.classList.toggle('on', d.byg.valgt === x.navn);
     });
     // Knapperne laves kun, når en anden bygning vælges, så et tryk ikke går tabt, mens tallene skifter.
-    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}:${b.marked ? 'marked' : ''}:${b.port?.billede ?? ''}` : '';
+    const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}:${b.marked ? 'marked' : ''}:${b.port?.billede ?? ''}:${b.opgrader ? `${b.opgrader.niveau}/${b.opgrader.pris.trae}/${b.opgrader.pris.guld}` : ''}` : '';
     if (laverNoegle !== this.laverNoegle) {
       this.laverNoegle = laverNoegle;
       this.laver.replaceChildren(
@@ -308,8 +319,11 @@ export class Hud {
         }),
         ...(b?.marked ? (['trae', 'guld'] as const).map((fra) => handelKnap(fra, b.marked!.give, b.marked!.faa, () => this.h.handel(fra))) : []),
         ...(b?.port ? [knap('bt', 'port', [el('span', 'pic-boks', billede(b.port.billede, 'byg'))], () => this.h.port())] : []),
+        ...(b?.opgrader ? [opgraderKnap(b.opgrader, () => this.h.opgrader())] : []),
       );
     }
+    const ok = this.laver.querySelector<HTMLElement>('[data-knap="opgrader"]');
+    if (ok && b?.opgrader) ok.classList.toggle('off', !b.opgrader.kanBetale);
     if (b) {
       b.laver.forEach((f, i) => {
         const k = this.laver.children[i] as HTMLElement;
