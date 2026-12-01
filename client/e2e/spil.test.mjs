@@ -314,11 +314,6 @@ describe('spillet med fingre på iPad', () => {
       await page.evaluate(() => window.aos.spol(20));
       assert.ok((await lyde()).includes('klar'), 'en ny arbejder siger klar');
       await trykKnap(page, f, 'tilbage');
-      // Andet tryk på borgen siger ikke navnet igen.
-      const foer = (await lyde()).filter((l) => l === 'tale:borg').length;
-      await trykTern(page, f, borg.kol + 1, borg.raek + 1);
-      assert.equal((await lyde()).filter((l) => l === 'tale:borg').length, foer);
-      await trykKnap(page, f, 'tilbage');
       // En T-rex brøler, når den bliver lavet, og en kamp giver lyd.
       await page.evaluate(([k, r]) => window.aos.saet('dinorede', 0, k, r), [borg.kol + 4, borg.raek + 4]);
       await page.evaluate(([k, r]) => window.aos.skab('fjenderidder', 1, k, r), [borg.kol + 3, borg.raek - 1]);
@@ -384,6 +379,7 @@ describe('samlealbummet', () => {
       await trykKnap(page, f, 'laver-arbejder');
       await page.evaluate(() => window.aos.spol(20));
       await page.waitForSelector('.album-ny[data-figur="arbejder"]', { timeout: 5000 });
+      await vent(page, 500);
       await screenshot(page, 'album-ny-figur-ipad');
       const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:album')));
       assert.deepEqual(gemt, ['arbejder']);

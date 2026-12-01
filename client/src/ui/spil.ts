@@ -75,6 +75,8 @@ export class Spil {
     private readonly stage: HTMLElement,
     private readonly valg: SpilValg,
   ) {
+    // Banens egne figurer (arbejderne fra start) er ikke lavet af barnet: de tæller ikke i albummet.
+    for (const h of v.tagHaendelser()) if (h.t !== 'lavet') v.haendelse(h);
     this.styring = new Styring(v);
     this.lag = new SpilLag(scene, v);
     this.hud = new Hud(stage, {
