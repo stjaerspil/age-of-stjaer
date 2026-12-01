@@ -263,6 +263,41 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6h: værksted med katapult og kanontårn, mens de skyder', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const ids = await page.evaluate(([k, r]) => [
+        window.aos.saet('vaerksted', 0, k + 3, r - 3),
+        window.aos.saet('kanontaarn', 0, k + 4, r + 1),
+        window.aos.skab('katapult', 0, k + 3, r + 3),
+        window.aos.skab('trold', 1, k + 8, r + 1),
+        window.aos.skab('trold', 1, k + 8, r + 2),
+      ], [k, r]);
+      for (const id of ids) assert.ok(id !== null, 'kunne sættes');
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const n of ['bygninger/vaerksted/vaerksted', 'bygninger/kanontaarn/kanontaarn']) assert.ok(g.endelige.includes(n), n);
+      for (const fil of ['staa', 'gaa-0', 'gaa-1', 'gaa-2', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/katapult/${fil}`), fil);
+      // vælg værkstedet med fingeren: strimlen viser katapulten
+      const f = await fingre(page);
+      await trykPaaTern(page, f, k + 4, r - 2);
+      await page.waitForSelector('[data-knap="laver-katapult"]', { state: 'visible', timeout: 20000 });
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6h-vaerksted-ipad');
+      await page.evaluate(() => window.aos.spol(2));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6h-kanontaarn-ipad-kamp');
+      const efter = await page.evaluate(() => window.aos.spil());
+      const fjender = efter.figurer.filter((x) => x.hold === 1);
+      assert.ok(fjender.length < 2 || fjender.every((x) => x.liv < x.maksLiv), 'kuglen har ikke ramt begge trolde');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {

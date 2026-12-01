@@ -64,6 +64,8 @@ export interface Angreb {
   pause: number;
   /** Skaden ganges med dette mod bygninger. */
   modBygning: number;
+  /** Rammer også alle fjendens figurer inden for så mange tern af målet (kanonkugle, katapultsten). */
+  omraade?: number;
 }
 
 /** Hvor en figur kan færdes. */
