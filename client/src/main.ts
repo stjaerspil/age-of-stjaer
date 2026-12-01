@@ -162,6 +162,7 @@ declare global {
       terraen: (kol: number, raek: number) => string | null;
       giv: (trae: number, guld: number) => void;
       saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
+      skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skygge: () => ReturnType<Spil['skyggeNu']> | null;
       grafik: () => { ark: { navn: string; bredde: number; hoejde: number }[]; endelige: string[] };
     };
@@ -213,6 +214,8 @@ window.aos = {
   giv: (trae, guld) => spil?.v.giv(0, { trae, guld }),
   // Til browsertestene: sæt en færdig bygning på kortet (som en bane gør).
   saet: (navn, hold, kol, raek) => spil?.v.saetBygning(navn, hold, kol, raek, true)?.id ?? null,
+  // Til browsertestene: skab en figur på et tern.
+  skab: (navn, hold, kol, raek) => spil?.v.skab(navn, hold, kol, raek)?.id ?? null,
   grafik: () => {
     const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
     const ark = navne.map((navn) => {

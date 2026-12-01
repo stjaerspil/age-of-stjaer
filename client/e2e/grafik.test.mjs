@@ -95,4 +95,34 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+
+  it('fase 6: ridder, bueskytte, fjenderidder og trold i endelig stil, mens de går og slås', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const ids = await page.evaluate(({ k, r }) => {
+        const ud = [];
+        for (const [n, h, dk, dr] of [['ridder', 0, 3, -1], ['ridder', 0, 3, 0], ['bueskytte', 0, 2, 2], ['bueskytte', 0, 3, 2], ['fjenderidder', 1, 6, -1], ['fjenderidder', 1, 6, 1], ['trold', 1, 7, 0]]) {
+          ud.push(window.aos.skab(n, h, k + dk, r + dr));
+        }
+        return ud;
+      }, { k: borg.kol, r: borg.raek });
+      for (const id of ids) assert.ok(id !== null, 'figuren kunne skabes');
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const navn of ['ridder', 'bueskytte', 'fjenderidder', 'trold']) {
+        for (const fil of ['staa', 'gaa-0', 'gaa-3', 'slaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+      }
+      await page.evaluate(() => window.aos.zoom(2));
+      await page.evaluate(() => window.aos.spol(1.5));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6-figurer-ipad-zoom-2');
+      await page.evaluate(() => window.aos.spol(1.5));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6-figurer-ipad-kamp');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
 });

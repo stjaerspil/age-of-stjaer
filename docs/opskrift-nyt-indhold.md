@@ -90,7 +90,7 @@ fx `mur-nv-sv.svg`. Den lige mur langs kol (og en mur uden naboer) er `mur.svg`.
 Landskabet ligger på det første billedark (`ark`), bygninger og figurer på de næste (`ark-1`, `ark-2`, ...), hver
 højst 4096 x 4096. Der kommer selv flere ark til, når der tegnes mere.
 
-Bygningerne tegnes i `design/tegnekode/endelig_bygninger.py`, som `endelig.py` kalder.
+Bygningerne tegnes i `design/tegnekode/endelig_bygninger.py` og figurerne i `endelig_figurer.py`, som `endelig.py` kalder.
 
 Mangler en figur en tegning (fx `slaa`), bruges den nærmeste, der findes (se `figurFil` i `client/src/render/billedark.ts`).
 Har en ting endnu ingen `grafik/`, tegnes den midlertidige grafik fra `client/public/midlertidig/`.
