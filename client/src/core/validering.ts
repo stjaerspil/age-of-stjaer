@@ -6,7 +6,7 @@
 import { laesTiled, type Bane, type Fejl } from './bane';
 import { erBygningsData, fjendtlige, SPILLER, type Katalog } from './indhold';
 import type { Terraen } from './kort';
-import { afstande, type Tern } from './sti';
+import { afstande, omraader, udgangsTern, type Tern } from './sti';
 import { TERRAEN_REGLER, type Ressource } from './terraen';
 import { Verden, type Valg } from './verden';
 
@@ -40,6 +40,9 @@ export function validerBane(bane: Bane, katalog: Katalog): Fejl[] {
     const d = katalog.ting(t.navn);
     if (!d || !erBygningsData(d)) return void fejl.push({ kode: 'ukendt-ting', kol: t.kol, raek: t.raek, ting: t.navn });
     const s = d.stoerrelse;
+    if ((d.kunHold === 'spiller' && t.hold !== SPILLER) || (d.kunHold === 'fjende' && t.hold === SPILLER)) {
+      return void fejl.push({ kode: 'forkert-hold', kol: t.kol, raek: t.raek, ting: t.navn });
+    }
     if (t.kol < 0 || t.raek < 0 || t.kol + s > n || t.raek + s > n) return void fejl.push({ kode: 'uden-for-kortet', kol: t.kol, raek: t.raek, ting: t.navn });
     for (let r = t.raek; r < t.raek + s; r++) {
       for (let k = t.kol; k < t.kol + s; k++) {
@@ -60,17 +63,32 @@ export function validerBane(bane: Bane, katalog: Katalog): Fejl[] {
   if (fejl.length > 0) return fejl;
 
   // Fjenderne skal kunne gå hen til borgen, og der skal være træ og guld tæt på.
+  // Bygninger, som ingen kan vælte (liv 0), og fjendens egne bygninger spærrer vejen. Spillerens kan fjenden vælte.
   const borg = egne[0];
   const sBorg = katalog.bygninger.get(borg.navn)!.stoerrelse;
-  const gaa = (k: number, r: number) => TERRAEN_REGLER[kort.hent(k, r)].gaa;
+  const spaerret = new Uint8Array(n * n);
+  for (const t of bane.ting) {
+    const d = katalog.bygninger.get(t.navn)!;
+    if (t.hold === SPILLER && d.liv > 0) continue;
+    for (let r = t.raek; r < t.raek + d.stoerrelse; r++) for (let k = t.kol; k < t.kol + d.stoerrelse; k++) spaerret[r * n + k] = 1;
+  }
+  const gaa = (k: number, r: number) => TERRAEN_REGLER[kort.hent(k, r)].gaa && !spaerret[r * n + k];
   const d = afstande(n, rundtOm(borg.kol, borg.raek, sBorg).filter(([k, r]) => kort.indenfor(k, r) && gaa(k, r)), gaa);
   const naaet = (k: number, r: number, maks = Infinity) => kort.indenfor(k, r) && d[r * n + k] >= 0 && d[r * n + k] <= maks;
 
+  // Figurer kommer ud i det største område, man kan gå i, ved siden af bygningen (som i spillet).
+  // Derfra skal de kunne nå borgen.
+  const omr = omraader(n, (k, r) => TERRAEN_REGLER[kort.hent(k, r)].gaa);
+  const udgang = (kol: number, raek: number, s: number) => udgangsTern(kol, raek, s, n, omr, (k, r) => !optaget[r * n + k]);
+
   for (const t of bane.ting) {
     if (!fjendtlige(SPILLER, t.hold) || katalog.egenskaber(t.navn).laver.length === 0) continue;
-    const s = katalog.bygninger.get(t.navn)!.stoerrelse;
-    if (!rundtOm(t.kol, t.raek, s).some(([k, r]) => naaet(k, r))) fejl.push({ kode: 'fjende-kan-ikke-naa', kol: t.kol, raek: t.raek, ting: t.navn });
+    const ud = udgang(t.kol, t.raek, katalog.bygninger.get(t.navn)!.stoerrelse);
+    if (!ud || !naaet(ud[0], ud[1])) fejl.push({ kode: 'fjende-kan-ikke-naa', kol: t.kol, raek: t.raek, ting: t.navn });
   }
+  // Spillerens arbejdere kommer også ud ved borgen og skal kunne komme rundt.
+  const hjem = udgang(borg.kol, borg.raek, sBorg);
+  if (!hjem || !naaet(hjem[0], hjem[1])) fejl.push({ kode: 'ingen-plads-ved-borgen', kol: borg.kol, raek: borg.raek, ting: borg.navn });
 
   const finder = (slags: Ressource): boolean => {
     for (let r = 0; r < n; r++) {

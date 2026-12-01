@@ -8,6 +8,7 @@ const borg: BygningsData = {
   pris: { trae: 0, guld: 0 },
   byggetid: 60,
   kanBygges: false,
+  kunHold: 'spiller',
   evner: {
     hjerte: {},
     lager: {},

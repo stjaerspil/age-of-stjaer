@@ -84,3 +84,40 @@ describe('aabnBane', () => {
     expect(aabnBane('{', katalog)).toEqual({ fejl: [{ kode: 'ikke-json' }] });
   });
 });
+
+describe('validerBane: huller fundet i review', () => {
+  it('borg, fjendeborg og fjendeport må kun stå på deres eget hold', () => {
+    expect(koder(testBane(16, SKOV, [t('borg', 0, 2, 2), t('fjendeport', 0, 12, 12)]))).toEqual(['forkert-hold']);
+    expect(koder(testBane(16, SKOV, [t('fjendeborg', 0, 2, 2)]))).toEqual(['forkert-hold']);
+    expect(koder(testBane(16, SKOV, [t('borg', 1, 2, 2)]))).toEqual(['forkert-hold']);
+  });
+
+  it('en fjendeport, der ikke kan væltes, spærrer vejen gennem et hul i bjergene', () => {
+    // Bjerge på tværs med et hul på 2 tern (kol 7 og 8), og en fjendeport i hullet.
+    const rows = [...SKOV, '', '', '^^^^^^^..^^^^^^^', '^^^^^^^..^^^^^^^'];
+    expect(koder(testBane(16, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 12, 14)], 'hold-stand'))).toEqual([]);
+    expect(koder(testBane(16, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 12, 14), t('fjendeport', 1, 7, 10)], 'hold-stand'))).toEqual(['fjende-kan-ikke-naa', 'fjende-kan-ikke-naa']);
+    // En mur på fjendens hold spærrer også, men en mur på spillerens hold kan fjenden vælte.
+    expect(koder(testBane(16, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 12, 14), t('mur', 1, 7, 10), t('mur', 1, 8, 10)], 'hold-stand'))).toEqual(['fjende-kan-ikke-naa']);
+    expect(koder(testBane(16, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 12, 14), t('mur', 0, 7, 10), t('mur', 0, 8, 10)], 'hold-stand'))).toEqual([]);
+  });
+
+  it('en lille lomme af græs ved fjendeporten narrer hverken valideringen eller spillet', () => {
+    // Porten står i (10, 10) til (11, 11). Det første tern, figurer før kom ud på, er (9, 12): et græstern omgivet af vand.
+    const rows = [...SKOV, '', '', '', '.........~', '........~.~~~~~~', '........~~~~~~~~'];
+    const bane = testBane(16, rows, [t('borg', 0, 2, 2), t('fjendeport', 1, 10, 10)], 'hold-stand');
+    expect(bane.kort.hent(9, 12)).toBe('graes');
+    expect(koder(bane)).toEqual([]);
+    const v = aabnBane(skrivTiled(bane), katalog).verden!;
+    v.koer(200);
+    for (const f of v.figurer.filter((x) => x.hold === 1)) expect([Math.floor(f.x), Math.floor(f.y)]).not.toEqual([9, 12]);
+    expect(v.figurer.filter((x) => x.hold === 1).length + v.tagHaendelser().filter((h) => h.t === 'puf').length).toBeGreaterThan(0);
+  });
+
+  it('banen får ikke lov at bede om flere arbejdere eller mere træ og guld end grænsen', () => {
+    const json = skrivTiled(testBane(16, SKOV, [t('borg', 0, 2, 2)], 'sandkasse', { arbejdere: 1e9, trae: -1e308, guld: 1e12 }));
+    const v = aabnBane(json, katalog).verden!;
+    expect(v.figurer).toHaveLength(10);
+    expect(v.ressourcer(0)).toEqual({ trae: 0, guld: 5000 });
+  });
+});

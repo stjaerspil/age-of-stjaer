@@ -33,6 +33,8 @@ export interface BygningsData {
   staarPaa?: Terraen[];
   /** Kan barnet bygge den? Borgen og fjendens ting kan ikke. */
   kanBygges: boolean;
+  /** Må kun stå på spillerens hold eller kun på fjendens i en bane. Mangler den, må den stå på begge. */
+  kunHold?: 'spiller' | 'fjende';
   evner: Evner;
 }
 

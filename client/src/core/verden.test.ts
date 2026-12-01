@@ -281,3 +281,37 @@ describe('Gem og indlæs', () => {
     expect(Verden.indlaes(JSON.stringify({ ...g, terraen: 'abc' }), katalog)).toBeNull();
   });
 });
+
+describe('Rettelser fra review', () => {
+  it('figurer, der ikke kan nå en fjende på en ø, får ikke spillet til at hænge', () => {
+    const rows = ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '~~~', '~.~', '~~~'];
+    const v = new Verden(katalog, testBane(128, rows, [t('borg', 0, 60, 60)], 'sandkasse', { arbejdere: 0 }));
+    skabt(v, 'trold', 1, 1, 20);
+    for (let i = 0; i < 30; i++) skabt(v, 'ridder', 0, 1 + (i % 6), 13 + Math.floor(i / 6));
+    const start = performance.now();
+    v.koer(10);
+    expect(performance.now() - start).toBeLessThan(400);
+  });
+
+  it('arbejderen finder nyt træ ved det gamle sted, når ternet er tømt mens den var hjemme', () => {
+    const rows = ['', '', '', '', '', '', '...................TTTTT', '...................TTTTT'];
+    const v = sandkasse(rows, [t('borg', 0, 3, 4)]);
+    const a = [0, 1, 2].map((i) => skabt(v, 'arbejder', 0, 6, 3 + i));
+    for (const f of a) {
+      v.saml([f.id], 19, 6);
+      v.koer(3);
+    }
+    v.koer(120);
+    for (const f of a) expect(f.ordre.t).not.toBe('hvil');
+  });
+
+  it('banens kort ændres ikke, når skoven fældes', () => {
+    const bane = testBane(24, ['', '', '', '', '', '', '', '........T'], [t('borg', 0, 2, 2)], 'sandkasse', { arbejdere: 0 });
+    const v = new Verden(katalog, bane);
+    v.t.rest[7 * 24 + 8] = 5;
+    v.saml([skabt(v, 'arbejder', 0, 6, 6).id], 8, 7);
+    v.koer(20);
+    expect(v.kort.hent(8, 7)).toBe('graes');
+    expect(bane.kort.hent(8, 7)).toBe('skov');
+  });
+});

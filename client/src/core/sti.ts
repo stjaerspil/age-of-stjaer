@@ -154,3 +154,61 @@ export function afstande(n: number, start: Tern[], kanGaa: (kol: number, raek: n
   }
   return d;
 }
+
+/** Sammenhængende områder, man kan gå i (lige skridt). Hvert tern får et områdenummer (-1: kan ikke betrædes). */
+export function omraader(n: number, kanGaa: (kol: number, raek: number) => boolean): { nr: Int32Array; stoerrelse: number[] } {
+  const nr = new Int32Array(n * n).fill(-1);
+  const stoerrelse: number[] = [];
+  const koe: number[] = [];
+  for (let s = 0; s < n * n; s++) {
+    if (nr[s] !== -1 || !kanGaa(s % n, Math.floor(s / n))) continue;
+    const o = stoerrelse.length;
+    nr[s] = o;
+    koe.length = 0;
+    koe.push(s);
+    for (let h = 0; h < koe.length; h++) {
+      const i = koe[h];
+      const k = i % n;
+      const r = (i - k) / n;
+      for (const [dk, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nk = k + dk;
+        const nr2 = r + dr;
+        if (nk < 0 || nr2 < 0 || nk >= n || nr2 >= n) continue;
+        const ni = nr2 * n + nk;
+        if (nr[ni] !== -1 || !kanGaa(nk, nr2)) continue;
+        nr[ni] = o;
+        koe.push(ni);
+      }
+    }
+    stoerrelse.push(koe.length);
+  }
+  return { nr, stoerrelse };
+}
+
+/** Et område skal være mindst så stort, før en figur sættes ud i det. Mindre områder er lommer. */
+export const MIN_OMRAADE = 16;
+
+/**
+ * Ternet, hvor en figur kommer ud ved en bygning på s x s tern. Søger udad i ringe (rækken neden for først)
+ * og tager det første tern i et område på mindst MIN_OMRAADE tern. Findes intet, fås ternet i det største område.
+ */
+export function udgangsTern(kol: number, raek: number, s: number, n: number, omr: { nr: Int32Array; stoerrelse: number[] }, fri: (k: number, r: number) => boolean): Tern | null {
+  let bedst: Tern | null = null;
+  let str = -1;
+  for (let ring = 1; ring <= 8; ring++) {
+    for (let r = raek + s - 1 + ring; r >= raek - ring; r--) {
+      for (let k = kol - ring; k <= kol + s - 1 + ring; k++) {
+        const kant = r === raek - ring || r === raek + s - 1 + ring || k === kol - ring || k === kol + s - 1 + ring;
+        if (!kant || k < 0 || r < 0 || k >= n || r >= n || !fri(k, r)) continue;
+        const o = omr.nr[r * n + k];
+        if (o < 0) continue;
+        if (omr.stoerrelse[o] >= MIN_OMRAADE) return [k, r];
+        if (omr.stoerrelse[o] > str) {
+          str = omr.stoerrelse[o];
+          bedst = [k, r];
+        }
+      }
+    }
+  }
+  return bedst;
+}

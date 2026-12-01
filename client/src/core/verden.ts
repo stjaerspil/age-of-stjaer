@@ -13,18 +13,23 @@ import { Kort, TERRAEN, type Terraen } from './kort';
 import { fjendtlige, SPILLER, type Banetype, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
 import type { Bane } from './bane';
 import { TERRAEN_REGLER, type Ressource } from './terraen';
-import { afstandTilFelt, findSti, type Tern } from './sti';
+import { afstandTilFelt, findSti, omraader, udgangsTern, type Tern } from './sti';
 
 /** Sekunder pr. trin. */
 export const TRIN = 0.1;
 /** Flest figurer et hold kan have. */
 export const MAKS_BEFOLKNING = 60;
+/** Højst så meget træ og guld og så mange arbejdere fra start (banen kan ikke bede om mere). */
+export const MAKS_START = 5000;
+export const MAKS_ARBEJDERE = 10;
 /** Flest figurer i kø i en bygning. */
 export const MAKS_KOE = 5;
 /** Ekstra pris for at gå gennem en fjendes bygning (som så skal væltes først). */
 const GENNEM_PRIS = 12;
 /** Så tæt skal man være på en bygning (fra midten af figuren til bygningens kant) for at bygge eller aflevere. */
 const VED = 0.8;
+/** Sekunder en figur venter med at kigge efter fjender, når den ikke kunne nå sit mål. */
+const OPGIV_TID = 3;
 
 export type Ordre =
   | { t: 'hvil' }
@@ -124,6 +129,8 @@ export class Verden {
   private readonly optaget: Int32Array;
   private readonly indeks = new Map<number, Ting>();
   private haendelser: Haendelse[] = [];
+  /** Områder man kan gå i, regnet ud fra terrænet. Regnes igen, når terrænet ændrer sig. */
+  private omr?: { nr: Int32Array; stoerrelse: number[] };
 
   constructor(
     readonly katalog: Katalog,
@@ -134,8 +141,10 @@ export class Verden {
     const bt = katalog.banetyper.get(bane.banetype);
     if (!bt) throw new Error(`Ukendt banetype: "${bane.banetype}"`);
     this.banetype = bt;
-    this.kort = bane.kort;
-    const n = this.kort.stoerrelse;
+    const n = bane.kort.stoerrelse;
+    // Verden får sin egen kopi af kortet, så banen kan startes igen med fuld skov.
+    this.kort = new Kort(n);
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) this.kort.saet(k, r, bane.kort.hent(k, r));
     this.optaget = new Int32Array(n * n);
     if (gemt) {
       this.t = gemt;
@@ -147,7 +156,7 @@ export class Verden {
       return;
     }
     const tal = bane.tal;
-    const start: Pris = { trae: tal.trae ?? 200, guld: tal.guld ?? 150 };
+    const start: Pris = { trae: klem(tal.trae, 0, MAKS_START, 200), guld: klem(tal.guld, 0, MAKS_START, 150) };
     this.t = {
       tid: 0,
       naesteId: 1,
@@ -165,7 +174,7 @@ export class Verden {
     // Spilleren starter med et par arbejdere ved sin borg.
     const borg = this.hjerter(SPILLER)[0];
     const arbejder = borg && this.egenskaber(borg).laver.find((navn) => this.katalog.egenskaber(navn).samler);
-    if (borg && arbejder) for (let i = 0; i < (tal.arbejdere ?? 3); i++) this.skabVed(arbejder, SPILLER, borg);
+    if (borg && arbejder) for (let i = 0; i < klem(tal.arbejdere, 0, MAKS_ARBEJDERE, 3); i++) this.skabVed(arbejder, SPILLER, borg);
     this.banetype.start(this);
   }
 
@@ -392,20 +401,16 @@ export class Verden {
     return fri ? this.skab(navn, hold, fri[0], fri[1]) : null;
   }
 
-  /** Et tern ved siden af bygningen, hvor figuren kan stå. Søger udad i ringe. */
+  /**
+   * Et tern ved bygningen, hvor figuren kan stå. Gående figurer kommer aldrig ud i en lille lomme af græs,
+   * de ikke kan komme væk fra (se udgangsTern).
+   */
   ledigtTernVed(b: Bygning, figur: string): Tern | null {
+    const n = this.kort.stoerrelse;
     const flyver = this.katalog.figurer.has(figur) && this.egenskaber(figur).bevaegelse.flyver;
-    for (let ring = 1; ring <= 8; ring++) {
-      // Først rækken neden for bygningen (ud mod spilleren på skærmen), så siderne.
-      for (let r = b.raek + b.s - 1 + ring; r >= b.raek - ring; r--) {
-        for (let k = b.kol - ring; k <= b.kol + b.s - 1 + ring; k++) {
-          const kant = r === b.raek - ring || r === b.raek + b.s - 1 + ring || k === b.kol - ring || k === b.kol + b.s - 1 + ring;
-          if (!kant || !this.kort.indenfor(k, r) || this.bygningPaa(k, r)) continue;
-          if (flyver || TERRAEN_REGLER[this.kort.hent(k, r)].gaa) return [k, r];
-        }
-      }
-    }
-    return null;
+    this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
+    const omr = flyver ? { nr: new Int32Array(n * n), stoerrelse: [n * n] } : this.omr;
+    return udgangsTern(b.kol, b.raek, b.s, n, omr, (k, r) => !this.bygningPaa(k, r));
   }
 
   private naermesteArbejder(hold: Hold, x: number, y: number): Figur | undefined {
@@ -576,7 +581,7 @@ export class Verden {
     const o = f.ordre;
     switch (o.t) {
       case 'hvil': {
-        if (!e.angreb) return;
+        if (!e.angreb || this.venter(f, dt)) return;
         const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
         const m = this.findFjende(f, syn);
         if (m) f.ordre = { t: 'angrib', maal: m.id };
@@ -595,8 +600,15 @@ export class Verden {
     }
   }
 
+  /** Venter figuren med at kigge efter fjender (efter et mål, den ikke kunne nå)? */
+  private venter(f: Figur, dt: number): boolean {
+    if (!f.ur.kig) return false;
+    f.ur.kig = Math.max(0, f.ur.kig - dt);
+    return f.ur.kig > 0;
+  }
+
   private gaa(f: Figur, o: Extract<Ordre, { t: 'gaa' }>, e: Egenskaber, dt: number): void {
-    if (o.jagt && e.angreb) {
+    if (o.jagt && e.angreb && !this.venter(f, dt)) {
       const syn = this.katalog.figurer.get(f.navn)?.syn ?? 6;
       const m = this.findFjende(f, syn);
       if (m) {
@@ -650,7 +662,11 @@ export class Verden {
     const mx = m.slags === 'figur' ? m.x : m.kol + m.s / 2;
     const my = m.slags === 'figur' ? m.y : m.raek + m.s / 2;
     const svar = this.gaaMod(f, e, dt, ramt, mx, my, true, raekkevidde);
-    if (svar === 'umulig') this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
+    if (svar === 'umulig') {
+      // Målet kan ikke nås (fx en fjende på en ø). Kig ikke efter fjender et stykke tid, så stien ikke søges hvert trin.
+      this.saetOrdre(f, o.derefter ?? { t: 'hvil' });
+      f.ur.kig = OPGIV_TID;
+    }
     else if (typeof svar === 'object' && svar.id !== m.id) this.saetOrdre(f, { t: 'angrib', maal: svar.id, derefter: kortOrdre(o) });
   }
 
@@ -661,7 +677,7 @@ export class Verden {
     if (!regler.ressource) {
       // Ternet er tomt. Find et nyt af samme slags tæt på, ellers bær lasten hjem.
       const slags = f.last?.ressource ?? (f.ur.samler === 1 ? 'guld' : 'trae');
-      const nyt = this.findRessource(slags, f.x, f.y, 10);
+      const nyt = this.findRessource(slags, o.kol + 0.5, o.raek + 0.5, 10) ?? this.findRessource(slags, f.x, f.y, 25);
       if (nyt) this.saetOrdre(f, { t: 'saml', kol: nyt[0], raek: nyt[1], tid: 0 });
       else if (f.last) this.saetOrdre(f, { t: 'aflever', kol: o.kol, raek: o.raek });
       else f.ordre = { t: 'hvil' };
@@ -684,6 +700,7 @@ export class Verden {
         if (this.t.rest[i] <= 0) {
           delete this.t.rest[i];
           this.kort.saet(o.kol, o.raek, 'graes');
+          this.omr = undefined;
           this.haendelse({ t: 'tomt', kol: o.kol, raek: o.raek });
         }
       }
@@ -693,7 +710,7 @@ export class Verden {
     const svar = this.gaaMod(f, e, dt, ramt, o.kol + 0.5, o.raek + 0.5, false);
     if (svar !== 'gaar') {
       // Kan ikke komme hen til ternet: prøv et andet.
-      const nyt = this.findRessource(regler.ressource, f.x, f.y, 10, (k, r) => k !== o.kol || r !== o.raek);
+      const nyt = this.findRessource(regler.ressource, o.kol + 0.5, o.raek + 0.5, 10, (k, r) => k !== o.kol || r !== o.raek);
       if (nyt) this.saetOrdre(f, { t: 'saml', kol: nyt[0], raek: nyt[1], tid: 0 });
       else f.ordre = { t: 'hvil' };
     }
@@ -811,6 +828,10 @@ export class Verden {
         return 'gaar';
       }
       const n = this.kort.stoerrelse;
+      if (!e.bevaegelse.flyver && !this.kanNaaOmraade(f, ramt, mx, my, raekkevidde + 3)) {
+        f.stiUr = 1;
+        return 'umulig';
+      }
       const sti = findSti({
         n,
         start: [Math.min(n - 1, Math.max(0, Math.floor(f.x))), Math.min(n - 1, Math.max(0, Math.floor(f.y)))],
@@ -856,6 +877,23 @@ export class Verden {
       }
     }
     return 'gaar';
+  }
+
+  /**
+   * Et hurtigt tjek før stisøgningen: ligger et af mål-ternene i det område, figuren går i?
+   * Er målet på en ø eller bag bjerge, skal hele kortet ikke søges igennem for at finde ud af det.
+   */
+  private kanNaaOmraade(f: Figur, ramt: (k: number, r: number) => boolean, mx: number, my: number, radius: number): boolean {
+    const n = this.kort.stoerrelse;
+    this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
+    const mit = this.omr.nr[Math.floor(f.y) * n + Math.floor(f.x)];
+    if (mit === undefined || mit < 0) return true; // står et mærkeligt sted: lad stisøgningen afgøre det
+    const r0 = Math.max(0, Math.floor(my - radius));
+    const r1 = Math.min(n - 1, Math.floor(my + radius));
+    const k0 = Math.max(0, Math.floor(mx - radius));
+    const k1 = Math.min(n - 1, Math.floor(mx + radius));
+    for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) if (this.omr.nr[r * n + k] === mit && ramt(k, r)) return true;
+    return false;
   }
 
   /** Gå det sidste stykke ind til midten af ternet. */
@@ -927,7 +965,8 @@ export class Verden {
         if (navn && (TERRAEN as readonly string[]).includes(navn)) kort.saet(i % n, Math.floor(i / n), navn);
       }
       const t = g.t;
-      if (!Array.isArray(t.bygninger) || !Array.isArray(t.figurer) || !Array.isArray(t.ressourcer)) return null;
+      if (!Array.isArray(t.bygninger) || !Array.isArray(t.figurer) || !Array.isArray(t.ressourcer) || !Array.isArray(t.styrke)) return null;
+      if (t.ressourcer.length !== 3 || t.styrke.length !== 3 || typeof t.rest !== 'object' || t.rest === null) return null;
       t.bygninger = t.bygninger.filter((b) => {
         const d = katalog.bygninger.get(b.navn);
         if (!d) return false;
@@ -970,4 +1009,10 @@ function kortOrdre(o: Ordre, dybde = 3): Ordre {
   if (o.t !== 'angrib' && o.t !== 'byg') return { ...o };
   if (!o.derefter || dybde <= 1) return { ...o, derefter: undefined };
   return { ...o, derefter: kortOrdre(o.derefter, dybde - 1) };
+}
+
+/** Et tal fra banen inden for grænser. Mangler det, bruges standarden. */
+function klem(x: number | undefined, min: number, maks: number, standard: number): number {
+  if (x === undefined || !Number.isFinite(x)) return standard;
+  return Math.round(Math.max(min, Math.min(maks, x)));
 }

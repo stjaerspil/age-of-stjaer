@@ -8,6 +8,7 @@ const fjendeport: BygningsData = {
   pris: { trae: 0, guld: 0 },
   byggetid: 60,
   kanBygges: false,
+  kunHold: 'fjende',
   evner: { laver: { figurer: ['fjenderidder', 'trold'] } },
 };
 export default fjendeport;

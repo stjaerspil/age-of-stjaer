@@ -8,6 +8,7 @@ const fjendeborg: BygningsData = {
   pris: { trae: 0, guld: 0 },
   byggetid: 60,
   kanBygges: false,
+  kunHold: 'fjende',
   evner: {
     hjerte: {},
     laver: { figurer: ['fjenderidder', 'trold'] },

@@ -20,6 +20,8 @@ import type { Hold } from './indhold';
 export const MAKS_BANE_TEGN = 1_000_000;
 export const MIN_BANE = 16;
 export const MAKS_BANE = 128;
+/** Flest ting (bygninger) i en bane. */
+export const MAKS_TING = 2000;
 
 export interface BaneTing {
   navn: string;
@@ -60,7 +62,8 @@ export type FejlKode =
   | 'uden-for-kortet'
   | 'ulovligt-tern'
   | 'oven-i-hinanden'
-  | 'forkert-hold';
+  | 'forkert-hold'
+  | 'ingen-plads-ved-borgen';
 
 export interface Fejl {
   kode: FejlKode;
@@ -126,7 +129,7 @@ export function laesTiled(input: unknown): Laest {
   const kort = new Kort(n);
   for (let i = 0; i < n * n; i++) {
     const raa = terraenLag.data[i];
-    if (!heltal(raa) || raa < 0) return format();
+    if (!heltal(raa) || raa < 0 || raa > 0xffffffff) return format();
     const gid = raa & 0x1fffffff; // Tiled gemmer spejlinger i de øverste bit.
     if (gid === 0) continue; // tomt tern er græs
     const t = gidTilTerraen.get(gid);
@@ -141,7 +144,7 @@ export function laesTiled(input: unknown): Laest {
   for (const l of lag) {
     if (l.type !== 'objectgroup' || !Array.isArray(l.objects)) continue;
     for (const o of l.objects) {
-      if (!erObjekt(o)) return format();
+      if (!erObjekt(o) || ting.length >= MAKS_TING) return format();
       const navn = typeof o.type === 'string' && o.type ? o.type : o.class;
       const e = egenskaber(o.properties);
       const hold = e.get('hold') ?? 0;
