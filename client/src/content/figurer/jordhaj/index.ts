@@ -8,6 +8,7 @@ const jordhaj: FigurData = {
   pris: { trae: 0, guld: 300 },
   traeningstid: 15,
   syn: 8,
+  lyd: 'grynt',
   evner: { 'under-jorden': {}, engangs: {}, slaar: { skade: 400, pause: 1, modBygning: 0 } },
 };
 export default jordhaj;

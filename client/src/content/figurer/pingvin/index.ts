@@ -7,6 +7,7 @@ const pingvin: FigurData = {
   fart: 3.4,
   pris: { trae: 0, guld: 60 },
   traeningstid: 7,
+  lyd: 'pip',
   evner: { slaar: { skade: 8, pause: 0.8 } },
 };
 export default pingvin;

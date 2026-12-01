@@ -12,6 +12,7 @@ const hangarskib: FigurData = {
   traeningstid: 18,
   syn: 10,
   stoerrelse: 1.6,
+  lyd: 'motor',
   evner: { sejler: {}, skyder: { skade: 20, raekkevidde: 9.5, pause: 1.8, modBygning: 1.5 } },
 };
 export default hangarskib;

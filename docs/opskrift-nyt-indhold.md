@@ -18,7 +18,9 @@ Regler:
 - Mappens navn er tingens navn, med små bogstaver, tal og bindestreg (ingen æ, ø, å). Gemte spil og baner henviser
   til ting ved navn, så et navn må aldrig ændres, når det først er brugt.
 - Typerne står i `client/src/core/indhold.ts`. Kernen (`client/src/core/`) må ikke importere indhold, Phaser eller DOM.
-- Grafikken ligger i mappens `grafik/` (se nedenfor). Lyd kommer i fase 8.
+- Grafikken ligger i mappens `grafik/` (se nedenfor).
+- Lyden vælges med `lyd: '<navn>'` i dataene, fx `lyd: 'broel'`. Navnene står i `client/src/ui/lyde.ts`, og en ny lyd er en ny opskrift dér. Uden `lyd` lyder en ny figur som `klar` og en ny bygning som `bygget`.
+- Talen er en lydfil med tingens navn i `client/tale/` (se [tale.md](tale.md)).
 
 ## En ny figur
 

@@ -11,6 +11,7 @@ const oern: FigurData = {
   pris: { trae: 0, guld: 160 },
   traeningstid: 12,
   syn: 8,
+  lyd: 'skrig',
   evner: { flyver: {}, loefter: { afstand: 9 }, slaar: { skade: 30, pause: 4, modBygning: 0.2 } },
 };
 export default oern;

@@ -1,7 +1,7 @@
 /**
  * Én fælles test over alt indhold (planens afsnit 5, modulær opbygning).
  * Ny bygning, figur, evne, landskab eller banetype? Læg mappen, og denne test tjekker den af sig selv.
- * Ikon og lyd tjekkes her, når grafik (fase 5) og lyd (fase 8) kommer.
+ * Lyden tjekkes her: en bygning eller figur med `lyd` skal bruge en kendt lyd fra ui/lyde.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { erBygningsData, type Pris } from '../core/indhold';
@@ -9,6 +9,7 @@ import { TERRAEN } from '../core/kort';
 import { testBane, t } from '../core/testhjaelp';
 import { Verden } from '../core/verden';
 import { katalog, mapper, MAPPER } from './index';
+import { erLyd } from '../ui/lyde';
 
 const NAVN = /^[a-z][a-z0-9-]{1,31}$/;
 const prisOk = (p: Pris) => Object.keys(p).sort().join() === 'guld,trae' && Object.values(p).every((x) => Number.isInteger(x) && x >= 0 && x <= 10000);
@@ -43,6 +44,10 @@ describe.each([...katalog.bygninger.values()].map((d) => [d.navn, d] as const))(
     if (d.traekkes) expect(d.stoerrelse, 'kun 1x1 kan trækkes').toBe(1);
   });
 
+  it('har en kendt lyd (eller standardlyden)', () => {
+    if (d.lyd !== undefined) expect(erLyd(d.lyd), `ukendt lyd ${d.lyd}`).toBe(true);
+  });
+
   it('har kendte evner med gyldige tal', () => {
     for (const [evne, tal] of Object.entries(d.evner)) {
       const e = katalog.evner.get(evne);
@@ -75,6 +80,10 @@ describe.each([...katalog.figurer.values()].map((d) => [d.navn, d] as const))('F
     expect(d.fart).toBeLessThanOrEqual(10);
     expect(d.traeningstid).toBeGreaterThan(0);
     expect(prisOk(d.pris)).toBe(true);
+  });
+
+  it('har en kendt lyd (eller standardlyden)', () => {
+    if (d.lyd !== undefined) expect(erLyd(d.lyd), `ukendt lyd ${d.lyd}`).toBe(true);
   });
 
   it('har kendte evner med gyldige tal', () => {

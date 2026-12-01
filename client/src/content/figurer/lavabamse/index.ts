@@ -8,6 +8,7 @@ const lavabamse: FigurData = {
   pris: { trae: 0, guld: 180 },
   traeningstid: 13,
   syn: 6,
+  lyd: 'broel',
   evner: { slaar: { skade: 16, pause: 1, modBygning: 1.5, omraade: 1.7 } },
 };
 export default lavabamse;

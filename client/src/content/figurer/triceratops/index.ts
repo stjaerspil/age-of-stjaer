@@ -7,6 +7,7 @@ const triceratops: FigurData = {
   fart: 1.6,
   pris: { trae: 20, guld: 110 },
   traeningstid: 12,
+  lyd: 'grynt',
   evner: { slaar: { skade: 16, pause: 1, modBygning: 3 } },
 };
 export default triceratops;

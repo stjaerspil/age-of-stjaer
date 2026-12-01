@@ -10,6 +10,7 @@ const pindsvin: FigurData = {
   fart: 2.6,
   pris: { trae: 30, guld: 60 },
   traeningstid: 8,
+  lyd: 'pip',
   evner: { ruller: { skade: 8, raekkevidde: 1.2, pause: 2 }, slaar: { skade: 6, pause: 1 } },
 };
 export default pindsvin;

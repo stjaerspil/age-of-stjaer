@@ -39,6 +39,8 @@ export interface BygningsData {
   vedVand?: boolean;
   /** Må kun stå på spillerens hold eller kun på fjendens i en bane. Mangler den, må den stå på begge. */
   kunHold?: 'spiller' | 'fjende';
+  /** Lyden, når den er bygget (et navn fra ui/lyde.ts). Standard er `bygget`. */
+  lyd?: string;
   evner: Evner;
 }
 
@@ -54,6 +56,8 @@ export interface FigurData {
   syn?: number;
   /** Hvor meget større end en almindelig figur den er tegnet, så den kan rammes med fingeren overalt. Standard 1. */
   stoerrelse?: number;
+  /** Lyden, når figuren er lavet (et navn fra ui/lyde.ts), fx `broel`. Standard er `klar`. */
+  lyd?: string;
   evner: Evner;
 }
 
