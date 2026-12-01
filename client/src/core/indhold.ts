@@ -1,0 +1,206 @@
+/**
+ * Typerne for spillets indhold: bygninger, figurer, evner, landskaber og banetyper.
+ * Selve indholdet ligger i client/src/content, en mappe pr. ting, og findes automatisk.
+ * Kernen kender kun typerne og får indholdet udefra som et Katalog, så den kan testes uden browser.
+ */
+import type { Terraen } from './kort';
+import type { Ressource } from './terraen';
+import type { Bane, Fejl } from './bane';
+import type { Bygning, Figur, Verden } from './verden';
+
+/** 0 er spilleren. 1 og 2 er fjender, som er på hold mod spilleren, ikke mod hinanden. */
+export type Hold = 0 | 1 | 2;
+export const SPILLER: Hold = 0;
+export const fjendtlige = (a: Hold, b: Hold): boolean => (a === 0) !== (b === 0);
+
+export type Pris = Record<Ressource, number>;
+
+/** En evnes tal, fx { skade: 12, pause: 0.8 }. */
+export type EvneTal = Record<string, unknown>;
+/** Evnerne på en bygning eller figur, ved navn: { slaar: { skade: 12, pause: 0.8 } }. */
+export type Evner = Record<string, EvneTal>;
+
+export interface BygningsData {
+  navn: string;
+  /** 1 eller 2: bygningen fylder 1x1 eller 2x2 tern. */
+  stoerrelse: 1 | 2;
+  /** Liv, når den er færdig. 0 betyder, at den ikke kan væltes (fx en fjendeport). */
+  liv: number;
+  pris: Pris;
+  /** Sekunder, det tager én arbejder at bygge den. */
+  byggetid: number;
+  /** De tern, den må stå på. Standard er græs. */
+  staarPaa?: Terraen[];
+  /** Kan barnet bygge den? Borgen og fjendens ting kan ikke. */
+  kanBygges: boolean;
+  /** Må kun stå på spillerens hold eller kun på fjendens i en bane. Mangler den, må den stå på begge. */
+  kunHold?: 'spiller' | 'fjende';
+  evner: Evner;
+}
+
+export interface FigurData {
+  navn: string;
+  liv: number;
+  /** Tern pr. sekund. */
+  fart: number;
+  pris: Pris;
+  /** Sekunder, det tager at lave figuren. */
+  traeningstid: number;
+  /** Hvor mange tern væk den ser fjender. Standard 6. */
+  syn?: number;
+  evner: Evner;
+}
+
+export type TingData = BygningsData | FigurData;
+export const erBygningsData = (d: TingData): d is BygningsData => 'stoerrelse' in d;
+
+export interface Angreb {
+  skade: number;
+  /** Tern fra kant til kant. Nærkamp er 1. */
+  raekkevidde: number;
+  /** Sekunder mellem to slag eller skud. */
+  pause: number;
+  /** Skaden ganges med dette mod bygninger. */
+  modBygning: number;
+}
+
+/** Hvor en figur kan færdes. */
+export interface Bevaegelse {
+  /** Flyver over alt: terræn, mure og huse. */
+  flyver: boolean;
+}
+
+/**
+ * En evne er en byggeklods, som bygninger og figurer sættes sammen af.
+ * Kernen spørger evnerne om tal (angreb, husly, ...), og kalder trin() hvert trin for evner med egen opførsel.
+ */
+export interface Evne {
+  navn: string;
+  /** Tjek tallene fra en bygning eller figur. Giver en kort fejl til udviklere, eller null. */
+  tjek(tal: EvneTal): string | null;
+  /** Gælder evnen kun bygninger eller kun figurer? */
+  kun?: 'bygning' | 'figur';
+  angreb?(tal: EvneTal): Angreb;
+  bevaegelse?: Partial<Bevaegelse>;
+  /** Pladser til figurer. */
+  husly?(tal: EvneTal): number;
+  /** Arbejdere afleverer træ og guld her. */
+  lager?: boolean;
+  /** Holdets hjerte: vælter alle hjerter, har holdet tabt. */
+  hjerte?: boolean;
+  samler?(tal: EvneTal): { baerer: number; tid: number };
+  bygger?(tal: EvneTal): { fart: number };
+  /** Navnene på de figurer, bygningen laver. */
+  laver?(tal: EvneTal): string[];
+  /** Egen opførsel hvert trin. */
+  trin?(v: Verden, ting: Bygning | Figur, tal: EvneTal, dt: number): void;
+}
+
+export interface Landskab {
+  navn: string;
+  /** Det terræn, der hører til landskabet. Banen må ikke bruge andet. */
+  terraen: Terraen[];
+}
+
+export type Resultat = 'igang' | 'vundet' | 'tabt';
+export type Svaerhed = 'let' | 'normal' | 'svaer';
+
+/** En banetype (vælt borgen, hold stand, sandkasse) står for fjendens plan og for, hvornår man vinder. */
+export interface Banetype {
+  navn: string;
+  /** Krav til banen ud over de fælles. */
+  valider(bane: Bane, katalog: Katalog): Fejl[];
+  /** Kaldes én gang, når spillet starter (ikke når et gemt spil indlæses). */
+  start(v: Verden): void;
+  trin(v: Verden, dt: number): void;
+  resultat(v: Verden): Resultat;
+}
+
+export interface Indhold {
+  bygninger: BygningsData[];
+  figurer: FigurData[];
+  evner: Evne[];
+  landskaber: Landskab[];
+  banetyper: Banetype[];
+}
+
+/** Det, kernen ved om en ting, regnet ud fra dens evner. */
+export interface Egenskaber {
+  angreb?: Angreb;
+  bevaegelse: Bevaegelse;
+  husly: number;
+  lager: boolean;
+  hjerte: boolean;
+  samler?: { baerer: number; tid: number };
+  bygger?: { fart: number };
+  laver: string[];
+  /** Evner med egen opførsel. */
+  medTrin: { evne: Evne; tal: EvneTal }[];
+}
+
+/** Alt indhold, slået op ved navn. */
+export class Katalog {
+  readonly bygninger = new Map<string, BygningsData>();
+  readonly figurer = new Map<string, FigurData>();
+  readonly evner = new Map<string, Evne>();
+  readonly landskaber = new Map<string, Landskab>();
+  readonly banetyper = new Map<string, Banetype>();
+  private readonly cache = new Map<string, Egenskaber>();
+
+  constructor(indhold: Indhold) {
+    const ind = <T extends { navn: string }>(m: Map<string, T>, liste: T[], slags: string) => {
+      for (const x of liste) {
+        if (m.has(x.navn)) throw new Error(`To ${slags} hedder "${x.navn}"`);
+        m.set(x.navn, x);
+      }
+    };
+    ind(this.bygninger, indhold.bygninger, 'bygninger');
+    ind(this.figurer, indhold.figurer, 'figurer');
+    ind(this.evner, indhold.evner, 'evner');
+    ind(this.landskaber, indhold.landskaber, 'landskaber');
+    ind(this.banetyper, indhold.banetyper, 'banetyper');
+    for (const n of this.bygninger.keys()) if (this.figurer.has(n)) throw new Error(`"${n}" er både bygning og figur`);
+  }
+
+  ting(navn: string): TingData | undefined {
+    return this.bygninger.get(navn) ?? this.figurer.get(navn);
+  }
+
+  /** Egenskaberne for en bygning eller figur. Ukendte evner springes over (fanges af indholdstesten). */
+  egenskaber(navn: string): Egenskaber {
+    const gemt = this.cache.get(navn);
+    if (gemt) return gemt;
+    const data = this.ting(navn);
+    if (!data) throw new Error(`Ukendt ting: "${navn}"`);
+    const e: Egenskaber = { bevaegelse: { flyver: false }, husly: 0, lager: false, hjerte: false, laver: [], medTrin: [] };
+    for (const [evneNavn, tal] of Object.entries(data.evner)) {
+      const evne = this.evner.get(evneNavn);
+      if (!evne) continue;
+      if (evne.angreb) e.angreb = evne.angreb(tal);
+      if (evne.bevaegelse) e.bevaegelse = { ...e.bevaegelse, ...evne.bevaegelse };
+      if (evne.husly) e.husly += evne.husly(tal);
+      if (evne.lager) e.lager = true;
+      if (evne.hjerte) e.hjerte = true;
+      if (evne.samler) e.samler = evne.samler(tal);
+      if (evne.bygger) e.bygger = evne.bygger(tal);
+      if (evne.laver) e.laver.push(...evne.laver(tal));
+      if (evne.trin) e.medTrin.push({ evne, tal });
+    }
+    this.cache.set(navn, e);
+    return e;
+  }
+}
+
+/** Hjælp til evnernes tjek(): de navngivne felter skal være tal i et interval. Et felt med "valgfri" må mangle. */
+export function tjekTal(tal: EvneTal, felter: Record<string, [number, number] | [number, number, 'valgfri']>): string | null {
+  for (const [felt, [min, maks, valgfri]] of Object.entries(felter)) {
+    const v = tal[felt];
+    if (v === undefined && valgfri) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > maks) return `${felt} skal være et tal fra ${min} til ${maks}`;
+  }
+  for (const felt of Object.keys(tal)) if (!(felt in felter)) return `ukendt felt: ${felt}`;
+  return null;
+}
+
+/** Hent et tal, som tjek() allerede har godkendt, med en standardværdi. */
+export const tal = (t: EvneTal, felt: string, standard = 0): number => (typeof t[felt] === 'number' ? (t[felt] as number) : standard);

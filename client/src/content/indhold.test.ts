@@ -1,0 +1,118 @@
+/**
+ * Én fælles test over alt indhold (planens afsnit 5, modulær opbygning).
+ * Ny bygning, figur, evne, landskab eller banetype? Læg mappen, og denne test tjekker den af sig selv.
+ * Ikon og lyd tjekkes her, når grafik (fase 5) og lyd (fase 8) kommer.
+ */
+import { describe, expect, it } from 'vitest';
+import { erBygningsData, type Pris } from '../core/indhold';
+import { TERRAEN } from '../core/kort';
+import { testBane, t } from '../core/testhjaelp';
+import { Verden } from '../core/verden';
+import { katalog, mapper, MAPPER } from './index';
+
+const NAVN = /^[a-z][a-z0-9-]{1,31}$/;
+const prisOk = (p: Pris) => Object.keys(p).sort().join() === 'guld,trae' && Object.values(p).every((x) => Number.isInteger(x) && x >= 0 && x <= 10000);
+
+/** En tom sandkasse at prøve ting af i. */
+const proeveVerden = () => new Verden(katalog, testBane(16, [], [t('borg', 0, 0, 0)], 'sandkasse', { arbejdere: 0 }));
+
+describe('Alt indhold', () => {
+  for (const [slags, moduler] of Object.entries(MAPPER)) {
+    for (const { mappe, ting } of mapper(moduler as Record<string, { default: { navn: string } }>)) {
+      it(`${slags}/${mappe}: mappen hedder det samme som tingen, og navnet er gyldigt`, () => {
+        expect(ting.navn).toBe(mappe);
+        expect(ting.navn).toMatch(NAVN);
+      });
+    }
+  }
+
+  it('der er indhold af hver slags', () => {
+    for (const m of Object.values(MAPPER)) expect(Object.keys(m).length).toBeGreaterThan(0);
+  });
+});
+
+describe.each([...katalog.bygninger.values()].map((d) => [d.navn, d] as const))('Bygningen %s', (navn, d) => {
+  it('har gyldige tal og en gyldig pris', () => {
+    expect([1, 2]).toContain(d.stoerrelse);
+    expect(Number.isInteger(d.liv) && d.liv >= 0).toBe(true);
+    expect(d.byggetid).toBeGreaterThan(0);
+    expect(prisOk(d.pris)).toBe(true);
+    if (d.kanBygges) expect(d.pris.trae + d.pris.guld).toBeGreaterThan(0);
+    for (const terr of d.staarPaa ?? []) expect(TERRAEN).toContain(terr);
+  });
+
+  it('har kendte evner med gyldige tal', () => {
+    for (const [evne, tal] of Object.entries(d.evner)) {
+      const e = katalog.evner.get(evne);
+      expect(e, `ukendt evne ${evne}`).toBeDefined();
+      expect(e!.kun ?? 'bygning').toBe('bygning');
+      expect(e!.tjek(tal), `${navn}: ${evne}`).toBeNull();
+    }
+    for (const f of katalog.egenskaber(navn).laver) expect(katalog.figurer.has(f), `laver ukendt figur ${f}`).toBe(true);
+  });
+
+  it('kan placeres, gemmes og indlæses igen', () => {
+    const v = proeveVerden();
+    const b = v.saetBygning(navn, 0, 6, 6, true)!;
+    expect(b).not.toBeNull();
+    expect(v.bygningPaa(6 + d.stoerrelse - 1, 6 + d.stoerrelse - 1)).toBe(b);
+    const igen = Verden.indlaes(v.gem(), katalog)!;
+    expect(igen.ting(b.id)).toMatchObject({ navn, kol: 6, raek: 6, liv: b.liv });
+  });
+});
+
+describe.each([...katalog.figurer.values()].map((d) => [d.navn, d] as const))('Figuren %s', (navn, d) => {
+  it('har gyldige tal og en gyldig pris', () => {
+    expect(d.liv).toBeGreaterThan(0);
+    expect(d.fart).toBeGreaterThan(0);
+    expect(d.fart).toBeLessThanOrEqual(10);
+    expect(d.traeningstid).toBeGreaterThan(0);
+    expect(prisOk(d.pris)).toBe(true);
+  });
+
+  it('har kendte evner med gyldige tal', () => {
+    for (const [evne, tal] of Object.entries(d.evner)) {
+      const e = katalog.evner.get(evne);
+      expect(e, `ukendt evne ${evne}`).toBeDefined();
+      expect(e!.kun ?? 'figur').toBe('figur');
+      expect(e!.tjek(tal), `${navn}: ${evne}`).toBeNull();
+    }
+  });
+
+  it('laves af en bygning', () => {
+    const af = [...katalog.bygninger.values()].filter((b) => katalog.egenskaber(b.navn).laver.includes(navn));
+    expect(af.length).toBeGreaterThan(0);
+  });
+
+  it('kan sættes på kortet, gemmes og indlæses igen', () => {
+    const v = proeveVerden();
+    const f = v.skab(navn, 0, 8, 8)!;
+    const igen = Verden.indlaes(v.gem(), katalog)!;
+    expect(igen.ting(f.id)).toMatchObject({ navn, x: 8.5, y: 8.5, liv: f.liv });
+  });
+});
+
+describe('Evner, landskaber og banetyper', () => {
+  it('hver evne afviser forkerte tal', () => {
+    for (const e of katalog.evner.values()) expect(e.tjek({ noget: 'forkert' }), e.navn).not.toBeNull();
+  });
+
+  it('hvert landskab har græs og kun kendt terræn', () => {
+    for (const l of katalog.landskaber.values()) {
+      expect(l.terraen).toContain('graes');
+      for (const terr of l.terraen) expect(TERRAEN).toContain(terr);
+    }
+  });
+
+  it('spilleren kan komme i gang: borgen laver en arbejder, der samler og bygger', () => {
+    const borge = [...katalog.bygninger.values()].filter((b) => !b.kanBygges && katalog.egenskaber(b.navn).hjerte && katalog.egenskaber(b.navn).lager);
+    expect(borge.length).toBeGreaterThan(0);
+    const arbejdere = borge.flatMap((b) => katalog.egenskaber(b.navn).laver).filter((f) => katalog.egenskaber(f).samler && katalog.egenskaber(f).bygger);
+    expect(arbejdere.length).toBeGreaterThan(0);
+  });
+
+  it('bygninger og figurer har ikke samme navn', () => {
+    for (const navn of katalog.bygninger.keys()) expect(katalog.figurer.has(navn)).toBe(false);
+    expect(erBygningsData(katalog.bygninger.get('borg')!)).toBe(true);
+  });
+});
