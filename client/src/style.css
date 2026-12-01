@@ -32,3 +32,9 @@ body {
 #game canvas {
   display: block;
 }
+
+/* Phaser tegner lærredet i retina-opløsning og skalerer det ned til skærmen (se main.ts). */
+#game canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
