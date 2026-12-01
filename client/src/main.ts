@@ -195,6 +195,12 @@ function visBaner(): void {
       slet: (navn) => {
         sletEgenBane(lager, spiller(), navn.slice('egen-'.length));
         forhaand.delete(navn);
+        // banens stjerner skal ikke ligge tilbage
+        const fr = hentFremskridt(lager, spiller());
+        if (navn in fr.stjerner) {
+          const { [navn]: _, ...stjerner } = fr.stjerner;
+          gemFremskridt(lager, spiller(), { ...fr, stjerner });
+        }
       },
       fane: (x) => (fane = x),
       svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
@@ -338,7 +344,8 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
 
 /** Banen er slut: det gemte spil slettes, og en sejr giver stjerner. */
 function slut(navn: string, svaerhed: Svaerhed, r: Resultat): void {
-  sletGemtSpil(lager, spiller());
+  // Kun spillets egne baner har et gemt spil (FORTSÆT). PRØV og børnenes baner må ikke slette det.
+  if (navn in INDBYGGEDE_BANER) sletGemtSpil(lager, spiller());
   // Stjerner for spillets baner og børnenes gemte baner, ikke for PRØV i editoren.
   if (r === 'vundet' && navn !== PROEV) gemFremskridt(lager, spiller(), vundet(hentFremskridt(lager, spiller()), navn, svaerhed));
 }
@@ -352,9 +359,15 @@ function gemNu(): void {
 // Spillet gemmes jævnligt, og når iPad'en lægger siden i baggrunden eller lukker den.
 window.setInterval(gemNu, 15000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') gemNu();
+  if (document.visibilityState === 'hidden') {
+    gemNu();
+    editor?.gemKladdeNu();
+  }
 });
-window.addEventListener('pagehide', gemNu);
+window.addEventListener('pagehide', () => {
+  gemNu();
+  editor?.gemKladdeNu();
+});
 
 game.events.once('aos-ready', () => {
   document.body.dataset.ready = '1';

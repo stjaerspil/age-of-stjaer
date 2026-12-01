@@ -77,6 +77,9 @@ export class Editor {
   private statusNu: Status | null = null;
   private kladdeUr = 0;
   private lukket = false;
+  private lukketKladde = false;
+  /** Hver genstart af kortet får et nummer: kun den nyeste laver tegnelaget. */
+  private genstart = 0;
 
   /** En streg med penslen: det sidste tern og om noget er ændret. */
   private streg: { sidst: Tern; aendret: boolean } | null = null;
@@ -146,8 +149,9 @@ export class Editor {
   /** Luk editoren (kladden gemmes). */
   luk(): void {
     if (this.lukket) return;
-    this.lukket = true;
     this.gemKladdeNu();
+    this.lukket = true;
+    this.lukketKladde = true;
     this.scene?.saetTegner(null);
     this.rod.remove();
   }
@@ -158,8 +162,10 @@ export class Editor {
   private async alt(): Promise<void> {
     this.byggKnapper();
     this.opdater();
+    const nr = ++this.genstart;
     const scene = await this.h.visKort(this.model.bane.kort, this.model.bane.landskab);
-    if (this.lukket) return;
+    // Lukket, eller en nyere genstart er på vej (to tryk i samme billede): så laver den tegnelaget.
+    if (this.lukket || nr !== this.genstart) return;
     this.scene = scene;
     this.lag = new EditorLag(scene, this.katalog);
     scene.saetTegner(this.vaerktoej.slags === 'haand' ? null : this.tegner);
@@ -228,6 +234,11 @@ export class Editor {
     this.traek = null;
     this.lag?.skygge(null);
     const ting = this.model.bane.ting;
+    if (!tr.flyttet && tr.paa >= 0 && tr.paa === tr.flytter && tr.navn === EGEN_BORG) {
+      // Et tryk på borgen uden at trække flytter den ikke.
+      this.lag?.tegnTing(ting);
+      return;
+    }
     if (!tr.flyttet && tr.paa >= 0 && ting[tr.paa].navn === tr.navn && tr.navn !== EGEN_BORG) {
       // Et tryk på en fjende fjerner den.
       this.model.fjern(tr.paa);
@@ -433,7 +444,9 @@ export class Editor {
     this.kladdeUr = window.setTimeout(() => this.gemKladdeNu(), 600);
   }
 
-  private gemKladdeNu(): void {
+  /** Gem kladden nu (også når siden lukkes eller lægges i baggrunden). */
+  gemKladdeNu(): void {
+    if (this.lukketKladde) return;
     window.clearTimeout(this.kladdeUr);
     this.h.kladde(this.model.tilTiled());
   }
