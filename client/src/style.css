@@ -1489,3 +1489,21 @@ img.fig {
     height: 76px;
   }
 }
+/* Telefon på langs: penslen, sandkassen og albummet (og fanerne) skal kunne være over knapperne forneden. */
+@media (max-height: 600px) {
+  .start-side,
+  .start-faner {
+    gap: 8px;
+  }
+  .start-sidekort,
+  .start-fane {
+    width: 66px;
+    height: 66px;
+    border-radius: 20px;
+  }
+  .start-sidekort img,
+  .start-fane img {
+    width: 46px;
+    height: 46px;
+  }
+}
