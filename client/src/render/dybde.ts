@@ -16,17 +16,24 @@ export function bygningsDybde(b: Grund): number {
   return DYBDE_TING + b.kol + b.raek + b.s - 1;
 }
 
-/** Dybden for høj pynt (træer, bjerge) på et tern: lidt bag en figur, der står midt på samme tern. */
+/**
+ * Dybden for høj pynt (træer, bjerge) på et tern: foran alt på tern længere tilbage, bag alt på tern længere fremme.
+ * Et træ ved siden af en bygnings forreste flade står foran bygningen (bygningsDybde er grundens midte).
+ */
 export function pyntDybde(kol: number, raek: number): number {
-  return DYBDE_TING + kol + raek - 0.3;
+  return DYBDE_TING + kol + raek + 0.7;
 }
 
 /**
- * En figurs dybde, når den står i (x, y) (tern, med brøker). Som udgangspunkt efter ternene, men står figuren tæt
+ * En figurs dybde, når den står i (x, y) i kernens tal: ternet (k, r) går fra k til k + 1, så midten er k + 0,5
+ * (se Verden.skab). Som udgangspunkt efter ternene, men står figuren tæt
  * ved en bygning, afgør bygningens to forreste flader, om den er foran eller bagved: foran, når den er nået forbi
  * en af dem, ellers bagved. Ellers kan en figur ved siden af en stor bygning komme til at stå forkert.
  */
-export function figurDybde(x: number, y: number, bygninger: Iterable<Grund>): number {
+export function figurDybde(fx: number, fy: number, bygninger: Iterable<Grund>): number {
+  // Regn i ternenes midter, som bygninger og pynt: ternet (k, r) har midten (k, r).
+  const x = fx - 0.5;
+  const y = fy - 0.5;
   let d = DYBDE_TING + x + y;
   for (const b of bygninger) {
     const k1 = b.kol + b.s - 0.5;

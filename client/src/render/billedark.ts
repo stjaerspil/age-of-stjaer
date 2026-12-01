@@ -47,12 +47,33 @@ export interface Billede {
 }
 
 /**
+ * Vent, til et billede er indlæst. decode() hvor den findes (Safari har før afvist SVG-billeder i decode(), selv om
+ * de var indlæst, så et billede, der er færdigt, tæller som indlæst), ellers load-hændelsen.
+ */
+async function indlaes(billede: HTMLImageElement): Promise<void> {
+  const klar = () => billede.complete && billede.naturalWidth > 0;
+  try {
+    await billede.decode();
+    return;
+  } catch (e) {
+    if (klar()) return;
+    await new Promise<void>((ok, fejl) => {
+      if (klar()) return ok();
+      if (billede.complete) return fejl(e); // færdig, men uden billede: det fejlede
+      billede.onload = () => ok();
+      billede.onerror = () => fejl(e);
+    });
+  }
+}
+
+/**
  * Gør tegningerne klar som billeder. Tegningens egen bredde og højde sættes til den opløsning, der skal bruges,
  * så browseren tegner vektorerne skarpt (Safari skalerer ellers et lille billede op).
+ * En tegning, der ikke kan indlæses, springes over (så bruges den midlertidige grafik), så spillet altid starter.
  */
 export async function hentBilleder(vektorer: Vektor[], skala: number): Promise<Billede[]> {
-  return Promise.all(
-    vektorer.map(async (v) => {
+  const alle = await Promise.all(
+    vektorer.map(async (v): Promise<Billede | null> => {
       const svg = v.svg.replace(/<svg\b([^>]*)>/, (_hel, attr: string) => {
         const uden = attr.replace(/\s(width|height)="[^"]*"/g, '');
         return `<svg${uden} width="${Math.ceil(v.bredde * skala)}" height="${Math.ceil(v.hoejde * skala)}">`;
@@ -60,10 +81,16 @@ export async function hentBilleder(vektorer: Vektor[], skala: number): Promise<B
       // Adressen frigives ikke: billedet tegnes igen på billedarket, hver gang en ny bane starter.
       const billede = new Image();
       billede.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-      await billede.decode();
-      return { v, billede };
+      try {
+        await indlaes(billede);
+        return { v, billede };
+      } catch (e) {
+        console.warn(`Tegningen ${v.navn} kunne ikke indlæses`, e);
+        return null;
+      }
     }),
   );
+  return alle.filter((b): b is Billede => b !== null);
 }
 
 /** Det, en figur er i gang med, og som dens tegning vælges efter. */

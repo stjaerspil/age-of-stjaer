@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { lavProevekort, tilfaeldig, type Kort, type Terraen } from '../core/kort';
 import { mapCorners, screenToTile, tileToScreen, TILE_H, TILE_W } from './iso';
 import { Gester, Kamera } from './kamera';
-import { SKALA, tegnBilledark, type Ramme } from './tegninger';
+import { RAMMER, SKALA, tegnBilledark, type Ramme } from './tegninger';
 import { pyntDybde } from './dybde';
 import type { Billede } from './billedark';
 
@@ -102,13 +102,16 @@ export class KortScene extends Phaser.Scene {
     // Landskabets egne tegninger (fx "landskaber/skoven/fyr") bruges før den gamle grafik med samme navn.
     this.landskab = (this.registry.get('landskab') as string | undefined) ?? 'skoven';
     this.rammer.clear();
-    const { canvas, rammer } = tegnBilledark((this.registry.get('billeder') as Billede[] | undefined) ?? []);
-    if (this.textures.exists('ark')) this.textures.remove('ark');
-    const tekstur = this.textures.addCanvas('ark', canvas)!;
-    for (const r of rammer) {
-      tekstur.add(r.navn, 0, r.x, r.y, r.w, r.h);
-      this.rammer.set(r.navn, r);
+    // Billedarket er det samme for alle baner: det tegnes og lægges på grafikkortet kun første gang.
+    if (!this.textures.exists('ark')) {
+      const { canvas, rammer } = tegnBilledark(
+        (this.registry.get('billeder') as Billede[] | undefined) ?? [],
+        (this.registry.get('landskaber') as string[] | undefined) ?? [],
+      );
+      const tekstur = this.textures.addCanvas('ark', canvas)!;
+      for (const r of rammer) tekstur.add(r.navn, 0, r.x, r.y, r.w, r.h);
     }
+    for (const [navn, r] of RAMMER) this.rammer.set(navn, r);
 
     this.tegnKant();
     this.byggBidder();

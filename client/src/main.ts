@@ -61,6 +61,7 @@ const game = new Phaser.Game({
     preBoot: (g) => {
       g.registry.set('dpr', dpr);
       g.registry.set('billeder', billeder);
+      g.registry.set('landskaber', [...katalog.landskaber.keys()]);
     },
   },
   scene: [KortScene],

@@ -125,7 +125,7 @@ export class SpilLag {
       b.setVisible(true);
       this.saetBygningsbillede(b, navn === 'mur' ? 'mur-x' : navn, s);
       b.setPosition(a.x * SKALA, a.y * SKALA);
-      b.setDepth(DYBDE.ting + t.kol + t.raek + s + 0.5);
+      b.setDepth(bygningsDybde({ kol: t.kol, raek: t.raek, s }) + 0.5);
       b.setAlpha(0.6).setTint(t.ok ? 0xc8ffc8 : 0xff8080);
     });
     for (let i = grunde.length; i < this.skyggeBilleder.length; i++) this.skyggeBilleder[i].setVisible(false);

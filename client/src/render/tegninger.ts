@@ -237,6 +237,9 @@ function opskrifter(): Opskrift[] {
 /** Afstand mellem tegningerne på arket, så de ikke smitter af på hinanden, når kortet er zoomet langt ud. */
 const LUFT = 32;
 
+/** Det største billedark, en iPad kan tegne og have på grafikkortet. */
+export const MAKS_ARK = 4096;
+
 /** Alle rammer på det seneste billedark, efter navn. */
 export const RAMMER = new Map<string, Ramme>();
 
@@ -244,11 +247,12 @@ export const RAMMER = new Map<string, Ramme>();
  * Tegn hele billedarket med den gamle grafik og vektortegningerne (`billeder`, gjort klar i SKALA).
  * Bredden og højden er potenser af 2, så grafikkortet kan lave mipmaps.
  */
-export function tegnBilledark(billeder: Billede[] = []): { canvas: HTMLCanvasElement; rammer: Ramme[] } {
-  // Den gamle tegning springes over, når et landskab har sin egen med samme navn (så arket ikke bliver større end nødvendigt).
-  const egne = new Set(billeder.filter(({ v }) => v.navn.startsWith('landskaber/')).map(({ v }) => v.navn.split('/')[2]));
+export function tegnBilledark(billeder: Billede[] = [], landskaber: string[] = []): { canvas: HTMLCanvasElement; rammer: Ramme[] } {
+  // Den gamle tegning springes over, når alle landskaber har deres egen med samme navn (så arket ikke bliver større
+  // end nødvendigt). Mangler bare ét landskab den, bruger det den gamle.
+  const egne = (navn: string) => landskaber.every((l) => billeder.some(({ v }) => v.navn === `landskaber/${l}/${navn}`));
   const liste: Opskrift[] = [
-    ...opskrifter().filter((o) => !egne.has(o.navn)),
+    ...opskrifter().filter((o) => landskaber.length === 0 || !egne(o.navn)),
     ...billeder.map(({ v, billede }) => ({
       navn: v.navn,
       boks: [v.venstre, v.top, v.venstre + v.bredde, v.top + v.hoejde] as [number, number, number, number],
@@ -257,7 +261,7 @@ export function tegnBilledark(billeder: Billede[] = []): { canvas: HTMLCanvasEle
   ];
   // De højeste først, så rækkerne på arket bliver tætte.
   liste.sort((a, b) => b.boks[3] - b.boks[1] - (a.boks[3] - a.boks[1]));
-  const bredde = 4096;
+  const bredde = MAKS_ARK;
   const rammer: Ramme[] = [];
   let x = LUFT;
   let y = LUFT;
@@ -277,6 +281,8 @@ export function tegnBilledark(billeder: Billede[] = []): { canvas: HTMLCanvasEle
   }
   let hoejde = 1;
   while (hoejde < y + raekke + LUFT) hoejde *= 2;
+  // En iPad kan højst have et lærred på 4096 x 4096. Bliver der brug for mere (fase 6), skal arket deles i flere.
+  if (hoejde > MAKS_ARK) throw new Error(`Billedarket er for stort: ${bredde} x ${hoejde}`);
 
   const canvas = document.createElement('canvas');
   canvas.width = bredde;
