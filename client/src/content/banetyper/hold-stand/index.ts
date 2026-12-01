@@ -7,7 +7,8 @@ import { holdAngrebIGang, naesteFjende, saetFjendeStyrke, sendAngreb } from '../
 export const HOLD_STAND_PLAN: Record<Svaerhed, { foerste: number; mellemrum: number; stoerrelse: (nr: number) => number; store: number }> = {
   let: { foerste: 120, mellemrum: 75, stoerrelse: (nr) => nr + 1, store: 5 },
   normal: { foerste: 90, mellemrum: 60, stoerrelse: (nr) => nr + 2, store: 4 },
-  svaer: { foerste: 60, mellemrum: 45, stoerrelse: (nr) => 2 * nr + 2, store: 3 },
+  // Svær var umulig (alle bølger på 4 minutter). Nu kan en god spiller vinde, og den giver stadig sved på panden.
+  svaer: { foerste: 90, mellemrum: 55, stoerrelse: (nr) => Math.round(1.5 * nr) + 2, store: 3 },
 };
 export const STANDARD_BOELGER = 5;
 /** Bossen (kæmpetrolden) kommer kun med den sidste bølge på baner med mindst så mange bølger, og ikke på "let". */
