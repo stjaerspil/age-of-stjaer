@@ -162,8 +162,7 @@ def u_bueskytte(team="blue", g=None, slag=None):
 
 # ------------------------------------------------------------------ trolden
 
-def u_trold(g=None, slag=None):
-    hud, hudD = "#8fae6a", "#6d8c4c"
+def u_trold(g=None, slag=None, hud="#8fae6a", hudD="#6d8c4c"):
     bob, lv, hv, sv = gang(g)
     if slag is not None:
         bob = [-1.5, 1.5][slag]

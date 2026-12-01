@@ -1,6 +1,6 @@
 import type { BygningsData } from '../../../core/indhold';
 
-/** En port, hvor fjender kommer ud i bølger i "hold stand". Den kan ikke væltes (liv 0). */
+/** En port, hvor fjender kommer ud i bølger i "hold stand", med kæmpetrolden til sidst. Den kan ikke væltes (liv 0). */
 const fjendeport: BygningsData = {
   navn: 'fjendeport',
   stoerrelse: 2,
@@ -9,6 +9,6 @@ const fjendeport: BygningsData = {
   byggetid: 60,
   kanBygges: false,
   kunHold: 'fjende',
-  evner: { laver: { figurer: ['fjenderidder', 'trold'] } },
+  evner: { laver: { figurer: ['fjenderidder', 'trold'] }, boss: { figur: 'kaempetrold' } },
 };
 export default fjendeport;

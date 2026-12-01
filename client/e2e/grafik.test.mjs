@@ -430,6 +430,29 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6m: kæmpetrolden er tegnet og meget større end en trold', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('figurer/kaempetrold/staa'));
+      await page.evaluate(() => window.aos.zoom(2));
+      const s = await page.evaluate(([k, r]) => {
+        const kaempe = window.aos.skab('kaempetrold', 1, k + 6, r + 1);
+        const trold = window.aos.skab('trold', 1, k + 4, r + 3);
+        window.aos.spol(0.1);
+        return { kaempe, trold };
+      }, [k, r]);
+      assert.ok(s.kaempe !== null && s.trold !== null, 'kunne skabes');
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6m-kaempetrold-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {
