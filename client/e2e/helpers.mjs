@@ -90,7 +90,10 @@ export const spilNu = (page) => page.evaluate(() => window.aos.spil());
 /** Et tern og en knap som punkter på siden, og et tryk med en finger på dem. */
 export const ternPunkt = (page, kol, raek) => page.evaluate(([k, r]) => window.aos.tern(k, r), [kol, raek]);
 export async function trykPaaKnap(page, f, navn) {
-  const b = await page.locator(`[data-knap="${navn}"]`).boundingBox();
+  // CI-maskinen kan være meget langsom, så vent på knappen i stedet for at kræve den med det samme
+  const knap = page.locator(`[data-knap="${navn}"]`);
+  await knap.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  const b = await knap.boundingBox();
   if (!b) throw new Error(`knappen ${navn} kan ikke ses`);
   await f.tryk(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(200);

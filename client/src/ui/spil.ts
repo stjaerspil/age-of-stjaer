@@ -358,6 +358,8 @@ export class Spil {
         valgt: this.bygValgt,
         bygninger: [...v.katalog.bygninger.values()]
           .filter((d) => d.kanBygges && d.kunHold !== 'fjende')
+          // de billige grundting (mur, voldgrav, hus) først, de store og dyre sidst, så de vigtigste altid kan ses
+          .sort((a, b) => a.pris.trae + a.pris.guld - (b.pris.trae + b.pris.guld) || a.navn.localeCompare(b.navn))
           .map((d) => ({ navn: d.navn, pris: d.pris, kanBetale: v.kanBetale(SPILLER, d.pris) })),
       },
       kanFjernes: !this.bygAaben && st.kanFjernes(),

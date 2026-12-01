@@ -29,7 +29,9 @@ async function trykTern(page, f, kol, raek) {
   await vent(page);
 }
 async function trykKnap(page, f, navn) {
-  const b = await page.locator(`[data-knap="${navn}"]`).boundingBox();
+  const knap = page.locator(`[data-knap="${navn}"]`);
+  await knap.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  const b = await knap.boundingBox();
   assert.ok(b, `knappen ${navn} kan ses`);
   await f.tryk(b.x + b.width / 2, b.y + b.height / 2);
   await vent(page);
