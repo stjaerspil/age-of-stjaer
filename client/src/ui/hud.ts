@@ -388,10 +388,10 @@ export function kort(forælder: HTMLElement, klasse: string, ...born: Born): HTM
   return bag;
 }
 
-export function visBanevalg(forælder: HTMLElement, baner: { navn: string; banetype: string }[], valg: (navn: string) => void): HTMLElement {
+export function visBanevalg(forælder: HTMLElement, baner: { navn: string; banetype: string; landskab: string }[], valg: (navn: string) => void): HTMLElement {
   const ikoner: Record<string, string> = { 'vaelt-borgen': 'vaelt', 'hold-stand': 'holdstand', sandkasse: 'sandkasse' };
   const knapper = baner.map((b) =>
-    knap('banekort', `bane-${b.navn}`, [billede(bygBillede(b.banetype === 'hold-stand' ? 'fjendeport' : b.banetype === 'sandkasse' ? 'hus' : 'fjendeborg'), 'banekort-billede'), billede(ikon(ikoner[b.banetype] ?? 'play'), 'banekort-ikon')], () => {
+    knap(`banekort land-${b.landskab}`, `bane-${b.navn}`, [billede(bygBillede(b.banetype === 'hold-stand' ? 'fjendeport' : b.banetype === 'sandkasse' ? 'hus' : 'fjendeborg'), 'banekort-billede'), billede(ikon(ikoner[b.banetype] ?? 'play'), 'banekort-ikon')], () => {
       lyd.tryk();
       valg(b.navn);
     }),

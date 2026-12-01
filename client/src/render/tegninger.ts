@@ -298,10 +298,11 @@ export function pak(liste: { navn: string; boks: [number, number, number, number
  * Tegn billedarkene med den gamle grafik og vektortegningerne (`billeder`, gjort klar i SKALA).
  * Bredden og højden er potenser af 2, så grafikkortet kan lave mipmaps.
  */
-export function tegnBilledark(billeder: Billede[] = [], landskaber: string[] = []): { ark: Ark[]; rammer: Ramme[] } {
-  // Den gamle tegning springes over, når alle landskaber har deres egen med samme navn (så arket ikke bliver større
-  // end nødvendigt). Mangler bare ét landskab den, bruger det den gamle.
-  const egne = (navn: string) => landskaber.every((l) => billeder.some(({ v }) => v.navn === `landskaber/${l}/${navn}`));
+export function tegnBilledark(billeder: Billede[] = [], landskaber: string[][] = []): { ark: Ark[]; rammer: Ramme[] } {
+  // Den gamle tegning springes over, når alle landskaber har deres egen med samme navn, selv eller i deres grundlag
+  // (så arket ikke bliver større end nødvendigt). Mangler bare ét landskab den, bruger det den gamle.
+  // `landskaber` er hvert landskabs kæde: landskabet selv og dem, det låner fra (fx ['sne', 'skoven']).
+  const egne = (navn: string) => landskaber.every((kaede) => kaede.some((l) => billeder.some(({ v }) => v.navn === `landskaber/${l}/${navn}`)));
   const liste: Opskrift[] = [
     ...opskrifter().filter((o) => landskaber.length === 0 || !egne(o.navn)),
     ...billeder.map(({ v, billede }) => ({

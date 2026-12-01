@@ -81,7 +81,8 @@ export class KortScene extends Phaser.Scene {
   private dpr = 1;
   private bidder: Bid[] = [];
   private rammer = new Map<string, Ramme>();
-  private landskab = 'skoven';
+  private landskab: string[] = ['skoven'];
+  private kantFarver: [string, string] = ['#84c853', '#6fae45'];
   private markoer?: Phaser.GameObjects.Image;
   /** Byggemodus (sat af spillet). Så tegner én finger, mens to fingre flytter kortet. */
   tegner: Tegner | null = null;
@@ -97,15 +98,19 @@ export class KortScene extends Phaser.Scene {
     this.kort = (this.registry.get('kort') as Kort | undefined) ?? lavProevekort();
     this.bidder = [];
 
-    // Landskabets egne tegninger (fx "landskaber/skoven/fyr") bruges før den gamle grafik med samme navn.
-    this.landskab = (this.registry.get('landskab') as string | undefined) ?? 'skoven';
+    // Landskabets egne tegninger (fx "landskaber/sne/fyr") bruges før dem, det låner fra sit grundlag
+    // ("landskaber/skoven/fyr"), og de bruges før den gamle grafik med samme navn.
+    this.landskab = (this.registry.get('landskab') as string[] | undefined) ?? ['skoven'];
+    const farver = this.registry.get('landskabFarver') as { kant: [string, string]; baggrund: string } | undefined;
+    this.kantFarver = farver?.kant ?? ['#84c853', '#6fae45'];
+    this.cameras.main.setBackgroundColor(farver?.baggrund ?? '#2f7a22');
     this.rammer.clear();
     // Billedarkene er de samme for alle baner: de tegnes og lægges på grafikkortet kun første gang.
     if (!this.textures.exists('ark')) {
       const billeder = (this.registry.get('billeder') as Billede[] | undefined) ?? [];
       const { ark, rammer } = tegnBilledark(
         billeder,
-        (this.registry.get('landskaber') as string[] | undefined) ?? [],
+        (this.registry.get('landskaber') as string[][] | undefined) ?? [],
       );
       for (const a of ark) {
         // Arket lægges på grafikkortet med det samme. Bagefter frigives lærredet, så billedet ikke også fylder i
@@ -362,8 +367,8 @@ export class KortScene extends Phaser.Scene {
     };
     flade(left, bottom, dyb, 0x9b6a3c);
     flade(bottom, right, dyb, 0x7a4f2a);
-    flade(left, bottom, strimmel, 0x84c853);
-    flade(bottom, right, strimmel, 0x6fae45);
+    flade(left, bottom, strimmel, Phaser.Display.Color.HexStringToColor(this.kantFarver[0]).color);
+    flade(bottom, right, strimmel, Phaser.Display.Color.HexStringToColor(this.kantFarver[1]).color);
     g.lineStyle(2.5, 0x2b2420, 1);
     polygon([left, { x: left.x, y: left.y + dyb }, { x: bottom.x, y: bottom.y + dyb }, { x: right.x, y: right.y + dyb }, right], false);
     g.strokePath();
@@ -425,10 +430,12 @@ export class KortScene extends Phaser.Scene {
     for (const j of jordLag) this.children.bringToTop(j);
   }
 
-  /** Navnet på tegningen på arket: landskabets egen, hvis den findes, ellers den gamle. */
+  /** Navnet på tegningen på arket: landskabets egen, ellers grundlagets, ellers den gamle. */
   private tegning(navn: string): string | null {
-    const egen = `landskaber/${this.landskab}/${navn}`;
-    if (this.rammer.has(egen)) return egen;
+    for (const l of this.landskab) {
+      const egen = `landskaber/${l}/${navn}`;
+      if (this.rammer.has(egen)) return egen;
+    }
     return this.rammer.has(navn) ? navn : null;
   }
 

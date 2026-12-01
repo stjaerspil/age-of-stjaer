@@ -70,7 +70,9 @@ describe('Vektortegningerne', () => {
   it.each(ting('landskaber'))('landskabet %s findes og har jord til alt sit terræn', (navn) => {
     const l = katalog.landskaber.get(navn);
     expect(l, `ukendt landskab ${navn}`).toBeDefined();
-    const filer = new Set(fra('landskaber').filter((v) => v.navn.split('/')[1] === navn).map((v) => v.navn.split('/')[2]));
+    // Det, landskabet ikke selv tegner, lånes fra dets grundlag (fx skoven).
+    const kaede = katalog.landskabKaede(navn);
+    const filer = new Set(fra('landskaber').filter((v) => kaede.includes(v.navn.split('/')[1])).map((v) => v.navn.split('/')[2]));
     for (const t of l!.terraen) {
       expect(filer).toContain(`jord-${t}-0`);
       expect(filer).toContain(`jord-${t}-1`);
