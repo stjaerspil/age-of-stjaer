@@ -341,6 +341,22 @@ export class SpilLag {
       if (!angreb || angreb.raekkevidde <= 1.5) return;
       const a = this.punkt(fra);
       const b = this.punkt(til);
+      // Hangarskibet sender et lille fly, der flyver hen over målet og hjem igen.
+      const flyRamme = fra.slags === 'figur' && fra.navn === 'hangarskib' ? bygningsRamme('havn', 'fly') : undefined;
+      if (flyRamme) {
+        const fly = sc.add.image(a.x * SKALA, (a.y - 40) * SKALA, flyRamme.ark, flyRamme.navn).setDepth(DYBDE.tegn).setFlipX(b.x < a.x);
+        sc.tweens.add({
+          targets: fly,
+          x: b.x * SKALA,
+          y: (b.y - 70) * SKALA,
+          duration: 700,
+          ease: 'Sine.easeInOut',
+          yoyo: true,
+          onYoyo: () => fly.setFlipX(!fly.flipX),
+          onComplete: () => fly.destroy(),
+        });
+        return;
+      }
       const pil = sc.add.circle(a.x * SKALA, (a.y - 40) * SKALA, 4 * SKALA, 0x2b2420).setDepth(DYBDE.tegn);
       sc.tweens.add({ targets: pil, x: b.x * SKALA, y: (b.y - 25) * SKALA, duration: 180, onComplete: () => pil.destroy() });
     } else if (h.t === 'karavane') {

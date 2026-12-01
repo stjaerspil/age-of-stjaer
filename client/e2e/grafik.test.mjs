@@ -643,6 +643,73 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6s: havnen ved floden laver et hangarskib, som sejler og sender fly mod en trold', async () => {
+    // sandkassen har ingen flod, så den første bane bruges
+    const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
+    try {
+      await page.waitForSelector(`body[data-spil="${BANE}"]`, { timeout: 15000 });
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const fil of ['bygninger/havn/havn', 'bygninger/havn/fly', 'figurer/hangarskib/staa', 'figurer/hangarskib/slaa-0']) assert.ok(g.endelige.includes(fil), fil);
+      // en havn ved floden: det første sted på kortet, den må stå
+      const s = await page.evaluate(() => {
+        for (let r = 4; r < 92; r++) {
+          for (let k = 4; k < 92; k++) {
+            if (window.aos.terraen(k, r) !== 'graes') continue;
+            const havn = window.aos.saet('havn', 0, k, r);
+            if (havn !== null) return { havn, k, r };
+          }
+        }
+        return null;
+      });
+      assert.ok(s, 'havnen kunne ikke stå nogen steder');
+      await page.evaluate(([k, r]) => {
+        window.aos.zoom(1.1);
+        window.aos.kig(k + 1, r + 1);
+        window.aos.giv(1000, 1000);
+      }, [s.k, s.r]);
+      await page.waitForTimeout(300);
+      const f = await fingre(page);
+      for (let i = 0; i < 4; i++) {
+        await trykPaaTern(page, f, s.k + (i % 2), s.r + (i >> 1));
+        if (await page.locator('[data-knap="laver-hangarskib"]').isVisible()) break;
+      }
+      await page.waitForSelector('[data-knap="laver-hangarskib"]', { state: 'visible', timeout: 20000 });
+      await trykPaaKnap(page, f, 'laver-hangarskib');
+      const skib = await page.evaluate(() => {
+        window.aos.spol(20);
+        return window.aos.spil().figurer.find((x) => x.navn === 'hangarskib');
+      });
+      assert.ok(skib, 'der kom intet hangarskib');
+      const vand = await page.evaluate(([x, y]) => window.aos.terraen(Math.floor(x), Math.floor(y)), [skib.x, skib.y]);
+      assert.ok(['vand', 'vadested'].includes(vand), `skibet er på ${vand}`);
+      // en trold på land et godt stykke fra skibet: skibet sender fly
+      const trold = await page.evaluate(([x, y]) => {
+        for (let d = 5; d <= 8; d++) {
+          for (const [dk, dr] of [[-d, 0], [d, 0], [0, -d], [0, d]]) {
+            const k = Math.floor(x) + dk, r = Math.floor(y) + dr;
+            if (window.aos.terraen(k, r) === 'graes') {
+              const id = window.aos.skab('trold', 1, k, r);
+              if (id !== null) return { id, k, r };
+            }
+          }
+        }
+        return null;
+      }, [skib.x, skib.y]);
+      assert.ok(trold, 'trolden kunne ikke stå på land ved skibet');
+      for (let i = 0; i < 40; i++) {
+        const t = await page.evaluate((id) => window.aos.spil().figurer.find((x) => x.id === id), trold.id);
+        if (!t || t.liv < t.maksLiv) break;
+        await page.waitForTimeout(100);
+      }
+      const t = await page.evaluate((id) => window.aos.spil().figurer.find((x) => x.id === id), trold.id);
+      assert.ok(!t || t.liv < t.maksLiv, 'skibet ramte ikke trolden');
+      await page.waitForTimeout(250);
+      await screenshot(page, 'fase6s-havn-hangarskib-ipad');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {

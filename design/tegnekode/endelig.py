@@ -445,6 +445,8 @@ def main():
     endelig_jordhaj.tegn(skriv)
     import endelig_port
     endelig_port.tegn(skriv)
+    import endelig_havn
+    endelig_havn.tegn(skriv)
 
     # ---------- landskabet skoven: anker i ternets midte
     m = "landskaber/skoven"

@@ -165,6 +165,7 @@ declare global {
       figur: (id: number) => { x: number; y: number } | null;
       spol: (sekunder: number) => void;
       terraen: (kol: number, raek: number) => string | null;
+      kig: (kol: number, raek: number) => void;
       giv: (trae: number, guld: number) => void;
       saet: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
       skab: (navn: string, hold: 0 | 1 | 2, kol: number, raek: number) => number | null;
@@ -235,4 +236,9 @@ window.aos = {
     return { ark, endelige: [...RAMMER.keys()].filter((n) => n.includes('/')), webgl: game.renderer.type === Phaser.WEBGL };
   },
   terraen: (k, r) => (spil && spil.v.kort.indenfor(k, r) ? spil.v.kort.hent(k, r) : null),
+  // Til browsertestene: stil kameraet over et tern (fx floden, som ikke ligger ved borgen).
+  kig: (k, r) => {
+    const p = tileToScreen(k + 0.5, r + 0.5);
+    scene().kamera.centrer(p.x, p.y);
+  },
 };

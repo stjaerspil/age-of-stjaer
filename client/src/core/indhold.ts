@@ -35,6 +35,8 @@ export interface BygningsData {
   kanBygges: boolean;
   /** Bygges ved at trække en linje med fingeren (mur, voldgrav). Kun 1x1. */
   traekkes?: boolean;
+  /** Skal ligge lige ved vandet (havnen), så skibene kan komme ud. */
+  vedVand?: boolean;
   /** Må kun stå på spillerens hold eller kun på fjendens i en bane. Mangler den, må den stå på begge. */
   kunHold?: 'spiller' | 'fjende';
   evner: Evner;
@@ -56,7 +58,7 @@ export interface FigurData {
 }
 
 export type TingData = BygningsData | FigurData;
-export const erBygningsData = (d: TingData): d is BygningsData => 'stoerrelse' in d;
+export const erBygningsData = (d: TingData): d is BygningsData => 'byggetid' in d;
 
 export interface Angreb {
   skade: number;
@@ -76,6 +78,8 @@ export interface Bevaegelse {
   flyver: boolean;
   /** Klatrer over mure og huse, men ikke over vand og bjerge (aben). */
   klatrer?: boolean;
+  /** Sejler kun på vandet (hangarskibet). */
+  sejler?: boolean;
 }
 
 /**

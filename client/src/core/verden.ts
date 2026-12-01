@@ -10,9 +10,9 @@
  * Ingen Phaser og intet DOM her. Visningen læser figurer, bygninger og hændelser og tegner dem.
  */
 import { Kort, TERRAEN, type Terraen } from './kort';
-import { fjendtlige, SPILLER, type Angreb, type Banetype, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
+import { fjendtlige, SPILLER, type Angreb, type Banetype, type Bevaegelse, type Egenskaber, type Hold, type Katalog, type Pris, type Resultat, type Svaerhed } from './indhold';
 import type { Bane } from './bane';
-import { TERRAEN_REGLER, type Ressource } from './terraen';
+import { kanSejle, TERRAEN_REGLER, vedVand, type Ressource } from './terraen';
 import { afstandTilFelt, findSti, omraader, udgangsTern, type Tern } from './sti';
 
 /** Sekunder pr. trin. */
@@ -162,6 +162,8 @@ export class Verden {
   private haendelser: Haendelse[] = [];
   /** Områder man kan gå i, regnet ud fra terrænet. Regnes igen, når terrænet ændrer sig. */
   private omr?: { nr: Int32Array; stoerrelse: number[] };
+  /** Områderne på vandet, hvor skibe kan sejle. */
+  private omrVand?: { nr: Int32Array; stoerrelse: number[] };
 
   constructor(
     readonly katalog: Katalog,
@@ -328,7 +330,7 @@ export class Verden {
         if (d.staarPaa ? !d.staarPaa.includes(t) : !TERRAEN_REGLER[t].byg) return false;
       }
     }
-    return true;
+    return !d.vedVand || vedVand(this.kort, kol, raek, d.stoerrelse);
   }
 
   /**
@@ -453,7 +455,10 @@ export class Verden {
    */
   ledigtTernVed(b: Bygning, figur: string): Tern | null {
     const n = this.kort.stoerrelse;
-    const flyver = this.katalog.figurer.has(figur) && this.egenskaber(figur).bevaegelse.flyver;
+    const bev = this.katalog.figurer.has(figur) ? this.egenskaber(figur).bevaegelse : undefined;
+    const flyver = !!bev?.flyver;
+    // Skibe sættes i vandet ved siden af havnen, i det største stykke vand.
+    if (bev?.sejler) return this.vandVed(b, bev);
     this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
     if (flyver) return udgangsTern(b.kol, b.raek, b.s, n, { nr: new Int32Array(n * n), stoerrelse: [n * n] }, (k, r) => !this.bygningPaa(k, r));
     // Helst et område, der hænger sammen med spillerens borg, så fjender altid kan nå den, og arbejdere kan komme rundt.
@@ -464,6 +469,41 @@ export class Verden {
       }
     }
     return udgangsTern(b.kol, b.raek, b.s, n, this.omr, (k, r) => !this.bygningPaa(k, r), ved);
+  }
+
+  /** Et frit vandtern lige op ad bygningens sider, i det største stykke vand (havnen sætter skibe i vandet). */
+  private vandVed(b: Bygning, bev: Bevaegelse): Tern | null {
+    const n = this.kort.stoerrelse;
+    const omr = this.omraaderFor(bev);
+    let bedst: Tern | null = null;
+    let stoerst = 0;
+    for (let i = 0; i < b.s; i++) {
+      for (const [k, r] of [[b.kol + i, b.raek - 1], [b.kol + i, b.raek + b.s], [b.kol - 1, b.raek + i], [b.kol + b.s, b.raek + i]] as Tern[]) {
+        if (!this.kort.indenfor(k, r) || !kanSejle(this.kort.hent(k, r)) || this.bygningPaa(k, r)) continue;
+        const o = omr.nr[r * n + k];
+        const str = o >= 0 ? omr.stoerrelse[o] : 0;
+        if (str > stoerst) [bedst, stoerst] = [[k, r], str];
+      }
+    }
+    return bedst;
+  }
+
+  /** Det vandtern i skibets eget stykke vand, der ligger nærmest (kol, raek). */
+  private naermesteVand(f: Figur, kol: number, raek: number): Tern | null {
+    const n = this.kort.stoerrelse;
+    const omr = this.omraaderFor(this.egenskaber(f).bevaegelse);
+    const mit = omr.nr[Math.floor(f.y) * n + Math.floor(f.x)];
+    if (mit === undefined || mit < 0) return null;
+    let bedst: Tern | null = null;
+    let bd = Infinity;
+    for (let r = 0; r < n; r++) {
+      for (let k = 0; k < n; k++) {
+        if (omr.nr[r * n + k] !== mit || this.bygningPaa(k, r)) continue;
+        const d = (k - kol) ** 2 + (r - raek) ** 2;
+        if (d < bd) [bedst, bd] = [[k, r], d];
+      }
+    }
+    return bedst;
   }
 
   private naermesteArbejder(hold: Hold, x: number, y: number): Figur | undefined {
@@ -501,11 +541,20 @@ export class Verden {
   /** Gå til et tern. Flere figurer fordeles på ternene omkring. Med jagt angribes fjender på vejen. */
   flyt(ids: Iterable<number>, kol: number, raek: number, jagt = false): void {
     const fs = this.figurerMed(ids);
-    const pladser = this.ternOmkring(kol, raek, fs.length);
-    fs.forEach((f, i) => {
-      const [k, r] = pladser[i] ?? [kol, raek];
-      this.saetOrdre(f, { t: 'gaa', kol: k, raek: r, jagt });
-    });
+    // Skibe fordeles på vandet, alle andre på land.
+    for (const sejler of [false, true]) {
+      const gruppe = fs.filter((f) => !!this.egenskaber(f).bevaegelse.sejler === sejler);
+      const pladser = this.ternOmkring(kol, raek, gruppe.length, sejler ? kanSejle : (t) => TERRAEN_REGLER[t].gaa);
+      gruppe.forEach((f, i) => {
+        // Et skib, der ikke har vand ved det sted, der blev trykket på, sejler så tæt på som muligt.
+        const omr = sejler ? this.omraaderFor(this.egenskaber(f).bevaegelse) : undefined;
+        const n = this.kort.stoerrelse;
+        let plads: Tern | undefined = pladser[i];
+        if (omr && (!plads || omr.nr[plads[1] * n + plads[0]] !== omr.nr[Math.floor(f.y) * n + Math.floor(f.x)])) plads = this.naermesteVand(f, kol, raek) ?? undefined;
+        const [k, r] = plads ?? [kol, raek];
+        this.saetOrdre(f, { t: 'gaa', kol: k, raek: r, jagt });
+      });
+    }
   }
 
   /** Angrib en figur eller bygning. */
@@ -551,13 +600,13 @@ export class Verden {
   }
 
   /** Op til antal tern omkring (kol, raek), som kan betrædes, de nærmeste først. */
-  private ternOmkring(kol: number, raek: number, antal: number): Tern[] {
+  private ternOmkring(kol: number, raek: number, antal: number, ok: (t: Terraen) => boolean): Tern[] {
     const ud: Tern[] = [];
     for (let ring = 0; ring <= 6 && ud.length < antal; ring++) {
       for (let r = raek - ring; r <= raek + ring && ud.length < antal; r++) {
         for (let k = kol - ring; k <= kol + ring && ud.length < antal; k++) {
           if (Math.max(Math.abs(k - kol), Math.abs(r - raek)) !== ring) continue;
-          if (this.kort.indenfor(k, r) && !this.bygningPaa(k, r) && TERRAEN_REGLER[this.kort.hent(k, r)].gaa) ud.push([k, r]);
+          if (this.kort.indenfor(k, r) && !this.bygningPaa(k, r) && ok(this.kort.hent(k, r))) ud.push([k, r]);
         }
       }
     }
@@ -728,7 +777,7 @@ export class Verden {
   /** Kan ørnen gribe figuren? Ikke flyvere, jordhajer, eller en, der allerede hænger i kløer eller hopper. */
   private kanLoeftes(m: Figur): boolean {
     const e = this.egenskaber(m);
-    return !e.bevaegelse.flyver && !e.usaarlig && !this.holdtAf(m) && !this.iLuften(m);
+    return !e.bevaegelse.flyver && !e.bevaegelse.sejler && !e.usaarlig && !this.holdtAf(m) && !this.iLuften(m);
   }
 
   /** Lad figuren falde ned, hvor den er: på det nærmeste tern, den kan stå på. */
@@ -986,6 +1035,7 @@ export class Verden {
           delete this.t.rest[i];
           this.kort.saet(o.kol, o.raek, 'graes');
           this.omr = undefined;
+          this.omrVand = undefined;
           this.haendelse({ t: 'tomt', kol: o.kol, raek: o.raek });
         }
       }
@@ -1108,7 +1158,7 @@ export class Verden {
    * område som målet, så figuren aldrig lander på en lille ø midt i floden og bliver stående der.
    */
   private findHop(f: Figur, e: Egenskaber, mx: number, my: number, derefter: Ordre): { ordre: Ordre; sti: Tern[] } | null {
-    if (e.bevaegelse.flyver) return null;
+    if (e.bevaegelse.flyver || e.bevaegelse.sejler) return null;
     const n = this.kort.stoerrelse;
     this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
     const maalOmr = this.omraadeVed(Math.floor(mx), Math.floor(my));
@@ -1233,15 +1283,28 @@ export class Verden {
   kanBetraede(f: Figur | string, kol: number, raek: number): boolean {
     if (!this.kort.indenfor(kol, raek)) return false;
     // En klatrer går hen over mure og huse, men står aldrig stille på dem.
-    if (this.egenskaber(f).bevaegelse.flyver) return true;
-    return TERRAEN_REGLER[this.kort.hent(kol, raek)].gaa && !this.bygningPaa(kol, raek);
+    const bev = this.egenskaber(f).bevaegelse;
+    if (bev.flyver) return true;
+    return this.kanFaerdes(bev, this.kort.hent(kol, raek)) && !this.bygningPaa(kol, raek);
+  }
+
+  /** Kan figuren færdes på denne slags terræn? Skibe kun på vandet, alle andre (ikke flyvere) kun hvor man kan gå. */
+  private kanFaerdes(bev: Bevaegelse, t: Terraen): boolean {
+    return bev.sejler ? kanSejle(t) : TERRAEN_REGLER[t].gaa;
+  }
+
+  /** De sammenhængende områder, figuren kan færdes i: på land, eller på vandet for skibe. */
+  private omraaderFor(bev: Bevaegelse): { nr: Int32Array; stoerrelse: number[] } {
+    const n = this.kort.stoerrelse;
+    if (bev.sejler) return (this.omrVand ??= omraader(n, (k, r) => kanSejle(this.kort.hent(k, r))));
+    return (this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa));
   }
 
   /** Prisen for figuren at træde ind på et tern. Med gennem kan den gå gennem fjendens bygninger, som så skal væltes. */
   private prisFor(f: Figur, e: Egenskaber, gennem: boolean): (k: number, r: number) => number {
     if (e.bevaegelse.flyver) return () => 1;
     return (k, r) => {
-      if (!TERRAEN_REGLER[this.kort.hent(k, r)].gaa) return Infinity;
+      if (!this.kanFaerdes(e.bevaegelse, this.kort.hent(k, r))) return Infinity;
       const b = this.bygningPaa(k, r);
       if (!b || this.gennemgang(f, e, b)) return 1;
       return gennem && fjendtlige(f.hold, b.hold) && b.maksLiv > 0 ? GENNEM_PRIS : Infinity;
@@ -1294,7 +1357,7 @@ export class Verden {
           if (gennem && fjendtlige(f.hold, b.hold) && b.maksLiv > 0) return b;
           return 'gaar'; // der er kommet en bygning i vejen: søg en ny vej
         }
-        if (!TERRAEN_REGLER[this.kort.hent(k, r)].gaa) {
+        if (!this.kanFaerdes(e.bevaegelse, this.kort.hent(k, r))) {
           f.sti = [];
           return 'gaar';
         }
@@ -1322,14 +1385,14 @@ export class Verden {
    */
   private kanNaaOmraade(f: Figur, ramt: (k: number, r: number) => boolean, mx: number, my: number, radius: number): boolean {
     const n = this.kort.stoerrelse;
-    this.omr ??= omraader(n, (k, r) => TERRAEN_REGLER[this.kort.hent(k, r)].gaa);
-    const mit = this.omr.nr[Math.floor(f.y) * n + Math.floor(f.x)];
+    const omr = this.omraaderFor(this.egenskaber(f).bevaegelse);
+    const mit = omr.nr[Math.floor(f.y) * n + Math.floor(f.x)];
     if (mit === undefined || mit < 0) return true; // står et mærkeligt sted: lad stisøgningen afgøre det
     const r0 = Math.max(0, Math.floor(my - radius));
     const r1 = Math.min(n - 1, Math.floor(my + radius));
     const k0 = Math.max(0, Math.floor(mx - radius));
     const k1 = Math.min(n - 1, Math.floor(mx + radius));
-    for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) if (this.omr.nr[r * n + k] === mit && ramt(k, r)) return true;
+    for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) if (omr.nr[r * n + k] === mit && ramt(k, r)) return true;
     return false;
   }
 
