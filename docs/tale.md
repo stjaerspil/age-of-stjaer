@@ -6,7 +6,8 @@ Talen er små lydfiler i `client/tale/`, én fil pr. ord, med filnavnet herunder
 
 - Format: `.mp3` eller `.m4a` (virker i Safari på iPad). Mono, 22-44 kHz, helst under 30 KB pr. ord.
 - Klip stilhed før og efter ordet væk, så ordet kommer med det samme.
-- Hvem der indtaler, er ikke afgjort endnu (planen afsnit 12, punkt 4).
+- Ordene er indtalt af en dansk stemme, som Martin har skaffet (1. december 2026), og klippet af Claude ved pauserne. Lydstyrken er gjort ens (loudnorm, -16 LUFS).
+- Et nyt ord: indtal det, og læg filen her med tingens navn. Nye optagelser bør have samme stemme.
 
 ## Ordene
 
@@ -67,7 +68,7 @@ Talen er små lydfiler i `client/tale/`, én fil pr. ord, med filnavnet herunder
 | `pindsvin` | pindsvin |
 | `pingvin` | pingvin |
 | `trex` | T-rex |
-| `triceratops` | triceratops |
+| `triceratops` | triceratops (tri-ce-ra-tops) |
 | `flyveoegle` | flyveøgle |
 | `jordhaj` | jordhaj |
 | `lavabamse` | lavabamse |
