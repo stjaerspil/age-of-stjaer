@@ -78,7 +78,7 @@ export async function hentBilleder(vektorer: Vektor[], skala: number): Promise<B
         const uden = attr.replace(/\s(width|height)="[^"]*"/g, '');
         return `<svg${uden} width="${Math.ceil(v.bredde * skala)}" height="${Math.ceil(v.hoejde * skala)}">`;
       });
-      // Adressen frigives ikke: billedet tegnes igen på billedarket, hver gang en ny bane starter.
+      // Adressen frigives, når billedet er tegnet på billedarket (frigivBilleder).
       const billede = new Image();
       billede.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       try {
@@ -91,6 +91,14 @@ export async function hentBilleder(vektorer: Vektor[], skala: number): Promise<B
     }),
   );
   return alle.filter((b): b is Billede => b !== null);
+}
+
+/** Frigiv tegningerne, når de er tegnet på billedarkene: adresserne og de udpakkede billeder. */
+export function frigivBilleder(billeder: Billede[]): void {
+  for (const { billede } of billeder) {
+    URL.revokeObjectURL(billede.src);
+    billede.removeAttribute('src');
+  }
 }
 
 /** Det, en figur er i gang med, og som dens tegning vælges efter. */

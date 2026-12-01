@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { lavProevekort, tilfaeldig, type Kort, type Terraen } from '../core/kort';
 import { mapCorners, screenToTile, tileToScreen, TILE_H, TILE_W } from './iso';
 import { Gester, Kamera } from './kamera';
-import { RAMMER, SKALA, tegnBilledark, type Ramme } from './tegninger';
+import { frigivLaerred, RAMMER, SKALA, tegnBilledark, type Ramme } from './tegninger';
 import { pyntDybde } from './dybde';
-import type { Billede } from './billedark';
+import { frigivBilleder, type Billede } from './billedark';
 
 /** Kortet deles i bidder på 16 x 16 tern. Kun de bidder, der kan ses, tegnes. */
 const BID = 16;
@@ -102,14 +102,22 @@ export class KortScene extends Phaser.Scene {
     this.rammer.clear();
     // Billedarkene er de samme for alle baner: de tegnes og lægges på grafikkortet kun første gang.
     if (!this.textures.exists('ark')) {
+      const billeder = (this.registry.get('billeder') as Billede[] | undefined) ?? [];
       const { ark, rammer } = tegnBilledark(
-        (this.registry.get('billeder') as Billede[] | undefined) ?? [],
+        billeder,
         (this.registry.get('landskaber') as string[] | undefined) ?? [],
       );
       for (const a of ark) {
-        const tekstur = this.textures.addCanvas(a.navn, a.canvas)!;
+        // Arket lægges på grafikkortet med det samme. Bagefter frigives lærredet, så billedet ikke også fylder i
+        // hukommelsen (en iPad har et loft over, hvor meget lærred en side må bruge). Derfor ikke addCanvas: den
+        // tager en kopi af alle punkterne til JavaScript og beholder lærredet.
+        const tekstur = this.textures.create(a.navn, a.canvas, a.canvas.width, a.canvas.height)!;
         for (const r of rammer) if (r.ark === a.navn) tekstur.add(r.navn, 0, r.x, r.y, r.w, r.h);
+        if (this.game.renderer.type === Phaser.WEBGL) frigivLaerred(a.canvas);
       }
+      // Tegningerne er nu på arkene og skal ikke bruges igen (arkene tegnes kun første gang).
+      frigivBilleder(billeder);
+      this.registry.set('billeder', []);
     }
     for (const [navn, r] of RAMMER) this.rammer.set(navn, r);
 

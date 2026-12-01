@@ -244,4 +244,39 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
+    try {
+      await page.waitForSelector(`body[data-spil="${BANE}"]`, { timeout: 15000 });
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.ark.length >= 2);
+      for (const a of g.ark) {
+        // teksturen har stadig sin størrelse, men lærredet bag den er frigivet
+        assert.ok(a.bredde === 4096 && a.hoejde >= 1024, `${a.navn} ${a.bredde} x ${a.hoejde}`);
+        assert.equal(a.laerred, 0, `${a.navn} holder stadig ${a.laerred} byte`);
+      }
+      // ingen kopi af arkene i JavaScript (før over 150 MB, fordi addCanvas tog en kopi af alle punkterne)
+      const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize ?? 0);
+      assert.ok(heap < 100e6, `JavaScript bruger ${Math.round(heap / 1e6)} MB`);
+      // grafikken tegnes stadig: borgen og skoven er på skærmen
+      await page.evaluate(() => window.aos.zoom(1));
+      await page.waitForTimeout(400);
+      await screenshot(page, 'fase6g-efter-frigivelse-ipad');
+
+      // mist grafikkortet og få det igen: spillet starter forfra med billedarkene tegnet på ny
+      await page.evaluate(() => {
+        const gl = document.querySelector('#game canvas').getContext('webgl2') ?? document.querySelector('#game canvas').getContext('webgl');
+        const tab = gl.getExtension('WEBGL_lose_context');
+        tab.loseContext();
+        setTimeout(() => tab.restoreContext(), 200);
+      });
+      await page.waitForEvent('load', { timeout: 15000 });
+      await page.waitForSelector(`body[data-spil="${BANE}"]`, { timeout: 15000 });
+      const igen = await page.evaluate(() => window.aos.grafik());
+      assert.ok(igen.endelige.includes('bygninger/borg/borg'));
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
 });
