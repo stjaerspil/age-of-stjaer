@@ -236,7 +236,8 @@ export class SpilLag {
     const gaar = Math.abs(f.x - fra.x) + Math.abs(f.y - fra.y) > 1e-4;
     // Hver figur har sit eget lille forspring i gangen, så en gruppe ikke går i takt.
     const tid = this.scene.time.now / 1000 + (f.id % 7) * 0.13;
-    const tilstand: Tilstand = gaar ? 'gaa' : f.ordre.t === 'saml' || f.ordre.t === 'byg' ? 'arbejd' : f.ordre.t === 'angrib' ? 'slaa' : 'staa';
+    const stille = this.v.staarStille(f);
+    const tilstand: Tilstand = stille ? 'staa' : gaar ? 'gaa' : f.ordre.t === 'saml' || f.ordre.t === 'byg' ? 'arbejd' : f.ordre.t === 'angrib' ? 'slaa' : 'staa';
     const nr = Math.floor(tid * (tilstand === 'gaa' ? GANG_FART : ARBEJDS_FART));
     const ramme = figurRamme(f.navn, tilstand, nr, f.last?.ressource);
     const billede = this.sprite(f.id, ramme ? { ark: ramme } : { tekstur: figurTegning(f) });
@@ -255,7 +256,7 @@ export class SpilLag {
     const over = ramme ? (ramme.ay / SKALA) * FIGUR_SKALA - 4 : 66;
     if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - over, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
     // Står den stille og klapper en kat, svæver et hjerte over den.
-    if (this.v.staarStille(f)) this.hjerte(p.x, p.y - over - 12 + Math.sin(tid * 5) * 2);
+    if (stille) this.hjerte(p.x, p.y - over - 12 + Math.sin(tid * 5) * 2);
   }
 
   private hjerte(x: number, y: number): void {

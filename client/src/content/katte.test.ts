@@ -65,4 +65,30 @@ describe('Fase 6i: kattecaféen og katten', () => {
     expect(v.staarStille(flyver)).toBe(false);
     expect(v.staarStille(egen)).toBe(false);
   });
+
+  it('når pausen er gået, kan samme fjende klappe igen', () => {
+    const v = verden();
+    skabt(v, 'kat', 0, 12, 12);
+    // en enhjørning slås ikke, så katten overlever, og fjenden bliver stående tæt ved den
+    const trold = skabt(v, 'enhjoerning', 1, 13, 12);
+    v.trin();
+    expect(v.staarStille(trold)).toBe(true);
+    v.koer(4.2);
+    expect(v.staarStille(trold)).toBe(false);
+    v.koer(6.2);
+    expect(v.staarStille(trold)).toBe(true);
+  });
+
+  it('en fjende, der står stille, heler stadig sine egne', () => {
+    const v = verden();
+    skabt(v, 'kat', 0, 12, 12);
+    const enhjoerning = skabt(v, 'enhjoerning', 1, 13, 12);
+    const saaret = skabt(v, 'trold', 1, 14, 13);
+    saaret.liv = 100;
+    v.flyt([saaret.id], 14, 13);
+    v.trin();
+    expect(v.staarStille(enhjoerning)).toBe(true);
+    v.koer(3);
+    expect(saaret.liv).toBeGreaterThan(100);
+  });
 });

@@ -618,11 +618,12 @@ export class Verden {
   }
 
   private opdaterFigur(f: Figur, dt: number): void {
-    if (this.staarStille(f)) return;
     const e = this.egenskaber(f);
     f.pause -= dt;
     f.stiUr -= dt;
     for (const { evne, tal } of e.medTrin) evne.trin!(this, f, tal, dt);
+    // Står den stille (fx og klapper en kat), går og slås den ikke, men dens egne evner (fx at hele) virker stadig.
+    if (this.staarStille(f)) return;
     const o = f.ordre;
     switch (o.t) {
       case 'hvil': {
