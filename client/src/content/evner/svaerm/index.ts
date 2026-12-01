@@ -2,7 +2,8 @@ import { fjendtlige, tal, tjekTal, type Evne } from '../../../core/indhold';
 
 /**
  * En sværm bier (bistadet): fjender inden for rækkevidden bliver stukket og løber væk fra stadet,
- * `afstand` tern ud over rækkevidden. Samme fjende jages højst hver `pause` sekunder.
+ * `afstand` tern ud over rækkevidden. Samme fjende jages højst hver `pause` sekunder: når den kommer igen,
+ * har den vænnet sig til bierne et stykke tid, så stadet (og borgen bag det) stadig kan angribes.
  */
 const svaerm: Evne = {
   navn: 'svaerm',
@@ -29,7 +30,8 @@ const svaerm: Evne = {
       const [ex, ey] = d > 0.01 ? [dx / d, dy / d] : [1, 0];
       const k = Math.max(0, Math.min(v.kort.stoerrelse - 1, Math.floor(mx + ex * ud)));
       const rr = Math.max(0, Math.min(v.kort.stoerrelse - 1, Math.floor(my + ey * ud)));
-      if (f.liv > 0) v.flyt([f.id], k, rr);
+      // ligger stedet ikke længere væk (fx ved kanten af kortet), stikkes den bare
+      if (f.liv > 0 && Math.hypot(k + 0.5 - mx, rr + 0.5 - my) > r) v.flyt([f.id], k, rr);
     }
   },
 };
