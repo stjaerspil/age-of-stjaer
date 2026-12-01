@@ -16,7 +16,8 @@ const svaerm: Evne = {
     const my = ting.raek + ting.s / 2;
     const r = tal(t, 'raekkevidde');
     for (const f of v.figurer) {
-      if (f.liv <= 0 || !fjendtlige(ting.hold, f.hold)) continue;
+      // bierne kan ikke stikke en jordhaj under jorden
+      if (f.liv <= 0 || !fjendtlige(ting.hold, f.hold) || v.egenskaber(f).usaarlig) continue;
       if ((f.ur.bier ?? 0) > nu) continue;
       const dx = f.x - mx;
       const dy = f.y - my;

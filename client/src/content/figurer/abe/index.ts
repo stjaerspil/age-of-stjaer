@@ -1,6 +1,6 @@
 import type { FigurData } from '../../../core/indhold';
 
-/** Aben kaster bananer langt, men tåler ikke meget. */
+/** Aben klatrer over mure og kaster bananer langt, men tåler ikke meget. */
 const abe: FigurData = {
   navn: 'abe',
   liv: 45,
@@ -8,6 +8,6 @@ const abe: FigurData = {
   pris: { trae: 30, guld: 70 },
   traeningstid: 9,
   syn: 7,
-  evner: { skyder: { skade: 10, raekkevidde: 4.5, pause: 1.2, modBygning: 0.5 } },
+  evner: { klatrer: {}, skyder: { skade: 10, raekkevidde: 4.5, pause: 1.2, modBygning: 0.5 } },
 };
 export default abe;

@@ -489,6 +489,122 @@ describe('grafikstilen i spillet', () => {
       await context.close();
     }
   });
+  it('fase 6o: trampolinen skyder ridderen ud over murene', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      assert.ok(g.endelige.includes('bygninger/trampolin/trampolin'));
+      await page.evaluate(() => window.aos.zoom(2));
+      // en ring af mure med en trampolin og en ridder indeni; ridderen sendes ud. Alt i ét kald, så CI ikke kører videre imens.
+      const s = await page.evaluate(([k, r]) => {
+        let mure = 0;
+        for (let kk = k + 4; kk <= k + 8; kk++) for (let rr = r - 1; rr <= r + 3; rr++) {
+          if (kk > k + 4 && kk < k + 8 && rr > r - 1 && rr < r + 3) continue;
+          if (window.aos.saet('mur', 0, kk, rr) !== null) mure++;
+        }
+        const trampolin = window.aos.saet('trampolin', 0, k + 6, r + 1);
+        const ridder = window.aos.skab('ridder', 0, k + 5, r + 2);
+        window.aos.flyt(ridder, k + 12, r + 1);
+        let hoejest = 0;
+        for (let i = 0; i < 200; i++) {
+          window.aos.spol(0.1);
+          const f = window.aos.spil().figurer.find((x) => x.id === ridder);
+          hoejest = Math.max(hoejest, f.hoejde);
+          if (f.hoejde > 1.2) break;
+        }
+        return { mure, trampolin, ridder, hoejest };
+      }, [k, r]);
+      assert.equal(s.mure, 16, 'murene kunne ikke sættes');
+      assert.ok(s.trampolin !== null && s.ridder !== null, 'kunne sættes');
+      assert.ok(s.hoejest > 1.2, `ridderen hoppede ikke: ${s.hoejest}`);
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6o-trampolin-ipad');
+      // ridderen lander uden for murene
+      const ude = await page.evaluate((id) => {
+        window.aos.spol(6);
+        return window.aos.spil().figurer.find((x) => x.id === id);
+      }, s.ridder);
+      assert.ok(ude.x > k + 9, `ridderen kom ikke ud: ${ude.x}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+  it('fase 6p: jordhajen og lavabamsen er tegnet, og jordhajen sluger en trold', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      const g = await page.evaluate(() => window.aos.grafik());
+      for (const navn of ['jordhaj', 'lavabamse']) for (const fil of ['staa', 'gaa-0', 'slaa-1']) assert.ok(g.endelige.includes(`figurer/${navn}/${fil}`), `${navn}/${fil}`);
+      await page.evaluate(() => window.aos.zoom(2));
+      const s = await page.evaluate(([k, r]) => {
+        const haj = window.aos.skab('jordhaj', 0, k + 4, r + 1);
+        const bamse = window.aos.skab('lavabamse', 0, k + 4, r + 3);
+        const trold = window.aos.skab('trold', 1, k + 9, r + 1);
+        window.aos.spol(0.5);
+        return { haj, bamse, trold };
+      }, [k, r]);
+      assert.ok(s.haj !== null && s.bamse !== null && s.trold !== null, 'kunne skabes');
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6p-jordhaj-lavabamse-ipad');
+      const efter = await page.evaluate(([haj, trold]) => {
+        window.aos.spol(6);
+        const f = window.aos.spil().figurer;
+        return { haj: f.some((x) => x.id === haj), trold: f.some((x) => x.id === trold) };
+      }, [s.haj, s.trold]);
+      assert.deepEqual(efter, { haj: false, trold: false }, 'jordhajen slugte ikke trolden');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+  it('fase 6q: ørnen bærer en trold væk, og aben klatrer over en mur', async () => {
+    const { context, page, errors } = await open(browser, 'ipad', '/?bane=skoven-sandkasse');
+    try {
+      await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 15000 });
+      const borg = (await page.evaluate(() => window.aos.spil())).bygninger.find((b) => b.navn === 'borg');
+      const k = borg.kol, r = borg.raek;
+      await page.evaluate(() => window.aos.zoom(1.4));
+      const s = await page.evaluate(([k, r]) => {
+        let mure = 0;
+        // muren står over borgen på skærmen, og ørnen og trolden til højre for den
+        for (let kk = k - 1; kk <= k + 5; kk++) if (window.aos.saet('mur', 0, kk, r - 4) !== null) mure++;
+        const abe = window.aos.skab('abe', 0, k + 3, r - 2);
+        window.aos.flyt(abe, k + 3, r - 6);
+        const oern = window.aos.skab('oern', 0, k + 4, r);
+        const trold = window.aos.skab('trold', 1, k + 5, r);
+        let hoejest = 0;
+        for (let i = 0; i < 60; i++) {
+          window.aos.spol(0.1);
+          const f = window.aos.spil().figurer.find((x) => x.id === trold);
+          hoejest = Math.max(hoejest, f.hoejde);
+          // lige efter grebet, mens ørnen og trolden stadig er tæt på borgen
+          if (f.hoejde > 0) { window.aos.spol(0.6); break; }
+        }
+        const a = window.aos.spil().figurer.find((x) => x.id === abe);
+        return { mure, abe: a, oern, trold, hoejest };
+      }, [k, r]);
+      assert.equal(s.mure, 7, 'murene kunne ikke sættes');
+      assert.ok(s.hoejest > 0.5, `ørnen greb ikke trolden: ${s.hoejest}`);
+      await page.waitForTimeout(100);
+      await screenshot(page, 'fase6q-oern-abe-ipad');
+      const efter = await page.evaluate(([abe, trold]) => {
+        window.aos.spol(8);
+        const f = window.aos.spil().figurer;
+        return { abe: f.find((x) => x.id === abe), trold: f.find((x) => x.id === trold) };
+      }, [s.abe.id, s.trold]);
+      assert.ok(efter.abe.y < r - 5, `aben kom ikke over muren: ${efter.abe.y}`);
+      assert.equal(efter.trold?.hoejde ?? 0, 0, 'trolden blev ikke sluppet');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
   it('fase 6g: billedarkene ligger kun på grafikkortet, og spillet starter forfra, hvis grafikkortet mistes', async () => {
     const { context, page, errors } = await open(browser, 'ipad', `/?bane=${BANE}`);
     try {

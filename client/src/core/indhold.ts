@@ -74,6 +74,8 @@ export interface Angreb {
 export interface Bevaegelse {
   /** Flyver over alt: terræn, mure og huse. */
   flyver: boolean;
+  /** Klatrer over mure og huse, men ikke over vand og bjerge (aben). */
+  klatrer?: boolean;
 }
 
 /**
@@ -94,6 +96,12 @@ export interface Evne {
   lager?: boolean;
   /** Holdets hjerte: vælter alle hjerter, har holdet tabt. */
   hjerte?: boolean;
+  /** Kan ikke rammes og ses ikke som mål (jordhajen under jorden). */
+  usaarlig?: boolean;
+  /** Er væk efter sit første slag (jordhajen sluger én fjende). */
+  engangs?: boolean;
+  /** Griber en fjende på jorden og smider den `afstand` tern væk fra holdets borg (ørnen). */
+  loefter?(tal: EvneTal): { afstand: number };
   samler?(tal: EvneTal): { baerer: number; tid: number };
   bygger?(tal: EvneTal): { fart: number };
   /** Navnene på de figurer, bygningen laver. */
@@ -102,6 +110,8 @@ export interface Evne {
   boss?(tal: EvneTal): string;
   /** Et marked: giv så meget af det ene for at få så meget af det andet. */
   marked?(tal: EvneTal): { give: number; faa: number };
+  /** En trampolin: skyder egne figurer op til `raekkevidde` tern væk, hen over mure og vand. */
+  trampolin?(tal: EvneTal): { raekkevidde: number };
   /** Egen opførsel hvert trin. */
   trin?(v: Verden, ting: Bygning | Figur, tal: EvneTal, dt: number): void;
 }
@@ -141,6 +151,9 @@ export interface Egenskaber {
   husly: number;
   lager: boolean;
   hjerte: boolean;
+  usaarlig?: boolean;
+  engangs?: boolean;
+  loefter?: { afstand: number };
   samler?: { baerer: number; tid: number };
   bygger?: { fart: number };
   laver: string[];
@@ -148,6 +161,8 @@ export interface Egenskaber {
   boss?: string;
   /** Et marked, hvor træ og guld kan byttes. */
   marked?: { give: number; faa: number };
+  /** En trampolin, der skyder egne figurer hen over mure og vand. */
+  trampolin?: { raekkevidde: number };
   /** Evner med egen opførsel. */
   medTrin: { evne: Evne; tal: EvneTal }[];
 }
@@ -195,11 +210,15 @@ export class Katalog {
       if (evne.husly) e.husly += evne.husly(tal);
       if (evne.lager) e.lager = true;
       if (evne.hjerte) e.hjerte = true;
+      if (evne.usaarlig) e.usaarlig = true;
+      if (evne.engangs) e.engangs = true;
+      if (evne.loefter) e.loefter = evne.loefter(tal);
       if (evne.samler) e.samler = evne.samler(tal);
       if (evne.bygger) e.bygger = evne.bygger(tal);
       if (evne.laver) e.laver.push(...evne.laver(tal));
       if (evne.boss) e.boss = evne.boss(tal);
       if (evne.marked) e.marked = evne.marked(tal);
+      if (evne.trampolin) e.trampolin = evne.trampolin(tal);
       if (evne.trin) e.medTrin.push({ evne, tal });
     }
     this.cache.set(navn, e);

@@ -36,6 +36,9 @@ const DYBDE = { ring: 5, ting: DYBDE_TING, liv: 100000, tegn: 100001 };
 
 /** Hvor mange billeder i sekundet figurerne går og arbejder med. */
 const GANG_FART = 8;
+/** Punkter pr. tern i højden under et hop (som tegningernes højde), og hvor længe trampolinen fjedrer. */
+const HOP_PX = 34;
+const FJEDER_TID = 0.6;
 const ARBEJDS_FART = 3;
 
 /** Hent den midlertidige grafik. Kaldes én gang, før spillet tegnes. */
@@ -78,9 +81,13 @@ function figurRamme(navn: string, tilstand: Tilstand, billede: number, last?: st
 export class SpilLag {
   private readonly sprites = new Map<number, Sprite>();
   /** Figurernes plads ved forrige trin, så de glider jævnt mellem trinene. */
-  private forrige = new Map<number, { x: number; y: number }>();
+  private forrige = new Map<number, { x: number; y: number; h: number }>();
+  /** Trampoliner, der lige har skudt en figur op: id og tidspunkt (sekunder i scenen), så dugen kan fjedre. */
+  private readonly hop = new Map<number, number>();
   private readonly ringe: Phaser.GameObjects.Graphics;
   private readonly liv: Phaser.GameObjects.Graphics;
+  /** Skyggen under figurer i luften: over mure og træer, så den ses, mens figuren flyver over dem. */
+  private readonly hopSkygger: Phaser.GameObjects.Graphics;
   private vendt = new Map<number, boolean>();
   /** Byggeriets skygge: grønne og røde tern og en gennemsigtig tegning af bygningen. */
   private readonly skyggeTern: Phaser.GameObjects.Graphics;
@@ -92,6 +99,7 @@ export class SpilLag {
   ) {
     this.ringe = scene.add.graphics().setDepth(DYBDE.ring).setScale(SKALA);
     this.liv = scene.add.graphics().setDepth(DYBDE.liv).setScale(SKALA);
+    this.hopSkygger = scene.add.graphics().setDepth(DYBDE.liv - 2).setScale(SKALA);
     this.skyggeTern = scene.add.graphics().setDepth(DYBDE.ring).setScale(SKALA);
   }
 
@@ -129,7 +137,7 @@ export class SpilLag {
 
   /** Kaldes lige før et trin i verden: husk, hvor figurerne står. */
   foerTrin(): void {
-    this.forrige = new Map(this.v.figurer.map((f) => [f.id, { x: f.x, y: f.y }]));
+    this.forrige = new Map(this.v.figurer.map((f) => [f.id, { x: f.x, y: f.y, h: f.ur.hoejde ?? 0 }]));
   }
 
   /**
@@ -140,6 +148,7 @@ export class SpilLag {
     const set = new Set<number>();
     this.ringe.clear();
     this.liv.clear();
+    this.hopSkygger.clear();
     for (const b of this.v.bygninger) {
       set.add(b.id);
       this.tegnBygning(b, valgt.has(b.id));
@@ -223,6 +232,11 @@ export class SpilLag {
     billede.setPosition(top.x * SKALA, top.y * SKALA);
     billede.setDepth(bygningsDybde(b));
     billede.setAlpha(b.faerdig ? 1 : 0.55);
+    // En trampolin, der lige har skudt en figur op, fjedrer et øjeblik.
+    const hoppet = this.hop.get(b.id);
+    const fjeder = hoppet === undefined ? 0 : (this.scene.time.now / 1000 - hoppet) / FJEDER_TID;
+    if (hoppet !== undefined && fjeder >= 1) this.hop.delete(b.id);
+    billede.setScale(1, fjeder > 0 && fjeder < 1 ? 1 - 0.14 * Math.sin(fjeder * Math.PI * 3) * (1 - fjeder) : 1);
     // Fjendens bygninger er røde. Har en bygning ingen rød udgave, farves den rødlig.
     const roed = fil?.endsWith('-fjende') || this.v.katalog.bygninger.get(b.navn)?.kunHold === 'fjende';
     billede.setTint(b.hold !== SPILLER && !roed ? 0xff9a9a : 0xffffff);
@@ -235,10 +249,19 @@ export class SpilLag {
   }
 
   private tegnFigur(f: Figur, andel: number, valgt: boolean): void {
-    const fra = this.forrige.get(f.id) ?? f;
+    const nu = f.ur.hoejde ?? 0;
+    const fra = this.forrige.get(f.id) ?? { x: f.x, y: f.y, h: nu };
     const x = fra.x + (f.x - fra.x) * andel;
     const y = fra.y + (f.y - fra.y) * andel;
-    const p = fodpunkt({ x, y, id: f.id });
+    // Højden over jorden (i tern) under et hop fra trampolinen. Skyggen bliver på jorden.
+    const h = (fra.h + (nu - fra.h) * andel) * HOP_PX;
+    const jord = fodpunkt({ x, y, id: f.id });
+    const p = { x: jord.x, y: jord.y - h };
+    if (h > 0.5) {
+      const k = Math.max(0.4, 1 - h / 300);
+      this.hopSkygger.fillStyle(0x000000, 0.22);
+      this.hopSkygger.fillEllipse(jord.x, jord.y + 1, 26 * k, 12 * k);
+    }
     const gaar = Math.abs(f.x - fra.x) + Math.abs(f.y - fra.y) > 1e-4;
     // Hver figur har sit eget lille forspring i gangen, så en gruppe ikke går i takt.
     const tid = this.scene.time.now / 1000 + (f.id % 7) * 0.13;
@@ -256,8 +279,11 @@ export class SpilLag {
     const naturlig = !ramme && f.hold !== SPILLER;
     billede.setScale((vendt !== naturlig ? -1 : 1) * FIGUR_SKALA, FIGUR_SKALA);
     billede.setPosition(p.x * SKALA, p.y * SKALA);
-    billede.setDepth(figurDybde(x, y, this.v.bygninger));
-    if (valgt) this.ring(p.x, p.y, 17, 0xffe14d);
+    // I luften tegnes figuren over alt på jorden (mure, træer og bygninger).
+    // En fjende i ørnens kløer tegnes lige under ørnen, så kløerne holder om hovedet.
+    if (f.ur.holdtAf !== undefined) billede.setDepth(figurDybde(x, y, this.v.bygninger) - 0.01);
+    else billede.setDepth(h > 0.5 ? DYBDE.liv - 1 : figurDybde(x, y, this.v.bygninger));
+    if (valgt) this.ring(jord.x, jord.y, 17, 0xffe14d);
     // Livet vises lige over tegningens ramme, så det ikke dækker hovedet på de store figurer.
     const over = ramme ? (ramme.ay / SKALA) * FIGUR_SKALA - 4 : 66;
     if (f.liv < f.maksLiv) this.bjaelke(p.x, p.y - over, f.liv / f.maksLiv, f.hold === SPILLER ? 0x57d163 : 0xff5a4a, 30);
@@ -292,6 +318,11 @@ export class SpilLag {
   /** Små tegn for det, der skete: puf, skud og et mærke, hvor figurerne blev sendt hen. */
   vis(h: Haendelse): void {
     const sc = this.scene;
+    if (h.t === 'hop') {
+      for (const id of this.hop.keys()) if (!this.v.ting(id)) this.hop.delete(id);
+      this.hop.set(h.trampolin, sc.time.now / 1000);
+      return;
+    }
     if (h.t === 'puf' || h.t === 'vaeltet') {
       const p = h.t === 'puf' ? fodpunkt(h) : tileToScreen(h.kol, h.raek);
       const sky = sc.add.circle(p.x * SKALA, (p.y - 20) * SKALA, 18 * SKALA, 0xffffff, 0.9).setDepth(DYBDE.tegn);
@@ -424,6 +455,7 @@ export class SpilLag {
     this.sprites.clear();
     this.ringe.destroy();
     this.liv.destroy();
+    this.hopSkygger.destroy();
     this.skyggeTern.destroy();
     for (const b of this.skyggeBilleder) b.destroy();
     for (const k of this.karavaner) k.billede.destroy();

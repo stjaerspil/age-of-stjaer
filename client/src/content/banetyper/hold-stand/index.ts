@@ -73,7 +73,8 @@ const holdStand: Banetype = {
   resultat(v) {
     if (v.hjerter(SPILLER).length === 0) return 'tabt';
     const t = tilstand(v);
-    const fjender = v.figurer.some((f) => fjendtlige(SPILLER, f.hold));
+    // en fjendtlig jordhaj under jorden kan ikke rammes, så den skal ikke holde banen i gang
+    const fjender = v.figurer.some((f) => fjendtlige(SPILLER, f.hold) && !v.egenskaber(f).usaarlig);
     return t.nr >= t.boelger && !fjender ? 'vundet' : 'igang';
   },
 };

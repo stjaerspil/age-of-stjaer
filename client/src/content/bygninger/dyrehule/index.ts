@@ -1,6 +1,6 @@
 import type { BygningsData } from '../../../core/indhold';
 
-/** Dyrehulen fra version 1: elefanter, drager, aber og ørne, og fra designudkastet pindsvin og pingviner. */
+/** Dyrehulen fra version 1: elefanter, drager, aber, ørne, jordhajer og lavabamser, og fra designudkastet pindsvin og pingviner. */
 const dyrehule: BygningsData = {
   navn: 'dyrehule',
   stoerrelse: 2,
@@ -8,6 +8,6 @@ const dyrehule: BygningsData = {
   pris: { trae: 120, guld: 120 },
   byggetid: 16,
   kanBygges: true,
-  evner: { laver: { figurer: ['elefant', 'drage', 'abe', 'oern', 'pindsvin', 'pingvin'] } },
+  evner: { laver: { figurer: ['elefant', 'drage', 'abe', 'oern', 'jordhaj', 'lavabamse', 'pindsvin', 'pingvin'] } },
 };
 export default dyrehule;

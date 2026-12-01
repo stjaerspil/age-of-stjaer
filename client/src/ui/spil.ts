@@ -305,6 +305,11 @@ export class Spil {
     for (const h of this.v.tagHaendelser()) {
       if (h.t === 'tomt') this.scene.tegnTernIgen(h.kol, h.raek);
       else if (h.t === 'slut') this.visSlut(h.resultat);
+      else if (h.t === 'hop') {
+        // boing: en af egne figurer hopper fra en trampolin
+        if (this.v.ting(h.id)?.hold === SPILLER) window.StjaerLyd?.plop();
+        this.lag.vis(h);
+      }
       else if (h.t === 'karavane') {
         // en gave fra æselkaravanen: en glad lyd, så barnet hører det, selv uden at se markedet
         if (this.v.ting(h.id)?.hold === SPILLER) window.StjaerLyd?.rigtigt();
