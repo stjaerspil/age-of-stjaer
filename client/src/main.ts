@@ -539,6 +539,9 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
   game.events.once('aos-ready', () => {
     const sc = scene();
     void hentGrafik(sc).then(() => {
+      // Først: på iPad bliver scenen højere, når topbjælken lægger sig oven på kortet, og menuen og guiden måler
+      // scenen, når de laves.
+      iSpil(navn, verden.bane.landskab);
       spil = new Spil(sc, verden, stage, {
         bane: navn,
         tilBanevalg: egne.tilbage ?? visBaner,
@@ -548,7 +551,6 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
         // Den første bane er guidet, til den er vundet første gang.
         guide: navn === medFjender[0]?.navn && !(hentFremskridt(lager, spiller()).stjerner[navn] > 0),
       });
-      iSpil(navn, verden.bane.landskab);
     });
   });
   scene().scene.restart();
