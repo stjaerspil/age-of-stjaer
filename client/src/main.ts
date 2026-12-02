@@ -14,6 +14,7 @@ import { fodpunkt } from './ui/styring';
 import { Spil } from './ui/spil';
 import { lyd } from './ui/hud';
 import { lydspiller } from './ui/lydspiller';
+import { musik } from './ui/musik';
 import { visStart, type Fane, type StartBane } from './ui/start';
 import { tegnForhaand, tegnForhaandKlar } from './render/forhaand';
 import { bygBillede, figurBillede } from './ui/billeder';
@@ -66,6 +67,8 @@ let mig: Mig = NO_PLAYER;
 const migKlar = startTopBar(document.getElementById('top')!).then((m) => {
   mig = m;
   document.body.dataset.player = m.player?.id ?? '';
+  // Musikknappen ved siden af højttaleren. Valget hører til profilen, så den laves, når vi ved, hvem der spiller.
+  musik.lavKnap(document.getElementById('top')!);
   // Svarede portalen først efter ventetiden, og står startskærmen fremme, vises den igen med profilens stjerner.
   if (ventetidOver && banevalg) visBaner();
 });
@@ -160,6 +163,7 @@ const PROEV = 'proev';
 /** Fremskridt og gemt spil ligger i localStorage pr. profil (gæst uden login). */
 const lager = browserStore();
 const spiller = () => document.body.dataset.player || null;
+musik.start(lager, spiller);
 
 // Banerne i den rækkefølge, de spilles ("nr" i banen). Sandkassen har sin egen knap.
 const baner = Object.entries(INDBYGGEDE_BANER)

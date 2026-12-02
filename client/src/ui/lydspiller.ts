@@ -31,6 +31,13 @@ class Lydspiller {
   private oensket = 0;
   /** Til browsertestene: de sidste lyde og ord, der blev spillet. */
   readonly log: string[] = [];
+  /** Kaldes, når talen begynder at sige et ord (ordets længde i sekunder), så musikken kan dæmpes imens. */
+  vedTale: ((sek: number) => void) | null = null;
+
+  /** Fælles udgang (med samlet styrke), som også musikken går igennem. */
+  get udgang(): GainNode | null {
+    return this.ud;
+  }
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -149,6 +156,7 @@ class Lydspiller {
       src.connect(this.ud!);
       src.start();
       this.taler = src;
+      this.vedTale?.(buf.duration);
     });
     return true;
   }

@@ -1590,3 +1590,18 @@ img.fig {
     height: 46px;
   }
 }
+
+/* Musikknappen i topbjælken (ui/musik.ts): slået fra = falmet node med en streg over. */
+.aos-musik { position: relative; }
+.aos-musik[aria-pressed='false'] span { opacity: 0.45; }
+.aos-musik[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 50%;
+  height: 5px;
+  border-radius: 3px;
+  background: #d62828;
+  transform: rotate(-40deg);
+}
