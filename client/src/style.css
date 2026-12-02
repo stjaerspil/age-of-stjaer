@@ -375,8 +375,8 @@ body {
   align-items: center;
 }
 
-/* Små skærme (telefon på langs): knapperne bliver mindre, men aldrig under 64 punkter. */
-@media (max-height: 500px) {
+/* Små skærme (telefon på langs og på højkant): knapperne bliver mindre, men aldrig under 64 punkter. */
+@media (max-height: 500px), (max-width: 600px) {
   .firkant {
     width: 72px;
     height: 72px;
@@ -525,7 +525,7 @@ img.fig {
 }
 
 /* Små skærme: står efter grundreglen for .pic-boks, så den vinder. */
-@media (max-height: 500px) {
+@media (max-height: 500px), (max-width: 600px) {
   .pic-boks,
   .pic-boks img {
     width: 70px;
@@ -789,8 +789,9 @@ img.fig {
     grid-template-columns: repeat(2, 236px);
   }
 }
-/* Lave skærme (en telefon på langs): kortene i én række, der kan rulles sidelæns, og mindre knapper forneden. */
-@media (max-height: 600px) {
+/* Lave skærme (en telefon på langs): kortene i én række, der kan rulles sidelæns, og mindre knapper forneden.
+   Kun på langs: en lille telefon på højkant (568 høj) har sit eget layout længere nede. */
+@media (max-height: 600px) and (orientation: landscape) {
   .start {
     padding: 8px 12px 10px;
     gap: 8px;
@@ -1547,7 +1548,7 @@ img.fig {
   }
 }
 /* Telefon på langs: penslen, sandkassen og albummet (og fanerne) skal kunne være over knapperne forneden. */
-@media (max-height: 600px) {
+@media (max-height: 600px) and (orientation: landscape) {
   /* Tre faner er højere end pladsen over knapperne forneden: fanerne må gå ned under dem, og sværhedsgraderne
      rykker til højre for fanerne. */
   .start-faner {
@@ -1604,4 +1605,196 @@ img.fig {
   border-radius: 3px;
   background: #d62828;
   transform: rotate(-40deg);
+}
+
+
+/* Mindre banekort på en telefon (på langs og på højkant), så stjernerne under billedet kan ses. */
+@media (max-width: 600px), (max-height: 500px) {
+  .start {
+    --kb: 190px;
+    --bh: calc((var(--kb) - 8px) * 152 / 228);
+  }
+  .start-gitter {
+    grid-auto-columns: var(--kb);
+  }
+  .start-kort {
+    flex: none;
+  }
+  .start-kort {
+    width: var(--kb);
+    height: calc(var(--bh) + 8px + 32px);
+    border-radius: 20px;
+  }
+  .start-billede {
+    width: calc(var(--kb) - 8px);
+    height: var(--bh);
+  }
+  .start-billede canvas,
+  .start-billede img {
+    width: calc(var(--kb) - 16px);
+    height: calc(var(--bh) - 24px);
+  }
+  .start-laas {
+    height: var(--bh);
+  }
+  .start-laas img {
+    width: 48px;
+    height: 48px;
+  }
+  .start-type,
+  .start-skaber,
+  .start-status {
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+  }
+  .start-type img,
+  .start-status img {
+    width: 26px;
+    height: 26px;
+  }
+  .start-status {
+    left: 44px;
+  }
+  .start-stjerner {
+    height: 32px;
+    gap: 2px;
+  }
+  .start-stjerner img {
+    width: 24px;
+    height: 24px;
+  }
+  .start-ny .start-billede img {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* Meget lave telefoner på langs (320 punkter): endnu mindre kort. */
+@media (max-height: 360px) and (orientation: landscape) {
+  .start {
+    --kb: 150px;
+  }
+}
+
+/* ---------- Telefon på højkant (smallere end 600 punkter; en iPad er mindst 744 bred) ---------- */
+/* En telefon i standalone (hjemmeskærmen): 100 % er lavere end skærmen, så der kom en grøn stribe forneden. */
+@media (display-mode: standalone) and (max-width: 600px), (display-mode: standalone) and (max-height: 500px) {
+  html,
+  body {
+    height: 100vh;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  /* Startskærmen: fanerne og sidekortene i én række øverst, banerne to i bredden, og sværhed og SPIL forneden. */
+  .start {
+    gap: 10px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(#7fd3ee 0, #7fd3ee 46px, #8fd15c 46px);
+  }
+  .start-midte {
+    flex: 1;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'faner side' 'gitter gitter';
+    gap: 12px;
+  }
+  .start-faner,
+  .start-side {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .start-faner {
+    grid-area: faner;
+  }
+  .start-side {
+    grid-area: side;
+    justify-self: end;
+  }
+  .start-sidekort,
+  .start-fane {
+    width: 64px;
+    height: 64px;
+    border-radius: 20px;
+  }
+  .start-sidekort img,
+  .start-fane img {
+    width: 46px;
+    height: 46px;
+  }
+  /* Kortenes bredde regnes ud fra skærmen (to i bredden), så højden kan følge med i samme forhold som på iPad'en. */
+  .start {
+    --kb: min(236px, calc((100vw - 24px - 12px - 4px) / 2));
+  }
+  .start-gitter {
+    grid-area: gitter;
+    grid-template-columns: repeat(2, var(--kb));
+    justify-content: center;
+    gap: 12px;
+    min-height: 0;
+    padding: 2px 2px 8px;
+  }
+  .start-bund {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .start-svaerheder,
+  .start-gaa {
+    gap: 8px;
+  }
+  .start-svaer {
+    height: 64px;
+    min-width: 64px;
+    padding: 0 8px;
+  }
+  .start-svaer-stjerner img {
+    width: 24px;
+    height: 24px;
+  }
+  .start-spil {
+    width: 84px;
+    height: 84px;
+  }
+  .start-spil img {
+    width: 46px;
+    height: 46px;
+  }
+  .start-fortsaet {
+    height: 72px;
+    padding: 0 12px;
+  }
+  .start-fortsaet-borg {
+    width: 60px;
+    height: 54px;
+  }
+
+  /* Spillet: træ og guld øverst til venstre, pause og fart under dem til højre. */
+  .hud-top {
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: auto;
+  }
+  .hud-side {
+    top: 72px;
+    right: 10px;
+  }
+  /* Forneden: byggeri og ALLE i en række over det valgte og grupperne. */
+  .hud-bund {
+    left: 10px;
+    right: 10px;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .hud-bund > .hud-bund-del:last-child {
+    align-self: flex-end;
+  }
+  .hud-bund-del {
+    gap: 10px;
+  }
+  .grupper {
+    gap: 8px;
+    padding: 6px;
+  }
 }

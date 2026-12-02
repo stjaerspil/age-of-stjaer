@@ -37,6 +37,15 @@ export interface StartBane {
 
 export type Fane = 'spillet' | 'boern' | 'alle';
 const FANER: readonly Fane[] = ['spillet', 'boern', 'alle'];
+
+/**
+ * En telefon (på langs eller på højkant): en iPad er mindst 744 x 1024 punkter. Editoren er for trang på en telefon,
+ * så her er der ingen pensel, ingen fane med egne baner og ingen ret-knap. Man kan spille alle andre baner.
+ */
+export const TELEFON = '(max-width: 600px), (max-height: 500px)';
+export function erTelefon(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(TELEFON).matches;
+}
 const STATUS_IKON: Record<DeltStatus, string> = { venter: 'venter', godkendt: 'ok', afvist: 'nej' };
 
 export interface StartData {
@@ -83,7 +92,9 @@ function stjerneRaekke(antal: number, ialt = 3, klasse = 'start-stjerner'): HTML
 /** Vis startskærmen. Giver roden, som fjernes, når en bane startes. */
 export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinger): HTMLElement {
   let svaerhed = d.svaerhed;
-  let fane = d.fane;
+  const telefon = erTelefon();
+  const faneListe = telefon ? FANER.filter((f) => f !== 'boern') : FANER;
+  let fane = faneListe.includes(d.fane) ? d.fane : 'spillet';
   /** Det valgte kort i hver fane: den første åbne bane uden stjerner, ellers den første med færre end tre. */
   const foerste = (baner: StartBane[]) => {
     const aabne = baner.filter((b) => b.aaben);
@@ -140,7 +151,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
       return { navn: b.navn, k, boks: fane !== 'spillet' ? el('div', 'start-kort-boks', k) : k };
     });
     gitter.replaceChildren(...kort.map((x) => x.boks));
-    if (fane === 'boern' && kort.length === 0) {
+    if (fane === 'boern' && kort.length === 0 && !telefon) {
       // Ingen egne baner endnu: et stort kort med penslen, der åbner editoren.
       gitter.append(
         knap('start-kort start-ny', 'ny-bane', [el('span', 'start-billede', billede(ikon('pensel')))], () => {
@@ -195,7 +206,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
     h.del(n);
   });
 
-  const faner = FANER.map((f) =>
+  const faner = faneListe.map((f) =>
     knap('start-fane', `fane-${f}`, [billede(f === 'spillet' ? bygBillede('borg') : ikon(f === 'boern' ? 'ansigt1' : 'alle'))], () => {
       lyd.tryk();
       if (fane === f) return;
@@ -230,14 +241,15 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
   });
   fortsaet.hidden = !d.gemt;
 
-  const side = el(
-    'div',
-    'start-side',
-    knap('start-sidekort start-pensel', 'editor', [billede(ikon('pensel'))], () => {
-      lyd.tryk();
-      h.editor();
-    }),
-  );
+  const side = el('div', 'start-side');
+  if (!telefon) {
+    side.append(
+      knap('start-sidekort start-pensel', 'editor', [billede(ikon('pensel'))], () => {
+        lyd.tryk();
+        h.editor();
+      }),
+    );
+  }
   if (d.sandkasse) {
     const navn = d.sandkasse;
     side.append(
@@ -270,7 +282,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
       x.k.classList.toggle('on', x.navn === v);
       // Ret, slet og del sidder på det valgte kort i børnenes fane. I de fælles baner kun ret.
       if (fane === 'boern' && x.navn === v) x.boks.append(ret, slet);
-      if (fane === 'alle' && x.navn === v) x.boks.append(ret);
+      if (fane === 'alle' && x.navn === v && !telefon) x.boks.append(ret);
     }
     if (fane === 'spillet' || !v) ret.remove();
     if (fane !== 'boern' || !v) slet.remove();
@@ -278,7 +290,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
     if (kanDele) kort.find((x) => x.navn === v)?.boks.append(del);
     else del.remove();
     slet.classList.toggle('klar', sletKlar !== null && sletKlar === v);
-    faner.forEach((k, i) => k.classList.toggle('on', FANER[i] === fane));
+    faner.forEach((k, i) => k.classList.toggle('on', faneListe[i] === fane));
     svaer.forEach((k, i) => k.classList.toggle('on', SVAERHEDER[i] === svaerhed));
     spil.classList.toggle('off', !v);
     rod.dataset.fane = fane;
