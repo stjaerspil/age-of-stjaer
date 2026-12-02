@@ -36,13 +36,25 @@ const TW = 6;
  * tegnes ovenpå, når deres tegninger er hentet.
  */
 export function tegnForhaand(bane: Bane, katalog: Katalog, billede: (navn: string) => string): HTMLCanvasElement {
+  return tegn(bane, katalog, billede).c;
+}
+
+/** Tegn banen, og giv lærredet, når bygningerne også er tegnet (til billedet, der sendes til portalen). */
+export async function tegnForhaandKlar(bane: Bane, katalog: Katalog, billede: (navn: string) => string): Promise<HTMLCanvasElement> {
+  const { c, klar } = tegn(bane, katalog, billede);
+  await klar;
+  return c;
+}
+
+function tegn(bane: Bane, katalog: Katalog, billede: (navn: string) => string): { c: HTMLCanvasElement; klar: Promise<unknown> } {
   const n = bane.kort.stoerrelse;
   const th = TW / 2;
   const c = document.createElement('canvas');
   c.width = n * TW;
   c.height = n * th + 6;
   const g = c.getContext('2d');
-  if (!g) return c;
+  if (!g) return { c, klar: Promise.resolve() };
+  const venter: Promise<void>[] = [];
   const P = (k: number, r: number) => ({ x: ((k - r) * TW) / 2 + (n * TW) / 2, y: ((k + r) * th) / 2 });
   // kortets kant (jord under græsset), som i spillet
   g.fillStyle = '#9b6a3c';
@@ -77,6 +89,9 @@ export function tegnForhaand(bane: Bane, katalog: Katalog, billede: (navn: strin
     const d = katalog.bygninger.get(t.navn);
     if (!d) continue;
     const img = new Image();
+    let tegnet = () => {};
+    venter.push(new Promise<void>((ok) => (tegnet = ok)));
+    img.addEventListener('error', () => tegnet());
     img.addEventListener('load', () => {
       const s = d.stoerrelse;
       const top = P(t.kol, t.raek);
@@ -86,8 +101,9 @@ export function tegnForhaand(bane: Bane, katalog: Katalog, billede: (navn: strin
       const hh = img.naturalHeight * skala;
       const midt = P(t.kol + s / 2, t.raek + s / 2);
       g.drawImage(img, midt.x - w / 2, Math.min(top.y + (s * th) / 2, midt.y) + th * s * 0.5 - hh * 0.9, w, hh);
+      tegnet();
     });
     img.src = billede(t.navn);
   }
-  return c;
+  return { c, klar: Promise.all(venter) };
 }

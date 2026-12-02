@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
-import { startTopBar } from './portal';
+import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, PORTAL, PortalFejl, startTopBar, type Mig } from './portal';
 import { KortScene, type KortStatus } from './render/KortScene';
 import { katalog } from './content';
 import { INDBYGGEDE_BANER } from './content/baner';
@@ -15,7 +15,7 @@ import { Spil } from './ui/spil';
 import { lyd } from './ui/hud';
 import { lydspiller } from './ui/lydspiller';
 import { visStart, type Fane, type StartBane } from './ui/start';
-import { tegnForhaand } from './render/forhaand';
+import { tegnForhaand, tegnForhaandKlar } from './render/forhaand';
 import { bygBillede, figurBillede } from './ui/billeder';
 import { browserStore } from './core/profil';
 import { erAaben, gemFremskridt, gemSpil, hentFremskridt, hentGemtSpil, sletGemtSpil, vundet } from './core/fremskridt';
@@ -25,7 +25,22 @@ import { visAlbum } from './ui/album';
 import type { Resultat, Svaerhed } from './core/indhold';
 import { Editor } from './editor/editor';
 import { EDITOR_BANETYPER, nyBane, STOERRELSER } from './core/editor';
-import { egenNavn, gemEgenBane, gemKladde, hentEgenBane, hentEgneBaner, hentKladde, sletEgenBane } from './core/egnebaner';
+import { egenNavn, findEgenBane, flytGaestBaner, gemEgenBane, gemKladde, hentEgenBane, hentEgneBaner, hentKladde, kladdeGemt, nyKladde, redKladde, sletEgenBane } from './core/egnebaner';
+import {
+  BANE_TYPE,
+  deltNavn,
+  erDeltNavn,
+  gemDelt,
+  hentDelte,
+  laesPortalListe,
+  lokalStatus,
+  pakBane,
+  portalTitel,
+  saetDelEfterLogin,
+  tagDelEfterLogin,
+  udpakBane,
+  type PortalBane,
+} from './core/faellesbaner';
 
 // Safari må ikke zoome hele siden (knib eller dobbelttryk) eller vise sin egen menu. Kortet zoomer selv.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu']) {
@@ -46,8 +61,11 @@ document.addEventListener(
  * (højst et par sekunder; uden svar spilles der som gæst). Kommer svaret senere, vises startskærmen igen.
  */
 let ventetidOver = false;
-const migKlar = startTopBar(document.getElementById('top')!).then((mig) => {
-  document.body.dataset.player = mig.player?.id ?? '';
+/** Hvem spiller (fra portalen). Uden svar: ingen spiller. */
+let mig: Mig = NO_PLAYER;
+const migKlar = startTopBar(document.getElementById('top')!).then((m) => {
+  mig = m;
+  document.body.dataset.player = m.player?.id ?? '';
   // Svarede portalen først efter ventetiden, og står startskærmen fremme, vises den igen med profilens stjerner.
   if (ventetidOver && banevalg) visBaner();
 });
@@ -131,8 +149,10 @@ const kunKort = params.get('kort') === 'proeve';
 let spil: Spil | null = null;
 let banevalg: HTMLElement | null = null;
 let editor: Editor | null = null;
-/** Fanen på startskærmen: spillets egne baner eller børnenes baner fra editoren. */
+/** Fanen på startskærmen: spillets egne baner, børnenes baner fra editoren eller de fælles baner i portalen. */
 let fane: Fane = 'spillet';
+/** Det valgte kort i hver fane (så det bliver valgt, når startskærmen vises igen). */
+const valgtKort: Partial<Record<Fane, string | null>> = {};
 /** Den bane, PRØV i editoren spiller (Tiled-JSON). */
 let proevBane: string | null = null;
 const PROEV = 'proev';
@@ -176,6 +196,7 @@ function visBaner(): void {
     return { navn: b.navn, banetype: b.bane.banetype, landskab: b.bane.landskab, forhaand: c, stjerner: f.stjerner[b.navn] ?? 0, aaben: erAaben(f, navne, i) };
   });
   // Børnenes egne baner fra editoren (nyeste først). En bane, der ikke kan læses, vises ikke.
+  const delteLokalt = hentDelte(lager, spiller());
   const egne: StartBane[] = hentEgneBaner(lager, spiller()).flatMap((e) => {
     const navn = egenNavn(e.id);
     const tiled = hentEgenBane(lager, spiller(), e.id);
@@ -184,14 +205,47 @@ function visBaner(): void {
     let c = forhaand.get(navn);
     if (!c) forhaand.set(navn, (c = tegnForhaand(l.bane, katalog, bygBillede)));
     const titel = (l.bane.titel ?? []).filter((t) => katalog.figurer.has(t)).map(figurBillede);
-    return [{ navn, banetype: l.bane.banetype, landskab: l.bane.landskab, forhaand: c, stjerner: f.stjerner[navn] ?? 0, aaben: true, titel }];
+    // Delt i portalen? Så vises status (venter, godkendt, afvist). Ellers kan den deles.
+    const status = lokalStatus(delteLokalt, e.id, portalBaner);
+    // En delt bane deles aldrig igen (heller ikke når den er faldet ud af portalens liste over de 100 nyeste).
+    const kanDele = !delteLokalt[e.id] && !sender.has(e.id);
+    return [{ navn, banetype: l.bane.banetype, landskab: l.bane.landskab, forhaand: c, stjerner: f.stjerner[navn] ?? 0, aaben: true, titel, status, kanDele }];
   });
+  // De fælles baner i portalen: godkendte fra alle, og de ventende, som spilleren selv har lavet (admin ser alle ventende).
+  const delte: StartBane[] = portalBaner
+    .filter((p) => p.status !== 'afvist')
+    .map((p) => {
+      const navn = deltNavn(p.id);
+      return {
+        navn,
+        banetype: '',
+        landskab: 'skoven',
+        forhaand: p.billede,
+        stjerner: f.stjerner[navn] ?? 0,
+        aaben: true,
+        titel: p.titel.map(figurBillede),
+        skaber: p.skaber,
+        status: p.status === 'venter' ? p.status : null,
+      };
+    });
   banevalg = visStart(
     stage,
-    { baner: startBaner, sandkasse, svaerhed: f.svaerhed, gemt: !!hentGemtSpil(lager, spiller()), egne, fane },
+    { baner: startBaner, sandkasse, svaerhed: f.svaerhed, gemt: !!hentGemtSpil(lager, spiller()), egne, delte, fane, valgt: valgtKort },
     {
-      spil: (navn, s) => (navn.startsWith('egen-') ? startEgen(navn, s) : startBane(navn, s)),
-      editor: (navn) => aabnEditor(navn ? hentEgenBane(lager, spiller(), navn.slice('egen-'.length)) : hentKladde(lager, spiller())),
+      spil: (navn, s) => (navn.startsWith('egen-') ? startEgen(navn, s) : erDeltNavn(navn) ? void startDelt(navn, s) : startBane(navn, s)),
+      editor: (navn) => {
+        if (!navn) return aabnEditor(hentKladde(lager, spiller()), 'kladde');
+        if (navn.startsWith('egen-')) return aabnEditor(hentEgenBane(lager, spiller(), navn.slice('egen-'.length)), 'ret');
+        // En fælles bane rettes som barnets egen, nye bane.
+        const vist = banevalg;
+        void hentDelt(navn.slice('delt-'.length)).then((t) => {
+          if (banevalg !== vist) return;
+          if (!t) return void lyd.forkert();
+          aabnEditor(t, 'ret');
+        });
+      },
+      del: (navn) => void del(navn),
+      valgt: (f, n) => (valgtKort[f] = n),
       slet: (navn) => {
         sletEgenBane(lager, spiller(), navn.slice('egen-'.length));
         forhaand.delete(navn);
@@ -202,7 +256,11 @@ function visBaner(): void {
           gemFremskridt(lager, spiller(), { ...fr, stjerner });
         }
       },
-      fane: (x) => (fane = x),
+      fane: (x) => {
+        fane = x;
+        // De fælles baner hentes igen, når fanen vises (de kan være godkendt siden sidst).
+        if (x !== 'spillet') void opdaterPortal();
+      },
       svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
       fortsaet,
       album: () =>
@@ -231,12 +289,150 @@ function startEgen(navn: string, svaerhed: Svaerhed): void {
   startVerden(navn, aaben.verden, { igen: () => startEgen(navn, svaerhed) });
 }
 
+// ---------- Fælles baner i portalen (fase 10) ----------
+
+/** Banerne i portalen, som de var sidst, de blev hentet. */
+let portalBaner: PortalBane[] = [];
+/** Er listen hentet? */
+let portalHentet = false;
+/** Barnets baner (lokalt id), der er ved at blive sendt til portalen: de kan ikke deles en gang til imens. */
+const sender = new Set<string>();
+/** De fælles baners Tiled-JSON, når de er hentet (portalens id -> bane). */
+const deltData = new Map<string, string>();
+const figurNavne = [...katalog.figurer.keys()];
+
+/** Hent listen fra portalen. Har den ændret sig, og står startskærmen fremme, vises den igen. */
+async function opdaterPortal(): Promise<void> {
+  if (!window.Stjaer) return;
+  try {
+    const ny = laesPortalListe(await hentPortalBaner(BANE_TYPE), PORTAL, figurNavne);
+    const aendret = !portalHentet || JSON.stringify(ny) !== JSON.stringify(portalBaner);
+    portalBaner = ny;
+    portalHentet = true;
+    if (aendret && banevalg && !stage.querySelector('.album')) visBaner();
+  } catch {
+    // Ingen forbindelse til portalen: de fælles baner vises bare ikke.
+  }
+}
+
+/** En fælles banes Tiled-JSON (hentes fra portalen første gang), eller null. */
+async function hentDelt(id: string): Promise<string | null> {
+  const gemt = deltData.get(id);
+  if (gemt) return gemt;
+  try {
+    const t = udpakBane(await hentPortalBane(id));
+    if (t) deltData.set(id, t);
+    return t;
+  } catch {
+    return null;
+  }
+}
+
+/** Spil en fælles bane. Den tjekkes, før den startes, og en ødelagt bane startes ikke (ingen servervalidering). */
+async function startDelt(navn: string, svaerhed: Svaerhed): Promise<void> {
+  const vist = banevalg;
+  const tiled = await hentDelt(navn.slice('delt-'.length));
+  // Barnet kan have trykket på noget andet, mens banen blev hentet.
+  if (vist && banevalg !== vist) return;
+  const aaben = tiled ? aabnBane(tiled, katalog, { svaerhed, froe: (Math.random() * 2 ** 31) >>> 0 }) : null;
+  if (!aaben?.verden) return void lyd.forkert();
+  startVerden(navn, aaben.verden, { igen: () => void startDelt(navn, svaerhed) });
+}
+
+/** Billedet af banen, som sendes med til portalen (PNG, højst ca. 190 KB). */
+async function portalBillede(bane: Bane): Promise<string> {
+  let c = await tegnForhaandKlar(bane, katalog, bygBillede);
+  let png = c.toDataURL('image/png');
+  while (png.length * 0.75 > 190_000 && c.width > 64) {
+    const mindre = document.createElement('canvas');
+    mindre.width = Math.round(c.width / 2);
+    mindre.height = Math.round(c.height / 2);
+    mindre.getContext('2d')?.drawImage(c, 0, 0, mindre.width, mindre.height);
+    c = mindre;
+    png = c.toDataURL('image/png');
+  }
+  return png;
+}
+
+/**
+ * DEL: send en af barnets baner til portalen, hvor den venter på Martins godkendelse. Uden login huskes banen, og
+ * barnet sendes til portalens login; banen deles, når barnet kommer tilbage.
+ */
+async function del(navn: string): Promise<void> {
+  const lokal = navn.slice('egen-'.length);
+  const tiled = hentEgenBane(lager, spiller(), lokal);
+  if (!tiled || !aabnBane(tiled, katalog, { svaerhed: 'normal', froe: 1 }).verden || !window.Stjaer) {
+    lyd.forkert();
+    return visBaner();
+  }
+  // Har portalen ikke svaret endnu (startskærmen venter højst 6 sekunder), ventes der lidt på svaret.
+  if (!mig.player) await Promise.race([migKlar, new Promise((ok) => window.setTimeout(ok, 4000))]);
+  if (!mig.player) {
+    saetDelEfterLogin(lager, tiled, Date.now());
+    return logInd(mig);
+  }
+  await send(tiled, lokal, true);
+  if (banevalg) visBaner();
+}
+
+/** Send banen. `maaLogeInd`: ved 401 sendes barnet til login (ikke lige efter et login, så der ikke kommer en løkke). */
+async function send(tiled: string, lokal: string, maaLogeInd: boolean): Promise<boolean> {
+  const l = laesTiled(tiled);
+  if (!l.bane || sender.has(lokal) || hentDelte(lager, spiller())[lokal]) return false;
+  sender.add(lokal);
+  try {
+    const svar = await gemPortalBane(BANE_TYPE, portalTitel(l.bane.titel), pakBane(tiled), await portalBillede(l.bane));
+    const ny = laesPortalListe([svar], PORTAL, figurNavne)[0];
+    if (!ny) throw new PortalFejl(0);
+    gemDelt(lager, spiller(), lokal, ny.id);
+    portalBaner = [ny, ...portalBaner.filter((p) => p.id !== ny.id)];
+    deltData.set(ny.id, tiled);
+    lyd.spil('bygget');
+    return true;
+  } catch (e) {
+    if (maaLogeInd && e instanceof PortalFejl && e.status === 401) {
+      // Logget ud imens: log ind, og del bagefter.
+      saetDelEfterLogin(lager, tiled, Date.now());
+      logInd(mig);
+    } else lyd.forkert();
+    return false;
+  } finally {
+    sender.delete(lokal);
+  }
+}
+
+/**
+ * Når portalen har svaret: baner, barnet lavede uden login, flyttes over til profilen, en bane, der ventede på
+ * login, deles, og de fælles baner hentes.
+ */
+function efterLogin(): void {
+  const id = mig.player?.id;
+  if (id) {
+    flytGaestBaner(lager, id);
+    const tiled = tagDelEfterLogin(lager, Date.now());
+    if (tiled) {
+      // Banen er normalt flyttet fra gæsten til profilen lige før: brug den, i stedet for at lave en kopi.
+      const g = findEgenBane(lager, id, tiled) ?? gemEgenBane(lager, id, tiled, Date.now());
+      if (g) {
+        fane = 'boern';
+        valgtKort.boern = egenNavn(g.id);
+        void send(tiled, g.id, false).then(() => banevalg && visBaner());
+      }
+    }
+  }
+  void opdaterPortal();
+}
+
 // ---------- Baneeditoren (fase 9) ----------
 
 /** En bane til editoren: kladden eller en gemt bane, hvis den kan læses og er lavet i editoren, ellers en ny. */
-function editorBane(tiled: string | null): Bane {
+function editorBane(tiled: string | null): Bane | null {
   const l = tiled ? laesTiled(tiled) : null;
   if (l?.bane && EDITOR_BANETYPER.includes(l.bane.banetype) && katalog.landskaber.has(l.bane.landskab)) return l.bane;
+  return null;
+}
+
+function nyEditorBane(): Bane {
   return nyBane({ stoerrelse: STOERRELSER.mellem, landskab: 'skoven', banetype: 'vaelt-borgen', froe: (Math.random() * 2 ** 31) >>> 0, titel: tilfaeldigTitel() }, katalog);
 }
 
@@ -257,7 +453,11 @@ function visKort(kort: Verden['kort'], landskab: string): Promise<KortScene> {
   });
 }
 
-function aabnEditor(tiled: string | null): void {
+/**
+ * Åbn editoren. `kladde`: fortsæt med kladden (eller en ny bane). `ret`: ret en gemt eller fælles bane; en ændret
+ * kladde, der ikke er gemt, gemmes først som en ny bane, så den ikke går tabt. `proev`: tilbage fra PRØV.
+ */
+function aabnEditor(tiled: string | null, maade: 'kladde' | 'ret' | 'proev'): void {
   banevalg?.remove();
   banevalg = null;
   gemNu();
@@ -265,9 +465,14 @@ function aabnEditor(tiled: string | null): void {
   spil = null;
   delete document.body.dataset.spil;
   lukEditor();
-  const bane = editorBane(tiled);
+  const fundet = editorBane(tiled);
+  const bane = fundet ?? nyEditorBane();
   // Banen er nu kladden (også en gemt bane, der rettes: den gemmes som en ny bane).
-  gemKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
+  if (maade === 'ret') {
+    const reddet = redKladde(lager, spiller(), Date.now());
+    if (reddet) forhaand.delete(egenNavn(reddet.id));
+    nyKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
+  } else if (!fundet) nyKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
   editor = new Editor(stage, bane, katalog, {
     visKort,
     tilbage: () => {
@@ -280,7 +485,10 @@ function aabnEditor(tiled: string | null): void {
     },
     gem: (t) => {
       const g = gemEgenBane(lager, spiller(), t, Date.now());
-      if (g) forhaand.delete(egenNavn(g.id));
+      if (g) {
+        forhaand.delete(egenNavn(g.id));
+        kladdeGemt(lager, spiller());
+      }
       return !!g;
     },
     kladde: (t) => gemKladde(lager, spiller(), t),
@@ -299,7 +507,7 @@ function proev(): void {
   const aaben = proevBane ? aabnBane(proevBane, katalog, { svaerhed: hentFremskridt(lager, spiller()).svaerhed, froe: (Math.random() * 2 ** 31) >>> 0 }) : null;
   if (!aaben?.verden) return void lyd.forkert();
   lukEditor();
-  startVerden(PROEV, aaben.verden, { tilbage: () => aabnEditor(proevBane), igen: proev });
+  startVerden(PROEV, aaben.verden, { tilbage: () => aabnEditor(proevBane, 'proev'), igen: proev });
 }
 
 /** FORTSÆT: indlæs det gemte spil. Er det ødelagt, slettes det. */
@@ -369,12 +577,15 @@ window.addEventListener('pagehide', () => {
   editor?.gemKladdeNu();
 });
 
+// Først her (når alt herover er klar): flyt gæstens baner, del en bane, der ventede på login, og hent de fælles baner.
+void migKlar.then(efterLogin);
+
 game.events.once('aos-ready', () => {
   document.body.dataset.ready = '1';
   if (kunKort) return;
   void venterPaaMig().then(() => {
     const bane = params.get('bane');
-    if (params.has('editor')) aabnEditor(hentKladde(lager, spiller()));
+    if (params.has('editor')) aabnEditor(hentKladde(lager, spiller()), 'kladde');
     else if (bane && bane in INDBYGGEDE_BANER) startBane(bane, hentFremskridt(lager, spiller()).svaerhed);
     else visBaner();
   });
