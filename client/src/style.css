@@ -1025,7 +1025,8 @@ img.fig {
   background: #fff;
   box-shadow: var(--skygge);
 }
-.start-fane {
+.start-fane,
+.start-sidekort {
   flex-shrink: 0;
 }
 .start-fane.on {
@@ -1098,8 +1099,10 @@ img.fig {
 
 /* ---------- Fælles baner (fase 10) ---------- */
 .start-del {
-  left: 50%;
-  transform: translateX(-50%);
+  /* Øverst til venstre (over banetypen), så midten af kortet stadig starter banen. Kun på en bane, der ikke er delt. */
+  top: 4px;
+  bottom: auto;
+  left: 4px;
   background: #57d163;
 }
 .start-del.sender {
@@ -1107,10 +1110,10 @@ img.fig {
 }
 @keyframes sender {
   from {
-    transform: translateX(-50%) translateY(0);
+    transform: translateY(0);
   }
   to {
-    transform: translateX(-50%) translateY(-10px);
+    transform: translateY(-8px);
   }
 }
 .start-skaber,
@@ -1555,7 +1558,12 @@ img.fig {
     justify-content: flex-start;
   }
   .start-side {
+    position: relative;
+    z-index: 1;
     margin-left: auto;
+  }
+  .start-gaa {
+    margin-right: 80px;
   }
   .start-bund {
     pointer-events: none;
