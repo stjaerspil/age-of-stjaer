@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Start CI i hånden (fx hvis GitHub ikke startede kørslen ved et push).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -79,7 +81,7 @@ jobs:
   # PR'er fra forks må aldrig køre kode på serveren, så de (og kun de) kører på GitHubs egne maskiner.
   e2e:
     needs: test
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "stjaer-e2e"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "stjaer-e2e"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
