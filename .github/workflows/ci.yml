@@ -77,11 +77,11 @@ jobs:
         if: always()
         run: docker logs aos || true
 
-  # Browsertesten kører på vores egen runner (stjaerspil/ci-runner på Netcup), som har Chromium og .NET 10 i imaget.
-  # PR'er fra forks må aldrig køre kode på serveren, så de (og kun de) kører på GitHubs egne maskiner.
+  # Browsertesten kører på GitHubs maskiner. Egen runner (stjaerspil/ci-runner) blev prøvet 2/12-2026 og var langsommere
+  # her (over 83 min mod 55-75), fordi begge tegner grafikken i software. Martin valgte GitHub 2/12.
   e2e:
     needs: test
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "stjaer-e2e"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
