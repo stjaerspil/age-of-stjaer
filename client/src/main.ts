@@ -16,7 +16,7 @@ import { lyd } from './ui/hud';
 import { lydspiller } from './ui/lydspiller';
 import { musik } from './ui/musik';
 import { visStart, type Fane, type StartBane } from './ui/start';
-import { tegnForhaand, tegnForhaandKlar } from './render/forhaand';
+import { tegnForhaand, tegnForhaandKlar, terraenFarve } from './render/forhaand';
 import { bygBillede, figurBillede } from './ui/billeder';
 import { browserStore } from './core/profil';
 import { erAaben, gemFremskridt, gemSpil, hentFremskridt, hentGemtSpil, sletGemtSpil, vundet } from './core/fremskridt';
@@ -182,7 +182,7 @@ function visBaner(): void {
   spil?.luk();
   spil = null;
   lukEditor();
-  delete document.body.dataset.spil;
+  iSpil(null);
   // Bag startskærmen vises prøvekortet igen, uden den gamle banes rester.
   if (varISpil) {
     game.registry.remove('kort');
@@ -467,7 +467,7 @@ function aabnEditor(tiled: string | null, maade: 'kladde' | 'ret' | 'proev'): vo
   gemNu();
   spil?.luk();
   spil = null;
-  delete document.body.dataset.spil;
+  iSpil(null);
   lukEditor();
   const fundet = editorBane(tiled);
   const bane = fundet ?? nyEditorBane();
@@ -532,7 +532,7 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
   banevalg = null;
   spil?.luk();
   spil = null;
-  delete document.body.dataset.spil;
+  iSpil(null);
   game.registry.set('kort', verden.kort);
   game.registry.set('landskab', katalog.landskabKaede(verden.bane.landskab));
   game.registry.set('landskabFarver', katalog.landskaber.get(verden.bane.landskab)?.farver);
@@ -548,10 +548,22 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
         // Den første bane er guidet, til den er vundet første gang.
         guide: navn === medFjender[0]?.navn && !(hentFremskridt(lager, spiller()).stjerner[navn] > 0),
       });
-      document.body.dataset.spil = navn;
+      iSpil(navn, verden.bane.landskab);
     });
   });
   scene().scene.restart();
+}
+
+/**
+ * Spillet er i gang (eller ikke). `body[data-spil]` lægger topbjælken oven på kortet på iPad (style.css). Åbnes spillet
+ * fra portalens app, viser iPadOS en browserbjælke i sidens theme-color: under spillet får den græssets farve, så den
+ * glider over i kortet. På startskærmen er den spillets mørkegrønne.
+ */
+function iSpil(navn: string | null, landskab = 'skoven'): void {
+  if (navn) document.body.dataset.spil = navn;
+  else delete document.body.dataset.spil;
+  const farve = navn ? terraenFarve(landskab, 'graes') : '#2f7a22';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', farve);
 }
 
 /** Banen er slut: det gemte spil slettes, og en sejr giver stjerner. */
