@@ -188,14 +188,20 @@ describe('baneeditoren', () => {
     }
   });
 
-  it('virker på en telefon på langs', async () => {
-    const { context, page, errors } = await editor('telefon');
+  it('er skjult på telefonens startskærm, men ?editor=1 åbner den stadig', async () => {
+    const s = await open(browser, 'telefon', '/');
     try {
-      await storeKnapperUdenTekst(page);
-      await screenshot(page, 'editor-telefon');
-      assert.deepEqual(errors, []);
+      await s.page.waitForSelector('.start [data-knap="album"]', { timeout: 15000 });
+      assert.equal(await s.page.locator('[data-knap="editor"]').count(), 0, 'ingen pensel');
+      assert.equal(await s.page.locator('[data-knap="fane-boern"]').count(), 0, 'ingen fane med egne baner');
+      assert.equal(await s.page.locator('[data-knap="fane-alle"]').count(), 1, 'de fælles baner er der');
+      await s.page.goto(new URL('/?editor=1', s.page.url()).href);
+      await s.page.waitForFunction(() => window.aos.editor() && document.querySelector('.editor'), null, { timeout: 15000 });
+      await storeKnapperUdenTekst(s.page);
+      await screenshot(s.page, 'editor-telefon');
+      assert.deepEqual(s.errors, []);
     } finally {
-      await context.close();
+      await s.context.close();
     }
   });
 });

@@ -5,10 +5,13 @@ import { join } from 'node:path';
 /** Adressen på en kørende vært (docker run -p 8080:8080 ...). */
 export const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:8080';
 
-/** iPad i liggende format (først) og en telefon med touch, og en PC med mus. */
+/** iPad i liggende format (først), en telefon med touch på langs og på højkant, og en PC med mus. */
 export const SIZES = {
   ipad: { ...devices['iPad (gen 7) landscape'] },
   telefon: { ...devices['iPhone 13 landscape'] },
+  /** Telefon på højkant: en almindelig og en stor iPhone (som Martins). */
+  hoejkant: { ...devices['iPhone 13'] },
+  hoejkantStor: { ...devices['iPhone 15 Pro Max'] },
   pc: { ...devices['Desktop Chrome'] },
 };
 
