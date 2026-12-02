@@ -5,12 +5,15 @@
  * - sværhedsgrad som én, to og tre stjerner (LET, NORMAL, SVÆR),
  * - FORTSÆT (borg og play), når der er et gemt spil, og en stor grøn SPIL-knap, der starter det valgte banekort,
  * - til højre baneeditoren (pensel), sandkassen (uden fjender) og samlealbummet,
- * - til venstre to faner: spillets egne baner (borgen) og børnenes baner fra editoren (ansigtet). En valgt egen
- *   bane kan rettes (pensel) eller smides ud (skraldespand, tryk to gange).
+ * - til venstre tre faner: spillets egne baner (borgen), barnets egne baner fra editoren (ansigtet) og de fælles
+ *   baner i portalen (alle). En valgt egen bane kan rettes (pensel), smides ud (skraldespand, tryk to gange) og deles
+ *   med alle (pil op, fase 10). Delte baner viser, om de venter (timeglas), er godkendt (flueben) eller afvist (kryds).
+ *   En fælles bane viser skaberens figur og kan rettes (så bliver den barnets egen, nye bane).
  *
  * Ingen tekst: billeder, stjerner og store knapper (mindst 64 punkter). Kun tryk, ingen hover.
  */
 import type { Svaerhed } from '../core/indhold';
+import type { DeltStatus } from '../core/faellesbaner';
 import { SVAERHEDER, stjernerFor } from '../core/fremskridt';
 import { billede, bygBillede, el, ikon, knap, lyd } from './hud';
 
@@ -18,15 +21,23 @@ export interface StartBane {
   navn: string;
   banetype: string;
   landskab: string;
-  /** Forhåndsbilledet (et lærred, som spillet har tegnet). */
-  forhaand: HTMLCanvasElement;
+  /** Forhåndsbilledet: et lærred, som spillet har tegnet, eller adressen på portalens billede. */
+  forhaand: HTMLCanvasElement | string | null;
   stjerner: number;
   aaben: boolean;
   /** Titlens billeder (adresser), for børnenes baner. */
   titel?: string[];
+  /** Delt i portalen: venter, godkendt eller afvist. */
+  status?: DeltStatus | null;
+  /** Skaberens figur (emoji), for de fælles baner. */
+  skaber?: string | null;
+  /** Kan deles med alle (barnets egen bane, ikke delt endnu). */
+  kanDele?: boolean;
 }
 
-export type Fane = 'spillet' | 'boern';
+export type Fane = 'spillet' | 'boern' | 'alle';
+const FANER: readonly Fane[] = ['spillet', 'boern', 'alle'];
+const STATUS_IKON: Record<DeltStatus, string> = { venter: 'venter', godkendt: 'ok', afvist: 'nej' };
 
 export interface StartData {
   baner: StartBane[];
@@ -37,8 +48,12 @@ export interface StartData {
   gemt: boolean;
   /** Børnenes egne baner fra editoren, nyeste først. */
   egne: StartBane[];
+  /** De fælles baner i portalen. */
+  delte: StartBane[];
   /** Fanen, der vises. */
   fane: Fane;
+  /** Det valgte kort i fanerne (ellers vælges et). */
+  valgt?: Partial<Record<Fane, string | null>>;
 }
 
 export interface StartHandlinger {
@@ -53,6 +68,10 @@ export interface StartHandlinger {
   slet(navn: string): void;
   /** Barnet har skiftet fane. */
   fane(f: Fane): void;
+  /** Del en egen bane med alle (gennem portalen). Startskærmen vises igen, når det er gjort. */
+  del(navn: string): void;
+  /** Barnet har valgt et kort. */
+  valgt(f: Fane, navn: string | null): void;
 }
 
 const TYPE_IKON: Record<string, string> = { 'vaelt-borgen': 'vaelt', 'hold-stand': 'holdstand', sandkasse: 'sandkasse' };
@@ -70,18 +89,29 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
     const aabne = baner.filter((b) => b.aaben);
     return (aabne.find((b) => b.stjerner === 0) ?? aabne.find((b) => b.stjerner < 3) ?? aabne[0])?.navn ?? null;
   };
-  const valgt: Record<Fane, string | null> = { spillet: foerste(d.baner), boern: d.egne[0]?.navn ?? null };
+  const findes = (baner: StartBane[], n: string | null | undefined) => (n && baner.some((b) => b.navn === n) ? n : null);
+  const valgt: Record<Fane, string | null> = {
+    spillet: findes(d.baner, d.valgt?.spillet) ?? foerste(d.baner),
+    boern: findes(d.egne, d.valgt?.boern) ?? d.egne[0]?.navn ?? null,
+    alle: findes(d.delte, d.valgt?.alle) ?? d.delte[0]?.navn ?? null,
+  };
   /** Skraldespanden er trykket én gang på denne bane (et tryk mere smider den ud). */
   let sletKlar: string | null = null;
-  const baner = () => (fane === 'spillet' ? d.baner : d.egne);
+  const baner = () => (fane === 'spillet' ? d.baner : fane === 'boern' ? d.egne : d.delte);
 
   const lavKort = (b: StartBane) => {
     const born = [
-      el('span', 'start-billede', b.forhaand),
-      el('span', 'start-type', billede(ikon(TYPE_IKON[b.banetype] ?? 'play'))),
+      el('span', 'start-billede', typeof b.forhaand === 'string' ? billede(b.forhaand) : b.forhaand),
+      b.banetype ? el('span', 'start-type', billede(ikon(TYPE_IKON[b.banetype] ?? 'play'))) : null,
       b.aaben ? stjerneRaekke(b.stjerner) : el('span', 'start-stjerner'),
     ];
     if (b.titel?.length) born.push(el('span', 'start-titel', ...b.titel.map((t) => billede(t))));
+    if (b.skaber) {
+      const s = el('span', 'start-skaber');
+      s.textContent = b.skaber;
+      born.push(s);
+    }
+    if (b.status) born.push(el('span', `start-status status-${b.status}`, billede(ikon(STATUS_IKON[b.status]))));
     if (!b.aaben) born.push(el('span', 'start-laas', billede(ikon('laas'))));
     const k = knap(`start-kort land-${b.landskab}${b.aaben ? '' : ' laast'}`, `bane-${b.navn}`, born, () => {
       if (!b.aaben) {
@@ -94,6 +124,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
       // Et tryk på det valgte kort starter det (så små fingre ikke skal finde SPIL-knappen).
       if (valgt[fane] === b.navn) return h.spil(b.navn, svaerhed);
       valgt[fane] = b.navn;
+      h.valgt(fane, b.navn);
       sletKlar = null;
       opdater();
     });
@@ -106,7 +137,7 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
   const visKort = () => {
     kort = baner().map((b) => {
       const k = lavKort(b);
-      return { navn: b.navn, k, boks: fane === 'boern' ? el('div', 'start-kort-boks', k) : k };
+      return { navn: b.navn, k, boks: fane !== 'spillet' ? el('div', 'start-kort-boks', k) : k };
     });
     gitter.replaceChildren(...kort.map((x) => x.boks));
     if (fane === 'boern' && kort.length === 0) {
@@ -118,11 +149,19 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
         }),
       );
     }
+    if (fane === 'alle' && kort.length === 0) {
+      // Ingen fælles baner endnu (eller ingen forbindelse til portalen): et tomt kort med "alle".
+      gitter.append(
+        knap('start-kort start-ny start-tom', 'ingen-delte', [el('span', 'start-billede', billede(ikon('alle')))], () => {
+          lyd.forkert();
+        }),
+      );
+    }
   };
 
-  // Rette og smide ud: to små knapper ved det valgte kort i børnenes fane.
+  // Rette, smide ud og dele: små knapper ved det valgte kort i børnenes fane (og rette i de fælles baner).
   const ret = knap('start-handling', 'ret-bane', [billede(ikon('pensel'))], () => {
-    const n = valgt.boern;
+    const n = valgt[fane];
     if (!n) return;
     lyd.tryk();
     h.editor(n);
@@ -142,13 +181,22 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
     h.slet(n);
     d.egne = d.egne.filter((b) => b.navn !== n);
     valgt.boern = d.egne[0]?.navn ?? null;
+    h.valgt('boern', valgt.boern);
     sletKlar = null;
     visKort();
     opdater();
   });
 
-  const faner = (['spillet', 'boern'] as const).map((f) =>
-    knap('start-fane', `fane-${f}`, [billede(f === 'spillet' ? bygBillede('borg') : ikon('ansigt1'))], () => {
+  const del = knap('start-handling start-del', 'del-bane', [billede(ikon('del'))], () => {
+    const n = valgt.boern;
+    if (!n || del.classList.contains('sender')) return;
+    lyd.tryk();
+    del.classList.add('sender');
+    h.del(n);
+  });
+
+  const faner = FANER.map((f) =>
+    knap('start-fane', `fane-${f}`, [billede(f === 'spillet' ? bygBillede('borg') : ikon(f === 'boern' ? 'ansigt1' : 'alle'))], () => {
       lyd.tryk();
       if (fane === f) return;
       fane = f;
@@ -220,15 +268,17 @@ export function visStart(forælder: HTMLElement, d: StartData, h: StartHandlinge
     const v = valgt[fane];
     for (const x of kort) {
       x.k.classList.toggle('on', x.navn === v);
-      // Ret og slet sidder på det valgte kort i børnenes fane.
+      // Ret, slet og del sidder på det valgte kort i børnenes fane. I de fælles baner kun ret.
       if (fane === 'boern' && x.navn === v) x.boks.append(ret, slet);
+      if (fane === 'alle' && x.navn === v) x.boks.append(ret);
     }
-    if (fane !== 'boern' || !v) {
-      ret.remove();
-      slet.remove();
-    }
+    if (fane === 'spillet' || !v) ret.remove();
+    if (fane !== 'boern' || !v) slet.remove();
+    const kanDele = fane === 'boern' && !!v && !!d.egne.find((b) => b.navn === v)?.kanDele;
+    if (kanDele) kort.find((x) => x.navn === v)?.boks.append(del);
+    else del.remove();
     slet.classList.toggle('klar', sletKlar !== null && sletKlar === v);
-    faner.forEach((k, i) => k.classList.toggle('on', (['spillet', 'boern'] as const)[i] === fane));
+    faner.forEach((k, i) => k.classList.toggle('on', FANER[i] === fane));
     svaer.forEach((k, i) => k.classList.toggle('on', SVAERHEDER[i] === svaerhed));
     spil.classList.toggle('off', !v);
     rod.dataset.fane = fane;

@@ -631,7 +631,8 @@ img.fig {
 .start-kort.land-oe .start-billede {
   background: #2f7fb8;
 }
-.start-billede canvas {
+.start-billede canvas,
+.start-billede img {
   width: 220px;
   height: 120px;
   object-fit: contain;
@@ -1024,6 +1025,10 @@ img.fig {
   background: #fff;
   box-shadow: var(--skygge);
 }
+.start-fane,
+.start-sidekort {
+  flex-shrink: 0;
+}
 .start-fane.on {
   border-color: #1d3557;
   background: #ffd23f;
@@ -1090,6 +1095,58 @@ img.fig {
 }
 .start-ny {
   background: #ffd23f;
+}
+
+/* ---------- Fælles baner (fase 10) ---------- */
+.start-del {
+  /* Øverst til venstre (over banetypen), så midten af kortet stadig starter banen. Kun på en bane, der ikke er delt. */
+  top: 4px;
+  bottom: auto;
+  left: 4px;
+  background: #57d163;
+}
+.start-del.sender {
+  animation: sender 0.8s ease-in-out infinite alternate;
+}
+@keyframes sender {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-8px);
+  }
+}
+.start-skaber,
+.start-status {
+  position: absolute;
+  left: 6px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 28px;
+  line-height: 1;
+}
+.start-skaber {
+  top: 6px;
+}
+.start-status {
+  top: 6px;
+  left: 52px;
+}
+.start-status img {
+  width: 32px;
+  height: 32px;
+}
+.start-status.status-venter {
+  background: #ffd23f;
+}
+.start-tom {
+  background: #e8eef5;
 }
 
 /* ---------- Baneeditoren (fase 9, designets tavle "Baneeditor") ---------- */
@@ -1491,6 +1548,32 @@ img.fig {
 }
 /* Telefon på langs: penslen, sandkassen og albummet (og fanerne) skal kunne være over knapperne forneden. */
 @media (max-height: 600px) {
+  /* Tre faner er højere end pladsen over knapperne forneden: fanerne må gå ned under dem, og sværhedsgraderne
+     rykker til højre for fanerne. */
+  .start-faner {
+    position: relative;
+    z-index: 1;
+  }
+  .start-midte {
+    justify-content: flex-start;
+  }
+  .start-side {
+    position: relative;
+    z-index: 1;
+    margin-left: auto;
+  }
+  .start-gaa {
+    margin-right: 80px;
+  }
+  .start-bund {
+    pointer-events: none;
+  }
+  .start-bund button {
+    pointer-events: auto;
+  }
+  .start-svaerheder {
+    margin-left: 82px;
+  }
   .start-side,
   .start-faner {
     gap: 8px;
