@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Start CI i hånden (fx hvis GitHub ikke startede kørslen ved et push).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -79,7 +81,7 @@ jobs:
   # PR'er fra forks må aldrig køre kode på serveren, så de (og kun de) kører på GitHubs egne maskiner.
   e2e:
     needs: test
-    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "stjaer-e2e"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "stjaer-e2e"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -117,8 +119,9 @@ jobs:
 
       - name: Browsertest med touch i iPad- og telefonstørrelse
         working-directory: client
-        # Egen runner har 6 kerner: tre testfiler ad gangen. GitHubs maskiner: én ad gangen som før.
-        run: node --test --test-concurrency=${{ runner.environment == 'self-hosted' && 3 || 1 }} e2e/*.test.mjs
+        # Én testfil ad gangen. Med tre ad gangen tegner tre Chromium spillets store kort i software samtidig, og siderne
+        # når ikke at indlæse på 30 s (prøvet 2/12-2026 på egen runner og i skyen).
+        run: npm run e2e
         env:
           BASE_URL: http://127.0.0.1:8080
           SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
