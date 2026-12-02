@@ -37,6 +37,24 @@ export interface Bane {
   ting: BaneTing[];
   /** Tal fra kortets egenskaber, fx boelger. */
   tal: Record<string, number>;
+  /**
+   * Banens titel: navnene på op til tre billeder (fx figurer), som barnet har valgt i editoren. Ingen fri tekst
+   * (Martins afgørelse 30/11): spillet viser billederne. Egenskaben "titel" i Tiled, adskilt med komma.
+   */
+  titel?: string[];
+}
+
+/** Højst så mange billeder i en titel, og hvordan et navn i titlen må se ud. */
+export const MAKS_TITEL = 3;
+const TITEL_NAVN = /^[a-z0-9-]{1,32}$/;
+
+/** Læs titlen fra Tiled-egenskaben. Ukendte eller forkerte navne springes over (titlen er kun pynt). */
+export function laesTitel(x: unknown): string[] {
+  if (typeof x !== 'string') return [];
+  return x
+    .split(',')
+    .filter((n) => TITEL_NAVN.test(n))
+    .slice(0, MAKS_TITEL);
 }
 
 /**
@@ -160,7 +178,8 @@ export function laesTiled(input: unknown): Laest {
   if (typeof banetype !== 'string' || typeof landskab !== 'string') return format();
   const tal: Record<string, number> = {};
   for (const [k, v] of ke) if (typeof v === 'number' && Number.isFinite(v)) tal[k] = v;
-  return { bane: { kort, banetype, landskab, ting, tal } };
+  const titel = laesTitel(ke.get('titel'));
+  return { bane: { kort, banetype, landskab, ting, tal, ...(titel.length > 0 ? { titel } : {}) } };
 }
 
 /** Skriv en bane som isometrisk Tiled-JSON (64 x 32 pixel pr. tern, som spillet tegner). */
@@ -184,6 +203,7 @@ export function skrivTiled(bane: Bane): object {
   const egne = [
     { name: 'banetype', type: 'string', value: bane.banetype },
     { name: 'landskab', type: 'string', value: bane.landskab },
+    ...(bane.titel?.length ? [{ name: 'titel', type: 'string', value: laesTitel(bane.titel.join(',')).join(',') }] : []),
     ...Object.entries(bane.tal).map(([name, value]) => ({ name, type: Number.isInteger(value) ? 'int' : 'float', value })),
   ];
   return {

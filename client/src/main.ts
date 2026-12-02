@@ -4,7 +4,7 @@ import { startTopBar } from './portal';
 import { KortScene, type KortStatus } from './render/KortScene';
 import { katalog } from './content';
 import { INDBYGGEDE_BANER } from './content/baner';
-import { laesTiled } from './core/bane';
+import { laesTiled, skrivTiled, type Bane } from './core/bane';
 import { aabnBane } from './core/validering';
 import { hentGrafik } from './render/SpilLag';
 import { alleVektorer, hentBilleder } from './render/billedark';
@@ -14,15 +14,18 @@ import { fodpunkt } from './ui/styring';
 import { Spil } from './ui/spil';
 import { lyd } from './ui/hud';
 import { lydspiller } from './ui/lydspiller';
-import { visStart, type StartBane } from './ui/start';
+import { visStart, type Fane, type StartBane } from './ui/start';
 import { tegnForhaand } from './render/forhaand';
-import { bygBillede } from './ui/billeder';
+import { bygBillede, figurBillede } from './ui/billeder';
 import { browserStore } from './core/profil';
 import { erAaben, gemFremskridt, gemSpil, hentFremskridt, hentGemtSpil, sletGemtSpil, vundet } from './core/fremskridt';
 import { Verden } from './core/verden';
 import { albumFigurer, hentAlbum, tilAlbum } from './core/album';
 import { visAlbum } from './ui/album';
 import type { Resultat, Svaerhed } from './core/indhold';
+import { Editor } from './editor/editor';
+import { EDITOR_BANETYPER, nyBane, STOERRELSER } from './core/editor';
+import { egenNavn, gemEgenBane, gemKladde, hentEgenBane, hentEgneBaner, hentKladde, sletEgenBane } from './core/egnebaner';
 
 // Safari må ikke zoome hele siden (knib eller dobbelttryk) eller vise sin egen menu. Kortet zoomer selv.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu']) {
@@ -127,6 +130,12 @@ const params = new URLSearchParams(location.search);
 const kunKort = params.get('kort') === 'proeve';
 let spil: Spil | null = null;
 let banevalg: HTMLElement | null = null;
+let editor: Editor | null = null;
+/** Fanen på startskærmen: spillets egne baner eller børnenes baner fra editoren. */
+let fane: Fane = 'spillet';
+/** Den bane, PRØV i editoren spiller (Tiled-JSON). */
+let proevBane: string | null = null;
+const PROEV = 'proev';
 
 /** Fremskridt og gemt spil ligger i localStorage pr. profil (gæst uden login). */
 const lager = browserStore();
@@ -144,10 +153,11 @@ const sandkasse = baner.find((b) => b.bane.banetype === 'sandkasse')?.navn ?? nu
 const forhaand = new Map<string, HTMLCanvasElement>();
 
 function visBaner(): void {
-  const varISpil = !!spil;
+  const varISpil = !!spil || !!editor;
   gemNu();
   spil?.luk();
   spil = null;
+  lukEditor();
   delete document.body.dataset.spil;
   // Bag startskærmen vises prøvekortet igen, uden den gamle banes rester.
   if (varISpil) {
@@ -165,11 +175,34 @@ function visBaner(): void {
     if (!c) forhaand.set(b.navn, (c = tegnForhaand(b.bane, katalog, bygBillede)));
     return { navn: b.navn, banetype: b.bane.banetype, landskab: b.bane.landskab, forhaand: c, stjerner: f.stjerner[b.navn] ?? 0, aaben: erAaben(f, navne, i) };
   });
+  // Børnenes egne baner fra editoren (nyeste først). En bane, der ikke kan læses, vises ikke.
+  const egne: StartBane[] = hentEgneBaner(lager, spiller()).flatMap((e) => {
+    const navn = egenNavn(e.id);
+    const tiled = hentEgenBane(lager, spiller(), e.id);
+    const l = tiled ? laesTiled(tiled) : null;
+    if (!l?.bane) return [];
+    let c = forhaand.get(navn);
+    if (!c) forhaand.set(navn, (c = tegnForhaand(l.bane, katalog, bygBillede)));
+    const titel = (l.bane.titel ?? []).filter((t) => katalog.figurer.has(t)).map(figurBillede);
+    return [{ navn, banetype: l.bane.banetype, landskab: l.bane.landskab, forhaand: c, stjerner: f.stjerner[navn] ?? 0, aaben: true, titel }];
+  });
   banevalg = visStart(
     stage,
-    { baner: startBaner, sandkasse, svaerhed: f.svaerhed, gemt: !!hentGemtSpil(lager, spiller()) },
+    { baner: startBaner, sandkasse, svaerhed: f.svaerhed, gemt: !!hentGemtSpil(lager, spiller()), egne, fane },
     {
-      spil: (navn, s) => startBane(navn, s),
+      spil: (navn, s) => (navn.startsWith('egen-') ? startEgen(navn, s) : startBane(navn, s)),
+      editor: (navn) => aabnEditor(navn ? hentEgenBane(lager, spiller(), navn.slice('egen-'.length)) : hentKladde(lager, spiller())),
+      slet: (navn) => {
+        sletEgenBane(lager, spiller(), navn.slice('egen-'.length));
+        forhaand.delete(navn);
+        // banens stjerner skal ikke ligge tilbage
+        const fr = hentFremskridt(lager, spiller());
+        if (navn in fr.stjerner) {
+          const { [navn]: _, ...stjerner } = fr.stjerner;
+          gemFremskridt(lager, spiller(), { ...fr, stjerner });
+        }
+      },
+      fane: (x) => (fane = x),
       svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
       fortsaet,
       album: () =>
@@ -190,6 +223,85 @@ function startBane(navn: string, svaerhed: Svaerhed): void {
   startVerden(navn, aaben.verden);
 }
 
+/** En af børnenes egne baner. Den tjekkes, før den startes, og en ødelagt bane startes ikke. */
+function startEgen(navn: string, svaerhed: Svaerhed): void {
+  const tiled = hentEgenBane(lager, spiller(), navn.slice('egen-'.length));
+  const aaben = tiled ? aabnBane(tiled, katalog, { svaerhed, froe: (Math.random() * 2 ** 31) >>> 0 }) : null;
+  if (!aaben?.verden) return void lyd.forkert();
+  startVerden(navn, aaben.verden, { igen: () => startEgen(navn, svaerhed) });
+}
+
+// ---------- Baneeditoren (fase 9) ----------
+
+/** En bane til editoren: kladden eller en gemt bane, hvis den kan læses og er lavet i editoren, ellers en ny. */
+function editorBane(tiled: string | null): Bane {
+  const l = tiled ? laesTiled(tiled) : null;
+  if (l?.bane && EDITOR_BANETYPER.includes(l.bane.banetype) && katalog.landskaber.has(l.bane.landskab)) return l.bane;
+  return nyBane({ stoerrelse: STOERRELSER.mellem, landskab: 'skoven', banetype: 'vaelt-borgen', froe: (Math.random() * 2 ** 31) >>> 0, titel: tilfaeldigTitel() }, katalog);
+}
+
+/** Tre tilfældige figurer som titel på en ny bane (barnet kan skifte dem). */
+function tilfaeldigTitel(): string[] {
+  const figurer = albumFigurer(katalog);
+  return [0, 1, 2].map(() => figurer[Math.floor(Math.random() * figurer.length)]);
+}
+
+/** Vis et kort i scenen (editorens bane), og giv scenen, når den er klar. */
+function visKort(kort: Verden['kort'], landskab: string): Promise<KortScene> {
+  game.registry.set('kort', kort);
+  game.registry.set('landskab', katalog.landskabKaede(landskab));
+  game.registry.set('landskabFarver', katalog.landskaber.get(landskab)?.farver);
+  return new Promise((ok) => {
+    game.events.once('aos-ready', () => ok(scene()));
+    scene().scene.restart();
+  });
+}
+
+function aabnEditor(tiled: string | null): void {
+  banevalg?.remove();
+  banevalg = null;
+  gemNu();
+  spil?.luk();
+  spil = null;
+  delete document.body.dataset.spil;
+  lukEditor();
+  const bane = editorBane(tiled);
+  // Banen er nu kladden (også en gemt bane, der rettes: den gemmes som en ny bane).
+  gemKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
+  editor = new Editor(stage, bane, katalog, {
+    visKort,
+    tilbage: () => {
+      fane = 'boern';
+      visBaner();
+    },
+    proev: (t) => {
+      proevBane = t;
+      proev();
+    },
+    gem: (t) => {
+      const g = gemEgenBane(lager, spiller(), t, Date.now());
+      if (g) forhaand.delete(egenNavn(g.id));
+      return !!g;
+    },
+    kladde: (t) => gemKladde(lager, spiller(), t),
+  });
+  document.body.dataset.editor = '1';
+}
+
+function lukEditor(): void {
+  editor?.luk();
+  editor = null;
+  delete document.body.dataset.editor;
+}
+
+/** PRØV: spil editorens bane. Tilbage fra spillet går til editoren. */
+function proev(): void {
+  const aaben = proevBane ? aabnBane(proevBane, katalog, { svaerhed: hentFremskridt(lager, spiller()).svaerhed, froe: (Math.random() * 2 ** 31) >>> 0 }) : null;
+  if (!aaben?.verden) return void lyd.forkert();
+  lukEditor();
+  startVerden(PROEV, aaben.verden, { tilbage: () => aabnEditor(proevBane), igen: proev });
+}
+
 /** FORTSÆT: indlæs det gemte spil. Er det ødelagt, slettes det. */
 function fortsaet(): void {
   const g = hentGemtSpil(lager, spiller());
@@ -203,7 +315,7 @@ function fortsaet(): void {
   startVerden(g.bane, v);
 }
 
-function startVerden(navn: string, verden: Verden): void {
+function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void; igen?: () => void } = {}): void {
   banevalg?.remove();
   banevalg = null;
   spil?.luk();
@@ -217,8 +329,8 @@ function startVerden(navn: string, verden: Verden): void {
     void hentGrafik(sc).then(() => {
       spil = new Spil(sc, verden, stage, {
         bane: navn,
-        tilBanevalg: visBaner,
-        igen: () => startBane(navn, verden.t.svaerhed),
+        tilBanevalg: egne.tilbage ?? visBaner,
+        igen: egne.igen ?? (() => startBane(navn, verden.t.svaerhed)),
         slut: (r) => slut(navn, verden.t.svaerhed, r),
         lavet: (figur) => tilAlbum(lager, spiller(), figur, katalog),
         // Den første bane er guidet, til den er vundet første gang.
@@ -232,28 +344,38 @@ function startVerden(navn: string, verden: Verden): void {
 
 /** Banen er slut: det gemte spil slettes, og en sejr giver stjerner. */
 function slut(navn: string, svaerhed: Svaerhed, r: Resultat): void {
-  sletGemtSpil(lager, spiller());
-  if (r === 'vundet') gemFremskridt(lager, spiller(), vundet(hentFremskridt(lager, spiller()), navn, svaerhed));
+  // Kun spillets egne baner har et gemt spil (FORTSÆT). PRØV og børnenes baner må ikke slette det.
+  if (navn in INDBYGGEDE_BANER) sletGemtSpil(lager, spiller());
+  // Stjerner for spillets baner og børnenes gemte baner, ikke for PRØV i editoren.
+  if (r === 'vundet' && navn !== PROEV) gemFremskridt(lager, spiller(), vundet(hentFremskridt(lager, spiller()), navn, svaerhed));
 }
 
 /** Gem spillet, der er i gang (til FORTSÆT). Et spil, der er slut, gemmes ikke. */
 function gemNu(): void {
-  if (!spil || spil.resultat || spil.v.resultat !== 'igang') return;
+  // Kun spillets egne baner kan fortsættes (FORTSÆT starter fra en indbygget bane).
+  if (!spil || spil.resultat || spil.v.resultat !== 'igang' || !(spil.bane in INDBYGGEDE_BANER)) return;
   gemSpil(lager, spiller(), { bane: spil.bane, spil: spil.v.gem() });
 }
 // Spillet gemmes jævnligt, og når iPad'en lægger siden i baggrunden eller lukker den.
 window.setInterval(gemNu, 15000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') gemNu();
+  if (document.visibilityState === 'hidden') {
+    gemNu();
+    editor?.gemKladdeNu();
+  }
 });
-window.addEventListener('pagehide', gemNu);
+window.addEventListener('pagehide', () => {
+  gemNu();
+  editor?.gemKladdeNu();
+});
 
 game.events.once('aos-ready', () => {
   document.body.dataset.ready = '1';
   if (kunKort) return;
   void venterPaaMig().then(() => {
     const bane = params.get('bane');
-    if (bane && bane in INDBYGGEDE_BANER) startBane(bane, hentFremskridt(lager, spiller()).svaerhed);
+    if (params.has('editor')) aabnEditor(hentKladde(lager, spiller()));
+    else if (bane && bane in INDBYGGEDE_BANER) startBane(bane, hentFremskridt(lager, spiller()).svaerhed);
     else visBaner();
   });
 });
@@ -279,6 +401,10 @@ declare global {
       gemNu: () => void;
       /** De sidste lyde og ord (`tale:<ord>`), der er spillet, nyeste sidst. */
       lyde: () => string[];
+      /** Editorens bane, eller null, når editoren ikke er åben. */
+      editor: () => { n: number; landskab: string; banetype: string; titel: string[]; ting: Bane['ting']; ok: boolean; kanFortryde: boolean; terraen: Record<string, number> } | null;
+      /** Terrænet på et tern i editorens bane. */
+      editorTern: (kol: number, raek: number) => string | null;
       grafik: () => { ark: { navn: string; bredde: number; hoejde: number; laerred: number }[]; endelige: string[]; webgl: boolean };
     };
   }
@@ -337,6 +463,21 @@ window.aos = {
   // Til browsertestene: gem spillet med det samme (ellers hvert 15. sekund).
   gemNu,
   lyde: () => [...lydspiller.log],
+  editor: () => {
+    if (!editor) return null;
+    const b = editor.model.bane;
+    return {
+      n: b.kort.stoerrelse,
+      landskab: b.landskab,
+      banetype: b.banetype,
+      titel: [...(b.titel ?? [])],
+      ting: b.ting.map((t) => ({ ...t })),
+      ok: editor.model.status().ok,
+      kanFortryde: editor.model.kanFortryde,
+      terraen: b.kort.optael(),
+    };
+  },
+  editorTern: (k, r) => (editor && editor.model.bane.kort.indenfor(k, r) ? editor.model.bane.kort.hent(k, r) : null),
   grafik: () => {
     const navne = [...new Set([...RAMMER.values()].map((r) => r.ark))].sort();
     const ark = navne.map((navn) => {

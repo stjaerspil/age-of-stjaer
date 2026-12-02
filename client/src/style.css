@@ -1004,3 +1004,506 @@ img.fig {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   }
 }
+
+/* ---------- Startskærmen: faner, børnenes baner og editorens pensel (fase 9) ---------- */
+.start-faner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.start-fane {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--skygge);
+}
+.start-fane.on {
+  border-color: #1d3557;
+  background: #ffd23f;
+}
+.start-fane img {
+  width: 70px;
+  height: 64px;
+  object-fit: contain;
+}
+.start-pensel {
+  background: #ffd23f;
+}
+.start-kort-boks {
+  position: relative;
+}
+.start-titel {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.start-titel img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.start-handling {
+  position: absolute;
+  bottom: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 999px;
+  background: #ffd23f;
+  box-shadow: var(--skygge);
+  z-index: 1;
+}
+.start-handling img {
+  width: 40px;
+  height: 40px;
+}
+.start-handling[data-knap='ret-bane'] {
+  left: 8px;
+}
+.start-slet {
+  right: 8px;
+  background: #fff;
+}
+.start-slet.klar {
+  background: #ff5a4a;
+}
+.start-ny .start-billede img {
+  width: 110px;
+  height: 110px;
+}
+.start-ny {
+  background: #ffd23f;
+}
+
+/* ---------- Baneeditoren (fase 9, designets tavle "Baneeditor") ---------- */
+.editor {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-family: Nunito, ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  color: var(--blaa);
+}
+.editor button,
+.ed-vaelger {
+  pointer-events: auto;
+}
+.ed-top {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ed-gruppe {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.knap.off {
+  opacity: 0.45;
+}
+.ed-titel {
+  display: flex;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.7);
+  pointer-events: auto;
+}
+.ed-titel-plads,
+.ed-terraen,
+.ed-ting,
+.ed-stoerrelse,
+.ed-landskab,
+.ed-valg,
+.ed-status,
+.ed-proev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--skygge);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s;
+}
+.ed-titel-plads:active,
+.ed-terraen:active,
+.ed-ting:active,
+.ed-stoerrelse:active,
+.ed-landskab:active,
+.ed-valg:active,
+.ed-proev:active {
+  transform: translateY(3px) scale(0.96);
+}
+.ed-titel-plads {
+  width: 76px;
+  height: 76px;
+}
+.ed-titel-plads img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+.ed-venstre,
+.ed-hoejre {
+  position: absolute;
+  top: 108px;
+  bottom: 150px;
+  display: flex;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 4px;
+  pointer-events: auto;
+}
+.ed-venstre {
+  left: 12px;
+  width: 204px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.ed-hoejre {
+  right: 12px;
+  width: 192px;
+  flex-direction: column;
+  align-items: center;
+}
+.ed-terraen {
+  width: 92px;
+  height: 78px;
+}
+.ed-terraen img {
+  width: 80px;
+  height: 64px;
+}
+.ed-haand {
+  background: #dff3fb;
+}
+.ed-haand img {
+  width: 52px;
+  height: 52px;
+}
+.on.ed-terraen,
+.on.ed-ting,
+.on.ed-stoerrelse,
+.on.ed-valg,
+.on.ed-titel-plads {
+  border-color: #1d3557;
+  background: #ffd23f;
+}
+.ed-raekke {
+  display: flex;
+  gap: 12px;
+}
+.ed-ting {
+  width: 86px;
+  height: 86px;
+}
+.ed-ting img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.ed-stoerrelser {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.6);
+}
+.ed-stoerrelse {
+  width: 160px;
+  height: 66px;
+}
+.ed-stoerrelse img {
+  width: 80px;
+  height: 54px;
+}
+.ed-landskab {
+  flex: none;
+  width: 160px;
+  height: 92px;
+  overflow: hidden;
+  background: #cfe9f5;
+}
+.ed-landskab canvas,
+.ed-valg-land canvas {
+  width: 140px;
+  height: 76px;
+  object-fit: contain;
+}
+.ed-bund {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ed-status {
+  gap: 10px;
+  height: 80px;
+  padding: 6px 18px 6px 10px;
+  border-radius: 999px;
+}
+.ed-status-ikon {
+  width: 56px;
+  height: 56px;
+}
+.ed-del {
+  position: relative;
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+}
+.ed-del img:first-child {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+.ed-del.fejl img:first-child {
+  opacity: 0.45;
+}
+.ed-del-nej {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 30px;
+  height: 30px;
+}
+.ed-gem {
+  width: 96px;
+  height: 96px;
+}
+.ed-gem img {
+  width: 64px;
+  height: 64px;
+}
+.ed-gem.gemt {
+  animation: gemt 0.8s ease-out;
+}
+@keyframes gemt {
+  0% {
+    background: #fff;
+  }
+  30% {
+    background: #57d163;
+    transform: scale(1.15);
+  }
+  100% {
+    background: #fff;
+  }
+}
+.ed-proev {
+  width: 116px;
+  height: 116px;
+  border-radius: 999px;
+  background: #2e9e4f;
+}
+.ed-proev img {
+  width: 60px;
+  height: 60px;
+  margin-left: 8px;
+}
+.editor[data-ok='false'] .ed-proev,
+.editor[data-ok='false'] .ed-gem {
+  opacity: 0.5;
+}
+.ed-vaelger {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(29, 53, 87, 0.35);
+}
+.ed-vaelger-tavle {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  max-width: min(760px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 18px;
+  border-radius: 30px;
+  background: #cfeefa;
+  box-shadow: var(--skygge);
+}
+.ed-valg {
+  width: 96px;
+  height: 96px;
+}
+.ed-valg img {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+}
+.ed-valg-land {
+  width: 160px;
+  height: 96px;
+  background: #cfe9f5;
+}
+/* Lave skærme (en telefon på langs): mindre plads, så siderne kan rulle, og titlen fylder mindre. */
+@media (max-height: 600px) {
+  .ed-top {
+    top: 8px;
+    left: 10px;
+    right: 10px;
+  }
+  .ed-titel-plads {
+    width: 64px;
+    height: 64px;
+  }
+  .ed-titel-plads img {
+    width: 52px;
+    height: 52px;
+  }
+  .ed-venstre,
+  .ed-hoejre {
+    top: 84px;
+    bottom: 96px;
+  }
+  .ed-venstre {
+    width: 172px;
+  }
+  .ed-terraen {
+    width: 76px;
+    height: 66px;
+  }
+  .ed-terraen img {
+    width: 66px;
+    height: 52px;
+  }
+  .ed-hoejre {
+    width: 180px;
+  }
+  .ed-ting {
+    width: 76px;
+    height: 76px;
+  }
+  .ed-ting img {
+    width: 62px;
+    height: 62px;
+  }
+  .ed-stoerrelse {
+    width: 150px;
+    height: 64px;
+  }
+  .ed-bund {
+    bottom: 8px;
+  }
+  .ed-status {
+    height: 72px;
+    gap: 4px;
+    padding: 4px 12px 4px 6px;
+  }
+  .ed-status-ikon,
+  .ed-del {
+    width: 44px;
+    height: 44px;
+  }
+  .ed-del img:first-child {
+    width: 42px;
+    height: 42px;
+  }
+  .ed-gem {
+    width: 72px;
+    height: 72px;
+  }
+  .ed-gem img {
+    width: 48px;
+    height: 48px;
+  }
+  .ed-proev {
+    width: 84px;
+    height: 84px;
+  }
+  .ed-proev img {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* Højre side som et gitter med to knapper i bredden: borg og fjende, banetyper, størrelser og landskab. */
+.ed-hoejre {
+  display: grid;
+  grid-template-columns: repeat(2, 86px);
+  justify-content: center;
+  align-content: start;
+}
+.ed-raekke,
+.ed-stoerrelser {
+  display: contents;
+}
+.ed-stoerrelse,
+.ed-landskab {
+  width: 86px;
+  height: 86px;
+}
+.ed-stoerrelse img {
+  width: 74px;
+  height: 50px;
+}
+.ed-landskab canvas {
+  width: 78px;
+  height: 52px;
+}
+@media (max-height: 600px) {
+  .ed-hoejre {
+    grid-template-columns: repeat(2, 76px);
+  }
+  .ed-stoerrelse,
+  .ed-landskab {
+    width: 76px;
+    height: 76px;
+  }
+}
+/* Telefon på langs: penslen, sandkassen og albummet (og fanerne) skal kunne være over knapperne forneden. */
+@media (max-height: 600px) {
+  .start-side,
+  .start-faner {
+    gap: 8px;
+  }
+  .start-sidekort,
+  .start-fane {
+    width: 66px;
+    height: 66px;
+    border-radius: 20px;
+  }
+  .start-sidekort img,
+  .start-fane img {
+    width: 46px;
+    height: 46px;
+  }
+}
