@@ -456,7 +456,9 @@ describe('spillet på PC med mus og på telefon', () => {
       const p = await page.evaluate((i) => window.aos.figur(i), a.id);
       await page.mouse.click(p.x, p.y);
       assert.deepEqual((await spil(page)).valgt, [a.id]);
-      const t = await page.evaluate(() => window.aos.tern(30, 30));
+      // Et tern med græs ved borgen (byggemenuen er åben forneden, så der trykkes oppe på kortet).
+      const borg = (await spil(page)).bygninger.find((x) => x.navn === 'borg');
+      const t = await page.evaluate(([k, r]) => window.aos.tern(k, r), [borg.kol + 4, borg.raek + 1]);
       await page.mouse.click(t.x, t.y);
       assert.equal((await spil(page)).figurer.find((x) => x.id === a.id).ordre, 'gaa');
       await screenshot(page, 'spil-pc');
