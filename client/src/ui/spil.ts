@@ -83,12 +83,6 @@ export class Spil {
         lyd.forkert();
         this.hud.ryst('alle');
       },
-      gruppe: (i) => {
-        if (this.styring.gruppe(i) !== 'intet') return void lyd.tryk();
-        lyd.forkert();
-        this.hud.ryst(`gruppe-${i + 1}`);
-      },
-      gemGruppe: (i) => this.styring.gemGruppe(i),
       visValgt: () => {
         const m = this.styring.midte();
         if (m) this.scene.kamera.centrer(m.x, m.y);
@@ -387,7 +381,6 @@ export class Spil {
       ressourcer: { trae: r.trae, guld: r.guld },
       befolkning: v.befolkning(SPILLER),
       valgt: { navn: st.flestAf(st.valgt), antal: st.valgt.length },
-      grupper: st.grupper.map((g) => ({ navn: st.flestAf(g), antal: g.length })),
       bygning: b
         ? {
             navn: b.navn,

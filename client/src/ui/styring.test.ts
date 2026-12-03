@@ -98,20 +98,18 @@ describe('Styring: tryk på kortet', () => {
     expect(a.ordre).toMatchObject({ t: 'byg', maal: b.id });
   });
 
-  it('døde figurer forsvinder fra valget og fra grupperne', () => {
+  it('døde figurer forsvinder fra valget', () => {
     const { v, s } = spil();
     const r = v.skab('ridder', 0, 8, 8)!;
     s.tryk(...krop(r));
-    s.gruppe(0);
     r.liv = 0;
     v.trin();
     s.ryd();
     expect(s.valgt).toEqual([]);
-    expect(s.grupper[0]).toEqual([]);
   });
 });
 
-describe('Styring: ALLE og grupper', () => {
+describe('Styring: ALLE', () => {
   it('ALLE vælger alle soldater, men ikke arbejderne', () => {
     const { v, s } = spil();
     const r1 = v.skab('ridder', 0, 8, 8)!;
@@ -127,31 +125,6 @@ describe('Styring: ALLE og grupper', () => {
     const a = v.skab('arbejder', 0, 10, 8)!;
     expect(s.alle()).toBe(1);
     expect(s.valgt).toEqual([a.id]);
-  });
-
-  it('en tom gruppe gemmer valget, og en fuld gruppe vælger det igen', () => {
-    const { v, s } = spil();
-    const r1 = v.skab('ridder', 0, 8, 8)!;
-    const r2 = v.skab('ridder', 0, 9, 8)!;
-    expect(s.gruppe(1), 'intet valgt: intet gemt').toBe('intet');
-    s.alle();
-    expect(s.gruppe(1)).toBe('gemt');
-    s.tryk(...krop(r1));
-    expect(s.valgt).toEqual([r1.id]);
-    expect(s.gruppe(1)).toBe('valgt');
-    expect(s.valgt.sort()).toEqual([r1.id, r2.id].sort());
-    expect(s.flestAf(s.grupper[1])).toBe('ridder');
-  });
-
-  it('hold på en fuld gruppe for at gemme et nyt valg i den', () => {
-    const { v, s } = spil();
-    const r1 = v.skab('ridder', 0, 8, 8)!;
-    const b = v.skab('bueskytte', 0, 9, 8)!;
-    s.tryk(...krop(r1));
-    s.gruppe(0);
-    s.tryk(...krop(b));
-    expect(s.gemGruppe(0)).toBe(true);
-    expect(s.grupper[0]).toEqual([b.id]);
   });
 });
 

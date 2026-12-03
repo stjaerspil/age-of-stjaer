@@ -4,7 +4,7 @@
  * - Tryk på egen figur vælger den. Tryk på egen bygning vælger bygningen (så kan den lave figurer).
  * - Med figurer valgt: tryk på jorden sender dem derhen, tryk på en fjende angriber, tryk på skov eller guld
  *   sender arbejderne efter træ og guld, og tryk på et fundament får arbejderne til at bygge.
- * - ALLE vælger alle soldater. Tre grupper husker et valg: tryk på en tom gruppe gemmer, tryk på en fuld vælger.
+ * - ALLE vælger alle soldater.
  *
  * Alle punkter er i designets pixel i verden (et tern er 64 x 32), som i render/iso.ts.
  */
@@ -13,8 +13,6 @@ import { TERRAEN_REGLER } from '../core/terraen';
 import type { ByggeSvar, Bygning, Figur, Ting, Verden } from '../core/verden';
 import type { Tern } from '../core/sti';
 import { screenToTile, screenToTileF, tileToScreen, TILE_H, TILE_W } from '../render/iso';
-
-export const ANTAL_GRUPPER = 3;
 
 /** Hvad der skete ved et tryk på kortet. Visningen viser et lille tegn og spiller en lyd. */
 export type TrykSvar =
@@ -57,7 +55,6 @@ export class Styring {
   valgt: number[] = [];
   /** Den valgte bygning (kun egen). */
   valgtBygning: number | null = null;
-  readonly grupper: number[][] = Array.from({ length: ANTAL_GRUPPER }, () => []);
 
   constructor(readonly v: Verden) {}
 
@@ -68,7 +65,6 @@ export class Styring {
       return !!t && t.liv > 0;
     };
     if (this.valgt.some((id) => !lever(id))) this.valgt = this.valgt.filter(lever);
-    for (let i = 0; i < this.grupper.length; i++) if (this.grupper[i].some((id) => !lever(id))) this.grupper[i] = this.grupper[i].filter(lever);
     if (this.valgtBygning !== null && !lever(this.valgtBygning)) this.valgtBygning = null;
   }
 
@@ -194,32 +190,6 @@ export class Styring {
     this.valgt = (soldater.length > 0 ? soldater : mine).map((f) => f.id);
     this.valgtBygning = null;
     return this.valgt.length;
-  }
-
-  /**
-   * Tryk på en gruppe. Er gruppen tom, gemmes det, der er valgt (er intet valgt, sker der intet).
-   * Er den fuld, vælges gruppen.
-   */
-  gruppe(i: number): 'gemt' | 'valgt' | 'intet' {
-    const g = this.grupper[i];
-    if (!g) return 'intet';
-    if (g.length === 0) {
-      const valgte = this.valgte();
-      if (valgte.length === 0) return 'intet';
-      this.grupper[i] = valgte.map((f) => f.id);
-      return 'gemt';
-    }
-    this.valgt = [...g];
-    this.valgtBygning = null;
-    return 'valgt';
-  }
-
-  /** Hold fingeren på en gruppe: gem det, der er valgt, i den (også over en fuld gruppe). */
-  gemGruppe(i: number): boolean {
-    const valgte = this.valgte();
-    if (!this.grupper[i] || valgte.length === 0) return false;
-    this.grupper[i] = valgte.map((f) => f.id);
-    return true;
   }
 
   /** Den figur, der er flest af blandt id'erne. Bruges som billede på knappen. */
