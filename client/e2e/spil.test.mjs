@@ -226,7 +226,8 @@ describe('spillet med fingre på iPad', () => {
     const { context, page, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
       const knapper = await page.locator('.hud button:visible').all();
-      assert.ok(knapper.length >= 6);
+      // pause, fart, byggeri og ALLE (huskeboksene er fjernet)
+      assert.ok(knapper.length >= 4, `knapper: ${knapper.length}`);
       for (const k of knapper) {
         const b = await k.boundingBox();
         assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: ${b.width} x ${b.height}`);
