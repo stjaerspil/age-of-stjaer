@@ -36,7 +36,7 @@ describe('musikken', () => {
         await knap.tap();
         await page.waitForSelector('body[data-musik="fra"]');
         assert.equal(await knap.getAttribute('aria-pressed'), 'false');
-        assert.equal(await page.evaluate(() => localStorage.getItem('aos:gaest:musik')), 'false');
+        assert.equal(await page.evaluate(() => localStorage.getItem('stjaer:aos:gaest:musik')), 'false');
         assert.equal(await page.evaluate(() => window.StjaerLyd?.erSlukket() ?? false), false, 'lydeffekterne er stadig tændt');
         await screenshot(page, `musik-fra-${size}`);
 

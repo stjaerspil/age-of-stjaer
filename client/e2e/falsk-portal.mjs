@@ -1,16 +1,25 @@
-// En falsk udgave af portalen (stjaerspillet.dk) til browsertestene af de fælles baner (fase 10).
+// En falsk udgave af portalen (stjaerspillet.dk, samme domæne som spillet) til browsertestene af de fælles baner (fase 10).
 // Den svarer som portalens API (docs/portal-api.md): SDK'en, /mig, indholdslageret med godkendelse, billeder og login.
 // Alt ligger i hukommelsen i testen, så testene ikke afhænger af den rigtige portal.
 import { randomUUID } from 'node:crypto';
 
-const PORTAL = 'https://stjaerspillet.dk';
+import { BASE_URL } from './helpers.mjs';
 
-// Portalens SDK, som den ser ud (https://stjaerspillet.dk/sdk/stjaer.js, 2/12-2026), forkortet til det, spillet bruger.
+/** Portalen ligger på samme domæne som spillet (https://stjaerspillet.dk), og spillet under /spil/aos/. */
+const PORTAL = new URL(BASE_URL).origin;
+const PORTALENS_STIER = /^\/(sdk\/stjaer\.js$|api\/v1\/|log-ind$|profil\/vaelg$)/;
+
+// Portalens SDK, som den ser ud (https://stjaerspillet.dk/sdk/stjaer.js, 3/12-2026), forkortet til det, spillet bruger.
 const SDK = `(function (global) {
   "use strict";
-  var portal = "${PORTAL}";
+  var script = document.currentScript;
+  var portal = script && script.src ? new URL(script.src).origin : global.location.origin;
+  var sameOrigin = portal === global.location.origin;
+  var match = sameOrigin ? /^\\/spil\\/([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\\/|$)/.exec(global.location.pathname) : null;
+  var spil = match ? match[1] : null;
   function api(path, options) {
-    var init = Object.assign({ credentials: "include", headers: { Accept: "application/json" } }, options || {});
+    var init = Object.assign({ credentials: "include" }, options || {});
+    init.headers = Object.assign({ Accept: "application/json" }, spil ? { "X-Stjaer-Spil": spil } : {}, init.headers);
     if (init.body !== undefined && typeof init.body !== "string") {
       init.body = JSON.stringify(init.body);
       init.headers = Object.assign({ "Content-Type": "application/json" }, init.headers);
@@ -23,9 +32,13 @@ const SDK = `(function (global) {
       });
     });
   }
-  function go(path) { global.location.href = portal + path + "?tilbage=" + encodeURIComponent(global.location.href); }
+  function go(path) {
+    var here = global.location;
+    var back = sameOrigin ? here.pathname + here.search + here.hash : here.href;
+    here.href = portal + path + "?tilbage=" + encodeURIComponent(back);
+  }
   global.Stjaer = {
-    portal: portal, api: api,
+    portal: portal, spil: spil, api: api,
     mig: function () { return api("/mig"); },
     logInd: function () { go("/log-ind"); },
     skiftSpiller: function () { go("/profil/vaelg"); },
@@ -47,6 +60,10 @@ export function falskPortal({ spiller = null, admin = false, logIndSom = BARN } 
     indhold: [],
     /** De kald, spillet har lavet (metode og sti). */
     kald: [],
+    /** Spilnavnet i headeren X-Stjaer-Spil på hvert API-kald. */
+    spilnavne: [],
+    /** Adresserne, login skal sende spilleren tilbage til. */
+    tilbage: [],
     logIndKald: 0,
   };
 
@@ -60,7 +77,7 @@ export function falskPortal({ spiller = null, admin = false, logIndSom = BARN } 
     creator: { avatar: i.skaber.avatar, avatarEmoji: i.skaber.avatarEmoji, name: null },
     createdAt: i.createdAt,
     updatedAt: i.createdAt,
-    previewUrl: i.preview ? `${PORTAL}/api/v1/indhold/${i.id}/billede` : null,
+    previewUrl: i.preview ? `/api/v1/indhold/${i.id}/billede` : null,
     data: medData ? i.data : null,
     reviewNote: null,
   });
@@ -78,7 +95,7 @@ export function falskPortal({ spiller = null, admin = false, logIndSom = BARN } 
   };
 
   p.installer = async (context) => {
-    await context.route(/^https:\/\/stjaerspillet\.dk\//, async (route) => {
+    await context.route((u) => u.origin === PORTAL && PORTALENS_STIER.test(u.pathname), async (route) => {
       const req = route.request();
       const url = new URL(req.url());
       const origin = req.headers()['origin'];
@@ -90,12 +107,14 @@ export function falskPortal({ spiller = null, admin = false, logIndSom = BARN } 
         // Barnet logger ind med SMS-kode og vælger sin figur; portalen sender det tilbage til spillet.
         p.logIndKald++;
         p.spiller = logIndSom;
+        p.tilbage.push(url.searchParams.get('tilbage'));
         return route.fulfill({ status: 302, headers: { location: url.searchParams.get('tilbage') } });
       }
       if (req.method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': 'Content-Type,Accept' } });
       }
       p.kald.push(`${req.method()} ${sti}`);
+      if (!/\/billede$/.test(sti)) p.spilnavne.push(req.headers()['x-stjaer-spil'] ?? null);
       if (sti === '/api/v1/mig') return json(200, { loggedIn: !!p.spiller, player: p.spiller, roles: p.admin ? ['admin'] : [] });
       const billede = sti.match(/^\/api\/v1\/indhold\/([0-9a-f-]+)\/billede$/);
       if (billede) {

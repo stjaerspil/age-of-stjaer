@@ -13,7 +13,10 @@ after(async () => browser?.close());
 const vent = (page, ms = 250) => page.waitForTimeout(ms);
 const skovBane = JSON.parse(readFileSync(new URL('../levels/skoven-1-vaelt-borgen.json', import.meta.url), 'utf8'));
 
-async function start(size, portal, sti = '/') {
+/** Spillet ligger under /spil/aos/ på portalens domæne (værten startes med PathBase=/spil/aos). */
+const STI = '/spil/aos/';
+
+async function start(size, portal, sti = STI) {
   const s = await open(browser, size, sti, portal.installer);
   await s.page.waitForSelector('.start', { timeout: 20000 });
   return { ...s, f: await fingre(s.page) };
@@ -49,6 +52,8 @@ describe('fælles baner i portalen', () => {
       await trykPaaKnap(page, f, 'del-bane');
       await page.waitForSelector('.start-status.status-venter', { timeout: 20000 });
       assert.equal(portal.logIndKald, 1);
+      assert.deepEqual(portal.tilbage, [STI], 'login sender barnet tilbage til spillets sti');
+      assert.deepEqual([...new Set(portal.spilnavne)], ['aos'], 'portalen får spillets navn med i hvert kald');
       assert.equal(portal.indhold.length, 1, 'banen er sendt til portalen');
       const i = portal.indhold[0];
       assert.equal(i.status, 'pending');
@@ -59,7 +64,7 @@ describe('fælles baner i portalen', () => {
       assert.match(i.preview, /^data:image\/png;base64,/);
       assert.ok(Buffer.from(i.preview.split(',')[1], 'base64').length < 200_000, 'billedet er under 200 KB');
       // banen er flyttet fra gæsten til barnets profil, og den kan ikke deles to gange
-      const liste = await page.evaluate((id) => [localStorage.getItem('aos:gaest:egne-baner'), localStorage.getItem(`aos:${id}:egne-baner`)], portal.spiller.id);
+      const liste = await page.evaluate((id) => [localStorage.getItem('stjaer:aos:gaest:egne-baner'), localStorage.getItem(`stjaer:aos:${id}:egne-baner`)], portal.spiller.id);
       assert.deepEqual(JSON.parse(liste[0] ?? '[]'), []);
       assert.equal(JSON.parse(liste[1]).length, 1);
       assert.equal(await page.locator('[data-knap="del-bane"]').count(), 0);
@@ -153,7 +158,7 @@ describe('fælles baner i portalen', () => {
       // ret den gemte bane: kladden gemmes først som en ny bane
       await trykPaaKnap(page, f, 'ret-bane');
       await page.waitForFunction(() => window.aos.editor(), null, { timeout: 15000 });
-      const liste = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:egne-baner')));
+      const liste = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:egne-baner')));
       assert.equal(liste.length, 2, 'kladden er gemt som en ny bane');
       await trykPaaKnap(page, f, 'tilbage');
       await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });

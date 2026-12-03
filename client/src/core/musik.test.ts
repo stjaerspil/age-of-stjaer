@@ -9,14 +9,14 @@ describe('musik', () => {
     gemMusik(s, 'abc-1', false);
     expect(hentMusik(s, 'abc-1')).toBe(false);
     expect(hentMusik(s, 'abc-2')).toBe(true);
-    expect(s.getItem('aos:abc-1:musik')).toBe('false');
+    expect(s.getItem('stjaer:aos:abc-1:musik')).toBe('false');
     gemMusik(s, 'abc-1', true);
     expect(hentMusik(s, 'abc-1')).toBe(true);
   });
 
   it('tåler ødelagt gemt data', () => {
     const s = memoryStore();
-    s.setItem('aos:gaest:musik', '{ikke json');
+    s.setItem('stjaer:aos:gaest:musik', '{ikke json');
     expect(hentMusik(s, null)).toBe(true);
   });
 

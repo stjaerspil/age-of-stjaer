@@ -10,7 +10,7 @@
  *
  * Ingen Phaser og intet DOM her.
  */
-import { load, save, storageKey, type KeyValueStore } from './profil';
+import { load, save, storageKey, type KeyValueStore, PRAEFIKS } from './profil';
 import { MAKS_TITEL } from './bane';
 
 export const BANE_TYPE = 'bane';
@@ -80,6 +80,9 @@ export function udpakBane(data: unknown): string | null {
  * Portalens liste (`items`) som baner. Alt fra portalen tjekkes: forkerte poster springes over, og billeder må kun
  * komme fra portalen selv.
  */
+/** Er adressen portalens egen? Enten en sti fra roden (/api/...) eller en fuld adresse på portalen. */
+const fraPortalen = (adresse: string, portal: string): boolean => /^\/[^/\\]/.test(adresse) || adresse.startsWith(portal + '/');
+
 export function laesPortalListe(items: unknown, portal: string, figurer: Iterable<string>): PortalBane[] {
   if (!Array.isArray(items)) return [];
   const navne = [...figurer];
@@ -92,7 +95,7 @@ export function laesPortalListe(items: unknown, portal: string, figurer: Iterabl
     if (!status) continue;
     const c = i.creator as { avatarEmoji?: unknown } | null | undefined;
     const emoji = c && typeof c.avatarEmoji === 'string' && c.avatarEmoji.length <= 16 ? c.avatarEmoji : null;
-    const billede = typeof i.previewUrl === 'string' && i.previewUrl.startsWith(portal + '/') ? i.previewUrl : null;
+    const billede = typeof i.previewUrl === 'string' && fraPortalen(i.previewUrl, portal) ? i.previewUrl : null;
     ud.push({ id: i.id.toLowerCase(), status, mine: i.mine === true, skaber: emoji, titel: titelFigurer(i.title, navne), billede });
   }
   return ud;
@@ -124,7 +127,7 @@ export function lokalStatus(delte: Record<string, string>, lokal: string, portal
 // ---------- Del efter login ----------
 
 /** Fælles for enheden (ikke pr. profil): barnet er ikke logget ind endnu, når banen huskes. */
-const EFTER_LOGIN = 'aos:del-efter-login';
+const EFTER_LOGIN = `${PRAEFIKS}:del-efter-login`;
 /** Kommer barnet ikke tilbage fra login inden for et kvarter, glemmes banen (den ligger stadig på iPad'en). */
 const EFTER_LOGIN_MS = 15 * 60 * 1000;
 

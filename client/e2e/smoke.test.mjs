@@ -42,7 +42,8 @@ describe('værten', () => {
       const res = await page.request.get(BASE_URL + '/healthz');
       assert.equal(res.status(), 200);
       const csp = (await page.request.get(BASE_URL + '/')).headers()['content-security-policy'];
-      assert.match(csp, /script-src 'self' https:\/\/stjaerspillet\.dk;/);
+      assert.match(csp, /script-src 'self';/);
+      assert.doesNotMatch(csp, /https?:/, 'ingen fremmede domæner');
       assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
     } finally {
       await context.close();
@@ -51,25 +52,13 @@ describe('værten', () => {
 });
 
 describe('hjemmeskærmen', () => {
-  it('har et manifest med fuld skærm, liggende format og ikoner, der kan hentes', async () => {
+  it('spillet har intet eget manifest: portalens gælder hele domænet', async () => {
     const { context, page, errors } = await open(browser, 'ipad');
     try {
-      const href = await page.locator('link[rel="manifest"]').getAttribute('href');
-      assert.equal(href, '/manifest.webmanifest');
-      assert.equal(await page.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute('content'), 'yes');
-      const res = await page.request.get(BASE_URL + href);
-      assert.equal(res.status(), 200);
-      const m = await res.json();
-      assert.equal(m.display, 'fullscreen');
-      assert.equal(m.orientation, 'landscape');
-      assert.equal(m.start_url, '/');
-      const stoerrelser = m.icons.map((i) => i.sizes);
-      assert.ok(stoerrelser.includes('192x192') && stoerrelser.includes('512x512'));
-      for (const src of [...m.icons.map((i) => i.src), '/apple-touch-icon.png']) {
-        const r = await page.request.get(BASE_URL + src);
-        assert.equal(r.status(), 200, src);
-        assert.equal(r.headers()['content-type'], 'image/png', src);
-      }
+      await page.waitForSelector('body[data-ready="1"]', { timeout: 15000 });
+      assert.equal(await page.locator('link[rel="manifest"]').count(), 0);
+      assert.equal(await page.locator('meta[name^="apple-mobile-web-app"]').count(), 0);
+      assert.equal(await page.evaluate(() => navigator.serviceWorker?.getRegistrations().then((r) => r.length) ?? 0), 0, 'ingen service worker');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

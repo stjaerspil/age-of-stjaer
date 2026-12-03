@@ -19,7 +19,7 @@ import { bygningsDybde, figurDybde } from './dybde';
 import { fodpunkt } from '../ui/styring';
 
 const FIGUR_SKALA = 0.9;
-const MAPPE = '/midlertidig/';
+const MAPPE = `${import.meta.env.BASE_URL}midlertidig/`;
 
 /** Reserven til figurer, der endnu ikke har deres endelige tegning: en ridder til hvert hold. */
 const FIGURER = ['ridder', 'fjenderidder'];

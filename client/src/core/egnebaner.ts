@@ -2,7 +2,7 @@
  * Børnenes egne baner fra editoren, gemt på denne iPad (localStorage pr. profil, fase 9).
  * Fase 10 gemmer dem også i portalen. Banerne er Tiled-JSON som tekst, præcis som de spilles.
  *
- * - Hver bane har sin egen nøgle ("aos:<profil>:bane-<id>"), og en liste ("egne-baner") holder rækkefølgen.
+ * - Hver bane har sin egen nøgle ("stjaer:aos:<profil>:bane-<id>"), og en liste ("egne-baner") holder rækkefølgen.
  * - Et tryk på GEM laver altid en ny bane (en rettelse gemmes som en ny bane, Martins afgørelse 30/11),
  *   undtagen når banen er præcis som den sidst gemte: så sker der ingenting.
  * - Kladden er den bane, editoren arbejder på lige nu. Den gemmes hele tiden, så intet går tabt.

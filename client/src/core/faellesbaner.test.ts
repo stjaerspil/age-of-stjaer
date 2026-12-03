@@ -79,6 +79,9 @@ describe('fælles baner i portalen', () => {
       { id: ID.replace('0193', '0194'), status: 'venter', mine: true, skaber: null, titel: ['enhjoerning', 'ridder', 'trex'], billede: null },
     ]);
     expect(laesPortalListe({ items: [] }, PORTAL, FIGURER)).toEqual([]);
+    // Portalen ligger på samme domæne: en sti fra roden er også portalens egen, men ikke //andet.dk/x.
+    expect(laesPortalListe([indhold({ previewUrl: `/api/v1/indhold/${ID}/billede` })], PORTAL, FIGURER)[0].billede).toBe(`/api/v1/indhold/${ID}/billede`);
+    expect(laesPortalListe([indhold({ previewUrl: '//ond.dk/x.png' })], PORTAL, FIGURER)[0].billede).toBeNull();
     expect(laesPortalListe([indhold({ status: 'rejected' }), indhold({ status: 'hidden' })], PORTAL, FIGURER).map((b) => b.status)).toEqual(['afvist', 'afvist']);
   });
 
@@ -107,7 +110,7 @@ describe('fælles baner i portalen', () => {
     expect(tagDelEfterLogin(s, 2000)).toBeNull();
     saetDelEfterLogin(s, '{"a":1}', 1000);
     expect(tagDelEfterLogin(s, 1000 + 2 * 60 * 60 * 1000)).toBeNull();
-    s.setItem('aos:del-efter-login', 'ødelagt');
+    s.setItem('stjaer:aos:del-efter-login', 'ødelagt');
     expect(tagDelEfterLogin(s, 1)).toBeNull();
   });
 });

@@ -42,9 +42,9 @@ describe('egne baner på iPad’en', () => {
 
   it('springer forkerte poster over', () => {
     const s = memoryStore();
-    s.setItem('aos:gaest:egne-baner', JSON.stringify([{ id: '../x', tid: 1 }, { id: 'ok1', tid: 2 }, 'skrald']));
+    s.setItem('stjaer:aos:gaest:egne-baner', JSON.stringify([{ id: '../x', tid: 1 }, { id: 'ok1', tid: 2 }, 'skrald']));
     expect(hentEgneBaner(s, null)).toEqual([{ id: 'ok1', tid: 2 }]);
-    s.setItem('aos:gaest:egne-baner', 'ikke json');
+    s.setItem('stjaer:aos:gaest:egne-baner', 'ikke json');
     expect(hentEgneBaner(s, null)).toEqual([]);
   });
 
