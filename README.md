@@ -47,7 +47,8 @@ Som i produktion:
 ```bash
 docker build -t age-of-stjaer .
 docker run --rm -p 8080:8080 age-of-stjaer      # http://localhost:8080 og /healthz
-cd client && npm run e2e                         # browsertests mod http://127.0.0.1:8080 (BASE_URL)
+cd client && npm run e2e                         # hele browsertesten mod http://127.0.0.1:8080 (BASE_URL), CI: hver nat
+cd client && npm run e2e:roeg                    # røgtesten (e2e/roeg/, få minutter), CI: hver PR
 ```
 
 ## Drift
