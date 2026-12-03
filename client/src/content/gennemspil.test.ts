@@ -45,7 +45,7 @@ describe('En hel bane spillet igennem uden browser', () => {
     expect(spil(bane, 'normal', null, 60).v.resultat).toBe('tabt');
   });
 
-  // Balance (fase 8): den guidede første bane giver ro, så et barn kan nå at lære at bygge, før fjenden kommer.
+  // Balance (fase 8): den første bane giver ro, så et barn kan nå at lære at bygge, før fjenden kommer.
   it.each(['let', 'normal', 'svaer'] as const)('første bane på %s: fjenden angriber ikke de første 6 minutter', (s) => {
     const aaben = aabnBane(INDBYGGEDE_BANER['skoven-1-vaelt-borgen'], katalog, { svaerhed: s, froe: 3 });
     const v = aaben.verden!;

@@ -539,7 +539,7 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
   game.events.once('aos-ready', () => {
     const sc = scene();
     void hentGrafik(sc).then(() => {
-      // Først: på iPad bliver scenen højere, når topbjælken lægger sig oven på kortet, og menuen og guiden måler
+      // Først: på iPad bliver scenen højere, når topbjælken lægger sig oven på kortet, og menuen måler
       // scenen, når de laves.
       iSpil(navn, verden.bane.landskab);
       spil = new Spil(sc, verden, stage, {
@@ -548,8 +548,6 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
         igen: egne.igen ?? (() => startBane(navn, verden.t.svaerhed)),
         slut: (r) => slut(navn, verden.t.svaerhed, r),
         lavet: (figur) => tilAlbum(lager, spiller(), figur, katalog),
-        // Den første bane er guidet, til den er vundet første gang.
-        guide: navn === medFjender[0]?.navn && !(hentFremskridt(lager, spiller()).stjerner[navn] > 0),
       });
     });
   });
@@ -647,7 +645,7 @@ function spilStatus() {
     tid: v.tid,
     resultat: spil.resultat ?? v.resultat,
     pause: spil.pause,
-    guide: spil.guide?.skridtNu ?? null,
+    byg: spil.bygNu(),
     fart: spil.fart,
     ressourcer: { ...v.ressourcer(0) },
     valgt: [...spil.styring.valgt],

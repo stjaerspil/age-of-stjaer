@@ -420,3 +420,62 @@ describe('Mure i en lang række', () => {
     expect(['saml', 'aflever']).toContain(a.ordre.t);
   });
 });
+
+describe('Arbejderne går selv i gang (som i Borgvogterne)', () => {
+  const rows = ['', '', '', '', '', '', '', '........TT', '........TT', '', '..GG', '..GG'];
+  const samler = (v: Verden, f: Figur): string | null => (f.ordre.t === 'saml' ? v.kort.hent(f.ordre.kol, f.ordre.raek) : null);
+
+  it('de tre arbejdere fra start går efter træ, guld og træ, og begge dele kommer hjem', () => {
+    const v = sandkasse(rows, undefined, { arbejdere: 3 });
+    const foer = { ...v.ressourcer(0) };
+    expect(v.figurer.map((f) => samler(v, f))).toEqual(['skov', 'guld', 'skov']);
+    v.koer(60);
+    expect(v.ressourcer(0).trae).toBeGreaterThan(foer.trae);
+    expect(v.ressourcer(0).guld).toBeGreaterThan(foer.guld);
+  });
+
+  it('en ny arbejder fra borgen tager det, færrest henter', () => {
+    const v = sandkasse(rows, undefined, { arbejdere: 3, trae: 500, guld: 500 });
+    expect(v.traen(bygning(v, 'borg').id, 'arbejder')).toBe('ok');
+    v.koer(30);
+    const arbejdere = v.figurer.filter((f) => f.navn === 'arbejder');
+    expect(arbejdere).toHaveLength(4);
+    expect(arbejdere[3].ordre.t === 'saml' || arbejdere[3].ordre.t === 'aflever').toBe(true);
+    expect(arbejdere[3].ur.samler, 'to hentede træ og en guld: den nye tager guld').toBe(1);
+  });
+
+  it('uden den ene slags tages den anden, og uden noget af det bliver arbejderen stående', () => {
+    const kunTrae = sandkasse(['', '', '', '', '', '', '', '........TT'], undefined, { arbejdere: 3 });
+    expect(kunTrae.figurer.map((f) => samler(kunTrae, f))).toEqual(['skov', 'skov', 'skov']);
+    const intet = sandkasse([], undefined, { arbejdere: 3 });
+    expect(intet.figurer.every((f) => f.ordre.t === 'hvil')).toBe(true);
+  });
+
+  it('efter et byggeri finder en ledig arbejder selv træ eller guld', () => {
+    const v = sandkasse(rows, undefined, { trae: 500, guld: 500 });
+    const a = skabt(v, 'arbejder', 0, 6, 3);
+    expect(a.ordre.t, 'en arbejder sat direkte på kortet står stille').toBe('hvil');
+    expect(typeof v.byg(0, 'hus', 8, 3, [a.id])).toBe('object');
+    v.koer(60);
+    expect(bygning(v, 'hus').faerdig).toBe(true);
+    expect(a.ordre.t === 'saml' || a.ordre.t === 'aflever').toBe(true);
+  });
+
+  it('fjendens figurer går ikke selv i gang, og spillerens soldater gør heller ikke', () => {
+    const v = sandkasse(rows, undefined, { arbejdere: 0 });
+    const fjende = skabt(v, 'arbejder', 1, 6, 6);
+    const ridder = skabt(v, 'ridder', 0, 6, 5);
+    expect(v.selvSaml(fjende)).toBe(false);
+    expect(v.selvSaml(ridder)).toBe(false);
+    expect(fjende.ordre.t).toBe('hvil');
+  });
+
+  it('gemt og indlæst spiller arbejderne videre på samme måde', () => {
+    const a = sandkasse(rows, undefined, { arbejdere: 3 });
+    a.koer(20);
+    const b = Verden.indlaes(a.gem(), katalog)!;
+    a.koer(40);
+    b.koer(40);
+    expect(b.ressourcer(0)).toEqual(a.ressourcer(0));
+  });
+});

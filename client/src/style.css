@@ -824,34 +824,6 @@ img.fig {
   }
 }
 
-/* ---------- Den pegende hånd i den guidede første bane ---------- */
-.guide-haand {
-  position: absolute;
-  z-index: 6;
-  width: 96px;
-  height: 96px;
-  margin: -78px 0 0 -54px; /* fingerspidsen på målet */
-  pointer-events: none;
-  animation: peg 0.9s ease-in-out infinite;
-}
-.guide-haand img {
-  width: 96px;
-  height: 96px;
-  filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.25));
-}
-.guide-haand[hidden] {
-  display: none;
-}
-@keyframes peg {
-  0%,
-  100% {
-    transform: translateY(-12px);
-  }
-  50% {
-    transform: translateY(0);
-  }
-}
-
 /* ---------- Samlealbummet (fase 8) ---------- */
 .album {
   position: absolute;

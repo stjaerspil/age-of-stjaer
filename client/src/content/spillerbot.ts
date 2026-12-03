@@ -7,7 +7,7 @@ import { fjendtlige, SPILLER } from '../core/indhold';
 import type { Bygning, Verden } from '../core/verden';
 
 export interface BotValg {
-  /** Så mange soldater, før de går til angreb (kun vælt borgen). */
+  /** Så mange soldater, før de går til angreb (kun vælt borgen). 16 fra start: med 12 afgjorde tilfældet, om første bane blev vundet. */
   haer?: number;
   arbejdere?: number;
   taarne?: number;
@@ -79,7 +79,7 @@ export class Spillerbot {
         .filter((b) => fjendtlige(SPILLER, b.hold) && v.egenskaber(b).hjerte)
         .sort((a, b) => v.afstand({ x: cx, y: cy }, a) - v.afstand({ x: cx, y: cy }, b))[0];
       const klar = soldater.filter((f) => f.ordre.t === 'hvil');
-      if (maal && (soldater.some((f) => f.ordre.t === 'angrib' && f.ur.ude) || soldater.length >= (this.valg.haer ?? 12))) {
+      if (maal && (soldater.some((f) => f.ordre.t === 'angrib' && f.ur.ude) || soldater.length >= (this.valg.haer ?? 16))) {
         for (const f of klar) f.ur.ude = 1;
         v.angrib(
           klar.map((f) => f.id),
