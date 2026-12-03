@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "node --test --test-concurrency=1 e2e/*.test.mjs",
+    "e2e:roeg": "node --test --test-concurrency=1 e2e/roeg/*.test.mjs",
     "lav-baner": "node --import ./scripts/ts-krog.mjs scripts/lav-baner.ts"
   },
   "dependencies": {

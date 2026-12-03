@@ -4,11 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Start CI i hånden (fx hvis GitHub ikke startede kørslen ved et push).
+  # Hele browsertesten kører hver nat på main kl. 04 dansk vintertid (03 UTC). Om sommeren (CEST) bliver det kl. 05.
+  # GitHub kan starte en planlagt kørsel lidt forsinket.
+  schedule:
+    - cron: '0 3 * * *'
+  # Start CI i hånden: kører hele browsertesten (Actions > CI > Run workflow).
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -18,8 +23,24 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      browser: ${{ steps.aendringer.outputs.browser }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Skal browseren med? (PR'er med kun docs, design, vært eller tests springer browsertesten over)
+        id: aendringer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "browser=ja" >> "$GITHUB_OUTPUT"; exit 0; fi
+          filer=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+          echo "$filer"
+          if [ "$(echo "$filer" | wc -l)" -ge 100 ] || echo "$filer" | grep -qvE '^(docs/|design/|src/|tests/|tools/)|\.md$'; then
+            echo "browser=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "browser=nej" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -77,12 +98,18 @@ jobs:
         if: always()
         run: docker logs aos || true
 
+  # Browsertesten. Ved PR'er og push til main kun røgtesten (e2e/roeg/, ca. 5 min), som skal være grøn før merge.
+  # Om natten og ved start i hånden hele browsertesten (e2e/*.test.mjs, 90-150 min).
+  # Checket hedder stadig "e2e", så det påkrævede check også passer på ældre PR'er.
   # Browsertesten kører på GitHubs maskiner. Egen runner (stjaerspil/ci-runner) blev prøvet 2/12-2026 og var langsommere
   # her (over 83 min mod 55-75), fordi begge tegner grafikken i software. Martin valgte GitHub 2/12.
   e2e:
     needs: test
+    if: needs.test.outputs.browser == 'ja'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 150 || 30 }}
+    env:
+      HELE: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -118,11 +145,11 @@ jobs:
         working-directory: client
         run: npx playwright install --with-deps chromium
 
-      - name: Browsertest med touch i iPad- og telefonstørrelse
+      - name: Røgtest (PR og push) eller hele browsertesten (om natten og i hånden)
         working-directory: client
         # Én testfil ad gangen. Med tre ad gangen tegner tre Chromium spillets store kort i software samtidig, og siderne
         # når ikke at indlæse på 30 s (prøvet 2/12-2026 på egen runner og i skyen).
-        run: npm run e2e
+        run: if [ "$HELE" = "true" ]; then npm run e2e; else npm run e2e:roeg; fi
         env:
           BASE_URL: http://127.0.0.1:8080
           SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
