@@ -61,7 +61,7 @@ Derudover en **sandkasse** uden fjender, hvor man bare bygger.
 
 - Menuer er billeder. Priser er tal med et ikon for træ eller guld.
 - En kort dansk stemme siger, hvad en ting er, når man trykker på den første gang.
-- Første bane er en guidet bane, hvor en pegende hånd viser, hvor man skal trykke.
+- Ingen guide. Arbejderne ved borgen går selv i gang med træ og guld, og et tryk på en arbejder viser alt det, den kan bygge (afsnit 13, 3. december). Første bane har ro før det første angreb.
 - Sværhedsgraderne LET, NORMAL og SVÆR vises som én, to og tre stjerner eller ansigter.
 - Ingen blod. Fjender forsvinder med et puf.
 
@@ -214,7 +214,7 @@ Hver fase er en eller flere PR'er og ender med noget, der kan prøves på det ri
 | 4 | **Touch-menu.** Tekstfri menu, byggeri med fingeren, mure der trækkes, valg af flere | En bane kan spilles fra start til slut kun med fingre, med midlertidig grafik |
 | 5 | **Grafikstil.** Én bygning, én figur og ét landskab (skoven) i endelig stil | Martin har godkendt stilen. Først derefter tegnes resten |
 | 6 | **Indhold.** Bygninger, dyr, dinosaurer og fjender i små bidder, en PR pr. håndfuld | Alt fra version 1 er med, plus de nye ting børnene har valgt først |
-| 7 | **Baner.** Indbyggede baner, sværhedsgrader, stjerner, guidet første bane, sandkasse, gem spil | Mindst 6 baner på tværs af landskaberne, og FORTSÆT virker |
+| 7 | **Baner.** Indbyggede baner, sværhedsgrader, stjerner, rolig første bane, sandkasse, gem spil | Mindst 6 baner på tværs af landskaberne, og FORTSÆT virker |
 | 8 | **Finpudsning.** Lyd, dansk tale, balance, album, hjemmeskærm | Et barn kan spille første bane uden hjælp fra en voksen |
 | 9 | **Baneeditor.** Mal landskab, placér borg og fjende, prøv banen, gem lokalt i Tiled-format | Et barn kan tegne en bane og spille den på samme iPad |
 | 10 | **Fælles baner.** Gem og hent baner i portalen, login via portalen, baneliste med små billeder. Testes live | Et barn logger ind, gemmer en bane, Martin godkender, og banen kan spilles af alle |
@@ -272,3 +272,9 @@ Går forud for teksten ovenfor, hvor de to er uenige.
 - PR'er merges uden at vente på Martin. Han godkender planen, grafikstilen og iPad-prøverne.
 - Planen ligger i `docs/plan.md`.
 - Designudkastet er godkendt ("helt perfekt"). Tavlerne ligger på https://claude.ai/artifact/F31n5Jcb2nNasGQ9FEMBrt og tegnekoden i `design/`.
+
+### 3. december 2026 (efter test med børn)
+
+- Hånd-guiden på første bane er fjernet. Børnene kunne ikke finde ud af den.
+- Arbejderne går selv i gang som i Borgvogterne: de tre fra start henter træ, guld og træ, en ny arbejder tager det, færrest henter, og efter et byggeri går arbejderen tilbage til sit arbejde.
+- Et tryk på en arbejder åbner byggemenuen. Byg-knappen i hjørnet er der stadig som genvej.

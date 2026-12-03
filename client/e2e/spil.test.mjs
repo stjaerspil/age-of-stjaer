@@ -23,6 +23,14 @@ async function trykFigur(page, f, id) {
   await f.tryk(p.x, p.y);
   await vent(page);
 }
+/** Arbejderne går selv i gang. Lad dem nå ud til træ og guld, og giv den, der står længst fra de andre (til at ramme). */
+async function enArbejder(page) {
+  await page.evaluate(() => window.aos.spol(8));
+  await vent(page, 300);
+  const alle = (await spil(page)).figurer.filter((x) => x.navn === 'arbejder' && x.hold === 0);
+  const alene = (a) => Math.min(...alle.filter((x) => x !== a).map((x) => Math.hypot(x.x - a.x, x.y - a.y)));
+  return alle.sort((a, b) => alene(b) - alene(a))[0];
+}
 async function trykTern(page, f, kol, raek) {
   const p = await page.evaluate(([k, r]) => window.aos.tern(k, r), [kol, raek]);
   await f.tryk(p.x, p.y);
@@ -122,58 +130,64 @@ describe('startskærmen', () => {
   });
 });
 
-describe('den guidede første bane', () => {
-  it('et barn, der kun trykker, hvor hånden peger, bygger hus og kaserne og sender en ridder mod fjenden', async () => {
-    const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
+describe('starten uden guide (som i Borgvogterne)', () => {
+  it('arbejderne går selv efter træ og guld, og ingen hånd peger', async () => {
+    const { context, page, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
-      const skridt = async () => (await spil(page)).guide;
-      assert.equal(await skridt(), 'trae');
-      assert.ok(await page.locator('.guide-haand').isVisible(), 'hånden peger på en arbejder');
-      await screenshot(page, 'guide-arbejder-ipad');
-      const set = [];
-      for (let i = 0; i < 60 && (await skridt()); i++) {
-        const navn = await skridt();
-        if (!set.includes(navn)) set.push(navn);
-        const haand = page.locator('.guide-haand');
-        if (!(await haand.isVisible())) {
-          // ingen hånd: der mangler træ, eller en ridder trænes. Lad tiden gå.
-          await page.evaluate(() => {
-            window.aos.giv(60, 30);
-            window.aos.spol(5);
-          });
-          continue;
-        }
-        if (navn === 'kaserne' && !set.includes('kaserne-skaermbillede')) {
-          set.push('kaserne-skaermbillede');
-          await screenshot(page, 'guide-kaserne-ipad');
-        }
-        // fingerspidsen: hånden er 96 x 96 med spidsen 54 inde og 78 nede (minus hoppet)
-        const b = await haand.boundingBox();
-        await f.tryk(b.x + 54, b.y + 84);
-        await vent(page, 300);
-        if ((await skridt()) === navn) {
-          // der mangler træ, eller noget skal bygges færdigt: lad tiden gå, og giv lidt, så testen ikke tager for lang tid
-          await page.evaluate(() => {
-            window.aos.giv(100, 50);
-            window.aos.spol(8);
-          });
-        }
-      }
-      assert.equal(await skridt(), null, `guiden blev færdig: ${set.join(', ')}`);
-      for (const s of ['trae', 'hus', 'kaserne', 'ridder', 'angrib']) assert.ok(set.includes(s), `skridtet ${s}`);
-      assert.ok((await spil(page)).figurer.some((x) => x.navn === 'ridder' && x.hold === 0 && x.ordre === 'angrib'));
-      await screenshot(page, 'guide-angrib-ipad');
+      const s = await spil(page);
+      assert.equal(await page.locator('.guide-haand').count(), 0, 'ingen hånd');
+      const arbejdere = s.figurer.filter((x) => x.navn === 'arbejder');
+      assert.equal(arbejdere.length, 3);
+      assert.ok(arbejdere.every((x) => x.ordre === 'saml'), `alle er på vej efter træ eller guld: ${arbejdere.map((x) => x.ordre)}`);
+      await page.evaluate(() => window.aos.spol(12));
+      await vent(page, 400);
+      await screenshot(page, 'start-arbejdere-ipad');
+      await page.evaluate(() => window.aos.spol(50));
+      const efter = await spil(page);
+      assert.ok(efter.ressourcer.trae > s.ressourcer.trae, 'træet kom hjem af sig selv');
+      assert.ok(efter.ressourcer.guld > s.ressourcer.guld, 'guldet kom hjem af sig selv');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
     }
   });
 
-  it('den anden bane har ingen hånd', async () => {
-    const { context, page } = await bane('ipad', 'skoven-2-hold-stand');
+  it('tryk på en arbejder åbner byggemenuen, og tryk på borgen lukker den igen', async () => {
+    const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
-      assert.equal((await spil(page)).guide, null);
-      assert.equal(await page.locator('.guide-haand').count(), 0);
+      const a = await enArbejder(page);
+      const s = await spil(page);
+      assert.equal(s.byg.aaben, false);
+      await trykFigur(page, f, a.id);
+      const valgt = await spil(page);
+      assert.deepEqual(valgt.valgt, [a.id]);
+      assert.equal(valgt.byg.aaben, true, 'byggemenuen er åben');
+      const knapper = await page.locator('[data-knap^="byg-"]:visible').all();
+      assert.ok(knapper.length >= 6, `bygningerne vises: ${knapper.length}`);
+      for (const k of knapper) {
+        const b = await k.boundingBox();
+        assert.ok(b.width >= 64 && b.height >= 64, 'store knapper');
+      }
+      await screenshot(page, 'arbejder-byggemenu-ipad');
+      // Arbejderen bygger det hus, barnet vælger.
+      await page.evaluate(() => window.aos.giv(200, 200));
+      await trykKnap(page, f, 'byg-hus');
+      const borg = s.bygninger.find((b) => b.navn === 'borg');
+      await trykTern(page, f, borg.kol + 5, borg.raek + 1);
+      await trykKnap(page, f, 'hammer');
+      const bygger = await spil(page);
+      assert.equal(bygger.bygninger.filter((b) => b.navn === 'hus').length, 1, 'huset er lagt');
+      assert.equal(bygger.figurer.find((x) => x.id === a.id).ordre, 'byg', 'den valgte arbejder bygger');
+      await page.evaluate(() => window.aos.spol(40));
+      const efter = await spil(page);
+      assert.ok(efter.bygninger.find((b) => b.navn === 'hus').faerdig, 'huset er færdigt');
+      assert.ok(['saml', 'aflever'].includes(efter.figurer.find((x) => x.id === a.id).ordre), 'arbejderen går tilbage til sit arbejde');
+      // En bygning lukker byggemenuen og viser, hvad bygningen laver.
+      await trykTern(page, f, borg.kol + 1, borg.raek + 1);
+      const tilSidst = await spil(page);
+      assert.equal(tilSidst.byg.aaben, false);
+      assert.equal(tilSidst.valgtBygning, borg.id);
+      assert.deepEqual(errors, []);
     } finally {
       await context.close();
     }
@@ -230,11 +244,11 @@ describe('spillet med fingre på iPad', () => {
   it('tryk på en arbejder vælger den, og tryk på guld sender den efter guld', async () => {
     const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
+      const a = await enArbejder(page);
       const s = await spil(page);
-      const a = s.figurer.find((x) => x.navn === 'arbejder');
       await trykFigur(page, f, a.id);
       assert.deepEqual((await spil(page)).valgt, [a.id]);
-      assert.equal(await page.locator('[data-knap="valgt"]:visible').count(), 1, 'det valgte vises nederst');
+      assert.ok(await page.locator('[data-knap="byg-hus"]').isVisible(), 'byggemenuen vises nederst');
       await screenshot(page, 'spil-arbejder-valgt-ipad');
       // Det nærmeste guld ved borgen.
       const fundet = await page.evaluate(() => {
@@ -288,6 +302,8 @@ describe('spillet med fingre på iPad', () => {
       assert.equal((await spil(page)).grupper[0].length, s.figurer.length);
       await trykFigur(page, f, s.figurer[0].id);
       assert.equal((await spil(page)).valgt.length, 1);
+      // En arbejder åbner byggemenuen. Luk den, så grupperne kan ses igen.
+      await trykKnap(page, f, 'byg-tilbage');
       await trykKnap(page, f, 'gruppe-1');
       assert.equal((await spil(page)).valgt.length, s.figurer.length, 'gruppen vælges igen');
       await screenshot(page, 'spil-gruppe-ipad');
@@ -436,11 +452,13 @@ describe('spillet på PC med mus og på telefon', () => {
     try {
       await page.waitForSelector('body[data-spil]', { timeout: 15000 });
       await vent(page, 400);
-      const a = (await spil(page)).figurer[0];
+      const a = await enArbejder(page);
       const p = await page.evaluate((i) => window.aos.figur(i), a.id);
       await page.mouse.click(p.x, p.y);
       assert.deepEqual((await spil(page)).valgt, [a.id]);
-      const t = await page.evaluate(() => window.aos.tern(30, 30));
+      // Et tern med græs ved borgen (byggemenuen er åben forneden, så der trykkes oppe på kortet).
+      const borg = (await spil(page)).bygninger.find((x) => x.navn === 'borg');
+      const t = await page.evaluate(([k, r]) => window.aos.tern(k, r), [borg.kol + 4, borg.raek + 1]);
       await page.mouse.click(t.x, t.y);
       assert.equal((await spil(page)).figurer.find((x) => x.id === a.id).ordre, 'gaa');
       await screenshot(page, 'spil-pc');

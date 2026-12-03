@@ -40,6 +40,8 @@ const OPGIV_TID = 3;
 const OPGIVET = 'opgivet:';
 /** En fjende, figuren selv har fået øje på, må højst koste så mange tern i stisøgningen. Så er den for langt væk. */
 const MAKS_SOEG_SELV = 1500;
+/** Så langt væk (tern) leder en arbejder selv efter træ eller guld. */
+const SELV_SAML = 25;
 /** Så langt væk (tern) leder en arbejder efter det næste fundament, når den er færdig med et. */
 const NAESTE_FUNDAMENT = 8;
 
@@ -209,7 +211,13 @@ export class Verden {
     // Spilleren starter med et par arbejdere ved sin borg.
     const borg = this.hjerter(SPILLER)[0];
     const arbejder = borg && this.egenskaber(borg).laver.find((navn) => this.katalog.egenskaber(navn).samler);
-    if (borg && arbejder) for (let i = 0; i < klem(tal.arbejdere, 0, MAKS_ARBEJDERE, 3); i++) this.skabVed(arbejder, SPILLER, borg);
+    if (borg && arbejder) {
+      for (let i = 0; i < klem(tal.arbejdere, 0, MAKS_ARBEJDERE, 3); i++) {
+        // De går selv i gang (som i Borgvogterne): skiftevis træ og guld, så et barn ser, hvad arbejdere gør.
+        const f = this.skabVed(arbejder, SPILLER, borg);
+        if (f) this.selvSaml(f, i % 2 === 0 ? 'trae' : 'guld');
+      }
+    }
     this.banetype.start(this);
   }
 
@@ -589,6 +597,34 @@ export class Verden {
     for (const f of this.figurerMed(ids)) if (this.egenskaber(f).samler) this.saetOrdre(f, { t: 'saml', kol, raek, tid: 0 });
   }
 
+  /**
+   * Spillerens arbejdere går selv i gang: til det nærmeste træ eller guld. Uden `slags` tages det, færrest
+   * arbejdere henter i forvejen (træ ved lige mange), så der kommer nogenlunde lige meget af hver.
+   * Findes den slags ikke i nærheden, tages den anden. Findes ingen af dem, bliver arbejderen stående.
+   */
+  selvSaml(f: Figur, slags?: Ressource): boolean {
+    if (f.hold !== SPILLER || !this.egenskaber(f).samler) return false;
+    let foerst = slags;
+    if (!foerst) {
+      let trae = 0;
+      let guld = 0;
+      for (const a of this.t.figurer) {
+        if (a === f || a.hold !== f.hold || !this.egenskaber(a).samler) continue;
+        const o = a.ordre.t === 'byg' ? a.ordre.derefter : a.ordre;
+        if (o?.t !== 'saml' && o?.t !== 'aflever') continue;
+        if ((a.last?.ressource ?? (a.ur.samler === 1 ? 'guld' : 'trae')) === 'guld') guld++;
+        else trae++;
+      }
+      foerst = trae <= guld ? 'trae' : 'guld';
+    }
+    const maal = this.findRessource(foerst, f.x, f.y, SELV_SAML) ?? this.findRessource(foerst === 'trae' ? 'guld' : 'trae', f.x, f.y, SELV_SAML);
+    if (!maal) return false;
+    this.saetOrdre(f, { t: 'saml', kol: maal[0], raek: maal[1], tid: 0 });
+    // Så de næste arbejdere kan se, hvad denne er på vej efter, før den når frem.
+    f.ur.samler = TERRAEN_REGLER[this.kort.hent(maal[0], maal[1])].ressource === 'guld' ? 1 : 0;
+    return true;
+  }
+
   /** Hjælp med at bygge en bygning. Bagefter går arbejderen tilbage til det, den lavede. */
   hjaelpByg(ids: Iterable<number>, bygningId: number): void {
     const b = this.indeks.get(bygningId);
@@ -705,7 +741,13 @@ export class Verden {
     const forrest = b.koe[0];
     if (forrest) {
       forrest.tid -= dt;
-      if (forrest.tid <= 0 && this.skabVed(forrest.figur, b.hold, b)) b.koe.shift();
+      if (forrest.tid <= 0) {
+        const ny = this.skabVed(forrest.figur, b.hold, b);
+        if (ny) {
+          b.koe.shift();
+          this.selvSaml(ny);
+        }
+      }
     }
     if (e.angreb) {
       b.pause -= dt;
@@ -1155,6 +1197,8 @@ export class Verden {
       // Færdig: er der flere fundamenter tæt ved (fx en lang mur), bygges de også.
       const naeste = by ? this.naesteFundament(f) : undefined;
       this.saetOrdre(f, naeste ? { t: 'byg', maal: naeste.id, derefter: o.derefter } : (o.derefter ?? { t: 'hvil' }));
+      // Havde arbejderen ikke noget at gå tilbage til, finder den selv træ eller guld.
+      if (f.ordre.t === 'hvil') this.selvSaml(f);
       return;
     }
     if (f.sti.length === 0 && this.afstand(f, b) <= VED) {

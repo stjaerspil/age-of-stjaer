@@ -30,7 +30,7 @@ const vaeltBorgen: Banetype = {
   start(v) {
     saetFjendeStyrke(v);
     const p = VAELT_PLAN[v.t.svaerhed];
-    // "ro" i banen: så mange sekunders ro før det første angreb (den guidede første bane, så et barn kan nå at lære).
+    // "ro" i banen: så mange sekunders ro før det første angreb (den første bane, så et barn kan nå at lære).
     const ro = Math.max(0, Math.min(1800, v.bane.tal.ro ?? 0));
     const t: Tilstand = { lavUr: p.lav / 2, boelgeUr: Math.max(p.foerste, ro), lavet: 0, boelger: 0, tankeUr: 2 };
     v.t.banetype = { ...t };
