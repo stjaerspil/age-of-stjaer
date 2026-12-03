@@ -1,5 +1,7 @@
 # Age Of Stjær: regler for arbejdet
 
+- Spillet ligger på `https://stjaerspillet.dk/spil/aos/`. Følg de fælles regler i stjaerspil/mini-games `docs/spil-regler.md`
+  (relative stier, portalen fra roden, lagernøgler `stjaer:aos:...`, intet manifest). De går forud for `docs/portal-api.md`.
 - Læs [docs/plan.md](docs/plan.md) (afsnit 13 går forud for resten) og [docs/portal-api.md](docs/portal-api.md).
 - Svar og skriv på dansk. Kode, tests og kommentarer på dansk, som i resten af repoet.
 - Små PR'er. Hver PR: acceptkrav først, tests, browsertest med skærmbilleder, licenstjek, review, merge, tjek live.

@@ -1,5 +1,5 @@
 /**
- * Baggrundsmusikken: om den spiller, gemmes pr. profil ("aos:<profil>:musik"). Standard er tændt.
+ * Baggrundsmusikken: om den spiller, gemmes pr. profil ("stjaer:aos:<profil>:musik"). Standard er tændt.
  * Musikken følger også højttaleren i topbjælken: er al lyd slukket, er musikken det også.
  * Ingen Phaser og intet DOM her.
  */

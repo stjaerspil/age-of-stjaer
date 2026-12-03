@@ -202,9 +202,9 @@ describe('en hel bane kun med fingre', () => {
       await page.waitForSelector('.bagtaeppe[data-resultat="vundet"]');
       await screenshot(page, 'hel-bane-vundet-ipad');
       // sejren giver stjerner (normal: to), og der er intet gemt spil (banen er slut)
-      const frem = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:fremskridt')));
+      const frem = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:fremskridt')));
       assert.equal(frem.stjerner['skoven-1-vaelt-borgen'], 2);
-      assert.equal(await page.evaluate(() => localStorage.getItem('aos:gaest:gemt-spil')), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem('stjaer:aos:gaest:gemt-spil')), null);
       assert.equal(await page.locator('.bagtaeppe .stjerner img[src*="ico-stjerne.svg"]').count(), 2, 'to fyldte stjerner');
       assert.deepEqual(errors, []);
     } finally {

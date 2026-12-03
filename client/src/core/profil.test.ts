@@ -4,14 +4,14 @@ import { GUEST, load, memoryStore, save, storageKey, type KeyValueStore } from '
 describe('storageKey', () => {
   it('bruger profilens id', () => {
     expect(storageKey('0193F0D2-7C1E-7A55-9D0A-3F0E8B6C2A11', 'fremskridt')).toBe(
-      'aos:0193f0d2-7c1e-7a55-9d0a-3f0e8b6c2a11:fremskridt',
+      'stjaer:aos:0193f0d2-7c1e-7a55-9d0a-3f0e8b6c2a11:fremskridt',
     );
   });
 
   it('bruger gæst uden login eller med mærkeligt id', () => {
-    expect(storageKey(null, 'album')).toBe(`aos:${GUEST}:album`);
-    expect(storageKey(undefined, 'album')).toBe(`aos:${GUEST}:album`);
-    expect(storageKey('a:b', 'album')).toBe(`aos:${GUEST}:album`);
+    expect(storageKey(null, 'album')).toBe(`stjaer:aos:${GUEST}:album`);
+    expect(storageKey(undefined, 'album')).toBe(`stjaer:aos:${GUEST}:album`);
+    expect(storageKey('a:b', 'album')).toBe(`stjaer:aos:${GUEST}:album`);
   });
 
   it('afviser ugyldige navne', () => {

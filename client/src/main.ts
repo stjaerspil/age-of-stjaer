@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
-import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, PORTAL, PortalFejl, startTopBar, type Mig } from './portal';
+import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, portalAdresse, PortalFejl, startTopBar, type Mig } from './portal';
 import { KortScene, type KortStatus } from './render/KortScene';
 import { katalog } from './content';
 import { INDBYGGEDE_BANER } from './content/baner';
@@ -309,7 +309,7 @@ const figurNavne = [...katalog.figurer.keys()];
 async function opdaterPortal(): Promise<void> {
   if (!window.Stjaer) return;
   try {
-    const ny = laesPortalListe(await hentPortalBaner(BANE_TYPE), PORTAL, figurNavne);
+    const ny = laesPortalListe(await hentPortalBaner(BANE_TYPE), portalAdresse(), figurNavne);
     const aendret = !portalHentet || JSON.stringify(ny) !== JSON.stringify(portalBaner);
     portalBaner = ny;
     portalHentet = true;
@@ -386,7 +386,7 @@ async function send(tiled: string, lokal: string, maaLogeInd: boolean): Promise<
   sender.add(lokal);
   try {
     const svar = await gemPortalBane(BANE_TYPE, portalTitel(l.bane.titel), pakBane(tiled), await portalBillede(l.bane));
-    const ny = laesPortalListe([svar], PORTAL, figurNavne)[0];
+    const ny = laesPortalListe([svar], portalAdresse(), figurNavne)[0];
     if (!ny) throw new PortalFejl(0);
     gemDelt(lager, spiller(), lokal, ny.id);
     portalBaner = [ny, ...portalBaner.filter((p) => p.id !== ny.id)];

@@ -11,7 +11,7 @@ const adresser = import.meta.glob<string>(['../content/figurer/*/grafik/staa.svg
   eager: true,
 });
 
-/** Mappen, spillet ligger i: "./" i det byggede spil, så adresserne virker både i roden og under en sti. */
+/** Mappen, spillet ligger i: "./" i det byggede spil, så adresserne virker under /spil/aos/. */
 export const ROD = import.meta.env.BASE_URL;
 
 const RESERVE = `${ROD}midlertidig/`;

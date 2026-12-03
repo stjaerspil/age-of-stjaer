@@ -1,46 +1,73 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASE_URL, launch, open, screenshot } from './helpers.mjs';
+import { falskPortal } from './falsk-portal.mjs';
 
 /**
- * Spillet skal virke både i roden af eget subdomæne og under en sti på portalens domæne
- * (https://stjaerspillet.dk/spil/aos/). Her prøves stien: alt, spillet henter hos sig selv, skal ligge under den.
+ * Spillet ligger på portalens domæne under /spil/aos/ (docs/spil-regler.md i stjaerspil/mini-games).
+ * Egne filer hentes relativt (altså under stien), og kun portalen hentes med sti fra roden.
+ * Værten startes med PathBase=/spil/aos, og portalen er den falske fra falsk-portal.mjs.
  */
 const STI = '/spil/aos/';
+const PORTALEN = /^\/(sdk\/stjaer\.js$|api\/v1\/)/;
 
 let browser;
 before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
-/** Åbn spillet og saml alt, der hentes fra værten, og alt, der fejler. */
+/** Åbn spillet og saml alt, der hentes, og alt, der fejler. */
 async function aabn(size, sti) {
+  const portal = falskPortal();
   const hentet = [];
+  const fremmed = [];
   const fejlet = [];
+  const egen = (r) => r.url().startsWith(BASE_URL);
   const s = await open(browser, size, sti, async (context) => {
-    context.on('request', (r) => r.url().startsWith(BASE_URL) && hentet.push(new URL(r.url()).pathname));
-    context.on('response', (r) => r.url().startsWith(BASE_URL) && r.status() >= 400 && fejlet.push(`${r.status()} ${r.url()}`));
-    context.on('requestfailed', (r) => r.url().startsWith(BASE_URL) && fejlet.push(`fejl ${r.url()}`));
+    await portal.installer(context);
+    context.on('request', (r) => {
+      if (egen(r)) hentet.push(new URL(r.url()).pathname);
+      else if (/^https?:/.test(r.url())) fremmed.push(r.url());
+    });
+    context.on('response', (r) => egen(r) && r.status() >= 400 && fejlet.push(`${r.status()} ${r.url()}`));
+    context.on('requestfailed', (r) => egen(r) && fejlet.push(`fejl ${r.url()}`));
   });
-  return { ...s, hentet, fejlet };
+  return { ...s, portal, hentet, fremmed, fejlet };
 }
 
 const billederErHentet = (page) =>
   page.evaluate(() => [...document.images].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.getAttribute('src')));
 
-describe('spillet under en sti på portalens domæne', () => {
-  it('startskærmen henter alt under stien og viser sine ikoner', async () => {
-    const { context, page, errors, hentet, fejlet } = await aabn('ipad', STI);
+function tjekHentet({ hentet, fremmed, fejlet }) {
+  assert.deepEqual(fejlet, [], 'intet fejler');
+  assert.deepEqual(fremmed, [], 'intet hentes fra andre domæner eller subdomæner');
+  assert.deepEqual(hentet.filter((p) => !p.startsWith(STI) && !PORTALEN.test(p)), [], 'egne filer hentes under stien, kun portalen fra roden');
+}
+
+describe('spillet under /spil/aos/ på portalens domæne', () => {
+  it('startskærmen henter egne filer under stien og portalen fra roden', async () => {
+    const s = await aabn('ipad', STI);
+    const { context, page, errors, hentet, portal } = s;
     try {
       await page.waitForSelector('.start [data-knap="album"]', { timeout: 30000 });
+      await page.waitForSelector('#top [data-testid="login"]', { timeout: 15000 });
       await page.waitForLoadState('load');
       assert.deepEqual(await billederErHentet(page), [], 'alle billeder på startskærmen er hentet');
-      assert.deepEqual(fejlet, [], 'intet fejler');
-      assert.deepEqual(hentet.filter((p) => !p.startsWith(STI)), [], 'intet hentes uden for stien');
+      tjekHentet(s);
       for (const fil of ['shared/stjaer-ui.js', 'shared/stjaer-lyd.js', 'shared/stjaer-ui.css']) {
         assert.ok(hentet.includes(STI + fil), `${fil} hentes under stien`);
       }
       assert.ok(hentet.some((p) => p.startsWith(STI + 'ikoner/')), 'ikonerne hentes under stien');
       assert.ok(hentet.some((p) => p.startsWith(STI + 'assets/')), 'spillets kode hentes under stien');
+      assert.ok(hentet.includes('/sdk/stjaer.js'), 'portalens hjælper hentes fra roden');
+
+      // Portalen kender spillet på stien, og hjem-knappen går til kortet på samme domæne.
+      assert.equal(await page.evaluate(() => window.Stjaer.spil), 'aos');
+      assert.ok(portal.kald.includes('GET /api/v1/mig'));
+      assert.deepEqual([...new Set(portal.spilnavne)], ['aos']);
+      assert.equal(await page.locator('#top [data-testid="home"]').getAttribute('href'), '/');
+
+      // Intet eget manifest og ingen service worker: portalens gælder hele domænet.
+      assert.equal(await page.locator('link[rel="manifest"]').count(), 0);
       await screenshot(page, 'sti-start-ipad');
       assert.deepEqual(errors, []);
     } finally {
@@ -48,25 +75,20 @@ describe('spillet under en sti på portalens domæne', () => {
     }
   });
 
-  it('en bane kan startes, og hjemmeskærmens manifest peger på stien', async () => {
-    const { context, page, errors, hentet, fejlet } = await aabn('ipad', `${STI}?bane=skoven-sandkasse`);
+  it('en bane kan spilles, og alt i localStorage har præfikset stjaer:aos:', async () => {
+    const s = await aabn('ipad', `${STI}?bane=skoven-sandkasse`);
+    const { context, page, errors } = s;
     try {
       await page.waitForSelector('body[data-spil="skoven-sandkasse"]', { timeout: 30000 });
       await page.waitForSelector('[data-knap="pause"]', { timeout: 15000 });
       assert.deepEqual(await billederErHentet(page), [], 'alle billeder i spillet er hentet');
-      assert.deepEqual(fejlet, [], 'intet fejler');
-      assert.deepEqual(hentet.filter((p) => !p.startsWith(STI)), [], 'intet hentes uden for stien');
-
-      const manifestUrl = await page.evaluate(() => document.querySelector('link[rel="manifest"]').href);
-      assert.equal(new URL(manifestUrl).pathname, `${STI}manifest.webmanifest`);
-      const manifest = await (await page.request.get(manifestUrl)).json();
-      const fra = (adresse) => new URL(adresse, manifestUrl).pathname;
-      assert.equal(fra(manifest.start_url), STI, 'start_url er mappen');
-      assert.equal(fra(manifest.scope), STI, 'scope er mappen');
-      for (const i of manifest.icons) {
-        assert.ok(fra(i.src).startsWith(STI), `ikonet ${i.src} ligger under stien`);
-        assert.equal((await page.request.get(new URL(i.src, manifestUrl).href)).status(), 200, i.src);
-      }
+      tjekHentet(s);
+      // Slå musikken fra, så spillet gemmer noget, og se på nøglerne.
+      await page.evaluate(() => window.StjaerLyd.sluk(true));
+      await page.locator('#top [data-testid="musik"]').click();
+      const noegler = await page.evaluate(() => Object.keys(localStorage));
+      assert.ok(noegler.includes('stjaer:lyd-slukket'), 'den fælles nøgle for lyd');
+      assert.deepEqual(noegler.filter((n) => n !== 'stjaer:lyd-slukket' && !n.startsWith('stjaer:aos:')), [], `kun egne nøgler: ${noegler}`);
       await screenshot(page, 'sti-bane-ipad');
       assert.deepEqual(errors, []);
     } finally {
@@ -79,22 +101,6 @@ describe('spillet under en sti på portalens domæne', () => {
     try {
       assert.equal(new URL(page.url()).pathname, STI);
       await page.waitForSelector('.start [data-knap="album"]', { timeout: 30000 });
-    } finally {
-      await context.close();
-    }
-  });
-
-  it('i roden af subdomænet peger manifestet på roden', async () => {
-    const { context, page, fejlet } = await aabn('ipad', '/');
-    try {
-      await page.waitForSelector('.start [data-knap="album"]', { timeout: 30000 });
-      const manifestUrl = await page.evaluate(() => document.querySelector('link[rel="manifest"]').href);
-      assert.equal(new URL(manifestUrl).pathname, '/manifest.webmanifest');
-      const manifest = await (await page.request.get(manifestUrl)).json();
-      assert.equal(new URL(manifest.scope, manifestUrl).pathname, '/');
-      assert.equal(new URL(manifest.start_url, manifestUrl).pathname, '/');
-      assert.deepEqual(await billederErHentet(page), []);
-      assert.deepEqual(fejlet, []);
     } finally {
       await context.close();
     }

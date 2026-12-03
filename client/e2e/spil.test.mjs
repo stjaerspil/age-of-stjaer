@@ -70,7 +70,7 @@ describe('startskærmen', () => {
       await trykKnap(page, f, 'bane-skoven-1-vaelt-borgen');
       await page.waitForSelector('body[data-spil="skoven-1-vaelt-borgen"]', { timeout: 15000 });
       assert.equal(await page.locator('.start').count(), 0, 'startskærmen er væk');
-      const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:fremskridt')));
+      const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:fremskridt')));
       assert.equal(gemt.svaerhed, 'let');
       assert.deepEqual(errors, []);
     } finally {
@@ -82,7 +82,7 @@ describe('startskærmen', () => {
     const s = await open(browser, 'ipad', '/?kort=proeve');
     try {
       await s.page.evaluate(() =>
-        localStorage.setItem('aos:gaest:fremskridt', JSON.stringify({ stjerner: { 'skoven-1-vaelt-borgen': 3, 'skoven-2-hold-stand': 1 }, svaerhed: 'normal' })),
+        localStorage.setItem('stjaer:aos:gaest:fremskridt', JSON.stringify({ stjerner: { 'skoven-1-vaelt-borgen': 3, 'skoven-2-hold-stand': 1 }, svaerhed: 'normal' })),
       );
       await s.page.goto(s.page.url().replace('?kort=proeve', ''));
       await s.page.waitForSelector('.start', { timeout: 15000 });
@@ -395,7 +395,7 @@ describe('samlealbummet', () => {
       await page.waitForSelector('.album-ny[data-figur="arbejder"]', { timeout: 5000 });
       await vent(page, 500);
       await screenshot(page, 'album-ny-figur-ipad');
-      const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:album')));
+      const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:album')));
       assert.deepEqual(gemt, ['arbejder']);
       // Tilbage til startskærmen og ind i albummet.
       await trykKnap(page, f, 'tilbage');

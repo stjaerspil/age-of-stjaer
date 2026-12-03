@@ -14,7 +14,6 @@ public sealed class HostFactory : WebApplicationFactory<Program>
         File.WriteAllText(Path.Combine(WebRoot, "index.html"), "<!doctype html><title>Age Of Stjær</title>");
         Directory.CreateDirectory(Path.Combine(WebRoot, "assets"));
         File.WriteAllText(Path.Combine(WebRoot, "assets", "main-abc123.js"), "console.log(1)");
-        File.WriteAllText(Path.Combine(WebRoot, "manifest.webmanifest"), "{\"name\":\"Age Of Stjær\"}");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseWebRoot(WebRoot);
@@ -36,22 +35,12 @@ public sealed class HostTests(HostFactory factory) : IClassFixture<HostFactory>
     [Theory]
     [InlineData("/")]
     [InlineData("/editor")]
-    [InlineData("/spil/aos/")]
-    [InlineData("/spil/aos/?bane=skoven-sandkasse")]
     public async Task Forsiden_og_ukendte_sider_giver_klienten(string path)
     {
         var res = await _client.GetAsync(path, Ct);
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Contains("Age Of Stjær", await res.Content.ReadAsStringAsync(Ct));
         Assert.Equal("no-cache", res.Headers.CacheControl?.ToString());
-    }
-
-    [Fact]
-    public async Task Manifestet_til_hjemmeskaermen_leveres_som_manifest()
-    {
-        var res = await _client.GetAsync("/manifest.webmanifest", Ct);
-        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal("application/manifest+json", res.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
@@ -77,43 +66,53 @@ public sealed class HostTests(HostFactory factory) : IClassFixture<HostFactory>
     {
         var res = await _client.GetAsync(path, Ct);
         var csp = Assert.Single(res.Headers.GetValues("Content-Security-Policy"));
-        Assert.Contains("script-src 'self' https://stjaerspillet.dk;", csp);
-        Assert.Contains("connect-src 'self' https://stjaerspillet.dk;", csp);
-        Assert.Contains("img-src 'self' data: blob: https://stjaerspillet.dk;", csp);
+        Assert.Contains("script-src 'self';", csp);
+        Assert.Contains("connect-src 'self';", csp);
+        Assert.Contains("img-src 'self' data: blob:;", csp);
+        // Portalen ligger på samme domæne som spillet: ingen fremmede domæner i CSP'en.
+        Assert.DoesNotContain("http", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.DoesNotContain("unsafe-inline", csp);
         Assert.DoesNotContain("unsafe-eval", csp);
         Assert.Equal("nosniff", Assert.Single(res.Headers.GetValues("X-Content-Type-Options")));
     }
 
-    // Spillet skal også virke under en sti på portalens domæne (https://stjaerspillet.dk/spil/aos/).
+    // Coolify fjerner /spil/aos, før værten ser adressen. Til browsertesten kan værten selv gøre det (PathBase).
     [Fact]
-    public async Task Under_stien_virker_healthz_filer_og_cache()
+    public async Task Med_PathBase_virker_spillet_under_stien_og_i_roden()
     {
-        var sund = await _client.GetAsync("/spil/aos/healthz", Ct);
-        Assert.Equal(HttpStatusCode.OK, sund.StatusCode);
-        Assert.Contains("ok", await sund.Content.ReadAsStringAsync(Ct));
+        using var f = factory.WithWebHostBuilder(b => b.UseSetting("PathBase", "/spil/aos"));
+        var client = f.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var fil = await _client.GetAsync("/spil/aos/assets/main-abc123.js", Ct);
+        foreach (var sti in new[] { "/", "/spil/aos/", "/spil/aos/?bane=skoven-sandkasse" })
+        {
+            var side = await client.GetAsync(sti, Ct);
+            Assert.Equal(HttpStatusCode.OK, side.StatusCode);
+            Assert.Contains("Age Of Stjær", await side.Content.ReadAsStringAsync(Ct));
+        }
+
+        var sund = await client.GetAsync("/spil/aos/healthz", Ct);
+        Assert.Equal(HttpStatusCode.OK, sund.StatusCode);
+
+        var fil = await client.GetAsync("/spil/aos/assets/main-abc123.js", Ct);
         Assert.Equal(HttpStatusCode.OK, fil.StatusCode);
         Assert.Contains("immutable", fil.Headers.CacheControl?.ToString());
 
-        var manifest = await _client.GetAsync("/spil/aos/manifest.webmanifest", Ct);
-        Assert.Equal("application/manifest+json", manifest.Content.Headers.ContentType?.MediaType);
-
-        var mangler = await _client.GetAsync("/spil/aos/assets/findes-ikke.js", Ct);
+        var mangler = await client.GetAsync("/spil/aos/assets/findes-ikke.js", Ct);
         Assert.Equal(HttpStatusCode.NotFound, mangler.StatusCode);
         Assert.Single(mangler.Headers.GetValues("Content-Security-Policy"));
+
+        // Spillets adresse ender altid på en skråstreg.
+        var uden = await client.GetAsync("/spil/aos?bane=oe", Ct);
+        Assert.Equal(HttpStatusCode.Redirect, uden.StatusCode);
+        Assert.Equal("/spil/aos/?bane=oe", uden.Headers.Location?.OriginalString);
     }
 
-    [Theory]
-    [InlineData("/spil/aos", "/spil/aos/")]
-    [InlineData("/spil/aos?bane=oe", "/spil/aos/?bane=oe")]
-    public async Task Stien_uden_skraastreg_sendes_til_mappen(string path, string forventet)
+    [Fact]
+    public async Task Portalens_stier_gives_ikke_som_klienten()
     {
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var res = await client.GetAsync(path, Ct);
-        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
-        Assert.Equal(forventet, res.Headers.Location?.OriginalString);
+        // /sdk/stjaer.js og /api hører til portalen. Rammer de værten (lokalt), må svaret ikke være index.html.
+        var res = await _client.GetAsync("/sdk/stjaer.js", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
     }
 }

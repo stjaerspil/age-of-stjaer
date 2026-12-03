@@ -1,9 +1,13 @@
 /**
- * Broen til Stjær Spillet (portalen). Login ejes af portalen: en fælles cookie på .stjaerspillet.dk,
- * som portalens SDK bruger. Spillet har ikke sit eget login og skal altid kunne spilles uden,
+ * Broen til Stjær Spillet (portalen). Spillet ligger på portalens domæne under /spil/aos/ (se docs/spil-regler.md i
+ * stjaerspil/mini-games), så portalen hentes med sti fra roden. Login ejes af portalen, og dens SDK bruger cookien. Spillet har ikke sit eget login og skal altid kunne spilles uden,
  * også når portalen er nede eller langsom.
  */
-export const PORTAL = 'https://stjaerspillet.dk';
+/** Portalens hjælper `Stjaer`. Den finder selv spillets navn ud fra stien. */
+const SDK = '/sdk/stjaer.js';
+
+/** Portalens adresse (samme domæne som spillet). Billeder fra portalen må kun komme herfra. */
+export const portalAdresse = (): string => window.Stjaer?.portal ?? location.origin;
 
 export interface Player {
   id: string;
@@ -43,7 +47,7 @@ function loadSdk(timeoutMs: number): Promise<void> {
   return new Promise((done) => {
     if (window.Stjaer) return done();
     const s = document.createElement('script');
-    s.src = PORTAL + '/sdk/stjaer.js';
+    s.src = SDK;
     s.onload = s.onerror = () => done();
     window.setTimeout(done, timeoutMs);
     document.head.appendChild(s);

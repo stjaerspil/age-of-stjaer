@@ -1,8 +1,8 @@
 namespace AgeOfStjaer.Web;
 
 /// <summary>
-/// Spillet kan ligge i roden af sit eget subdomæne eller under en sti på portalens domæne (fx /spil/aos/).
-/// Stien skæres af, før resten af værten ser adressen, så begge dele virker med de samme filer.
+/// Spillet ligger under en sti på portalens domæne (/spil/aos/). I drift fjerner Coolify stien, før værten ser adressen.
+/// Sættes PathBase, gør værten det selv: så kan browsertesten køre spillet under stien, som det ligger live.
 /// </summary>
 public static class StiBase
 {

@@ -150,7 +150,7 @@ describe('baneeditoren', () => {
       // gem to gange: den samme bane gemmes kun én gang
       await trykPaaKnap(page, f, 'gem');
       await trykPaaKnap(page, f, 'gem');
-      const liste = await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:egne-baner')));
+      const liste = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:egne-baner')));
       assert.equal(liste.length, 1);
       await trykPaaKnap(page, f, 'tilbage');
       await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
@@ -181,7 +181,7 @@ describe('baneeditoren', () => {
       assert.equal(await page.locator('.start-slet.klar').count(), 1, 'første tryk: skraldespanden er klar');
       await trykPaaKnap(page, f, 'slet-bane');
       assert.equal(await page.locator('[data-knap="ny-bane"]').count(), 1, 'ingen baner tilbage');
-      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('aos:gaest:egne-baner'))), []);
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:egne-baner'))), []);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
