@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE_URL, launch, open, screenshot } from './helpers.mjs';
+import { aabnMenu, BASE_URL, launch, open, screenshot } from './helpers.mjs';
 import { falskPortal } from './falsk-portal.mjs';
 
 /**
@@ -10,6 +10,8 @@ import { falskPortal } from './falsk-portal.mjs';
  */
 const STI = '/spil/aos/';
 const PORTALEN = /^\/(sdk\/stjaer\.js$|api\/v1\/)/;
+/** Den fælles top fra mini-games på portalens domæne. */
+const FAELLES = /^\/spil\/shared\/stjaer-top\.(js|css)$/;
 
 let browser;
 before(async () => (browser = await launch()));
@@ -40,7 +42,7 @@ const billederErHentet = (page) =>
 function tjekHentet({ hentet, fremmed, fejlet }) {
   assert.deepEqual(fejlet, [], 'intet fejler');
   assert.deepEqual(fremmed, [], 'intet hentes fra andre domæner eller subdomæner');
-  assert.deepEqual(hentet.filter((p) => !p.startsWith(STI) && !PORTALEN.test(p)), [], 'egne filer hentes under stien, kun portalen fra roden');
+  assert.deepEqual(hentet.filter((p) => !p.startsWith(STI) && !PORTALEN.test(p) && !FAELLES.test(p)), [], 'egne filer hentes under stien, kun portalen fra roden og den fælles top fra /spil/shared/');
 }
 
 describe('spillet under /spil/aos/ på portalens domæne', () => {
@@ -49,12 +51,17 @@ describe('spillet under /spil/aos/ på portalens domæne', () => {
     const { context, page, errors, hentet, portal } = s;
     try {
       await page.waitForSelector('.start [data-knap="album"]', { timeout: 30000 });
-      await page.waitForSelector('#top [data-testid="login"]', { timeout: 15000 });
+      await page.waitForSelector('.st-top[data-klar]', { timeout: 15000 });
       await page.waitForLoadState('load');
       assert.deepEqual(await billederErHentet(page), [], 'alle billeder på startskærmen er hentet');
       tjekHentet(s);
-      for (const fil of ['shared/stjaer-ui.js', 'shared/stjaer-lyd.js', 'shared/stjaer-ui.css']) {
+      for (const fil of ['shared/stjaer-lyd.js', 'shared/stjaer-ui.css']) {
         assert.ok(hentet.includes(STI + fil), `${fil} hentes under stien`);
+      }
+      // Den fælles top hentes fra /spil/shared/ (mini-games), ikke fra spillets egen mappe.
+      for (const fil of ['stjaer-top.js', 'stjaer-top.css']) {
+        assert.ok(hentet.includes('/spil/shared/' + fil), `${fil} hentes fra /spil/shared/`);
+        assert.ok(!hentet.includes(STI + 'shared/' + fil), `${fil} hentes ikke fra spillets egen mappe`);
       }
       assert.ok(hentet.some((p) => p.startsWith(STI + 'ikoner/')), 'ikonerne hentes under stien');
       assert.ok(hentet.some((p) => p.startsWith(STI + 'assets/')), 'spillets kode hentes under stien');
@@ -64,7 +71,7 @@ describe('spillet under /spil/aos/ på portalens domæne', () => {
       assert.equal(await page.evaluate(() => window.Stjaer.spil), 'aos');
       assert.ok(portal.kald.includes('GET /api/v1/mig'));
       assert.deepEqual([...new Set(portal.spilnavne)], ['aos']);
-      assert.equal(await page.locator('#top [data-testid="home"]').getAttribute('href'), '/');
+      assert.equal(await page.locator('.st-top [data-testid="home"]').getAttribute('href'), '/');
 
       // Intet eget manifest og ingen service worker: portalens gælder hele domænet.
       assert.equal(await page.locator('link[rel="manifest"]').count(), 0);
@@ -85,7 +92,8 @@ describe('spillet under /spil/aos/ på portalens domæne', () => {
       tjekHentet(s);
       // Slå musikken fra, så spillet gemmer noget, og se på nøglerne.
       await page.evaluate(() => window.StjaerLyd.sluk(true));
-      await page.locator('#top [data-testid="musik"]').click();
+      await aabnMenu(page);
+      await page.locator('.st-panel [data-testid="punkt-musik"]').tap();
       const noegler = await page.evaluate(() => Object.keys(localStorage));
       assert.ok(noegler.includes('stjaer:lyd-slukket'), 'den fælles nøgle for lyd');
       assert.deepEqual(noegler.filter((n) => n !== 'stjaer:lyd-slukket' && !n.startsWith('stjaer:aos:')), [], `kun egne nøgler: ${noegler}`);

@@ -39,6 +39,8 @@ export class Spil {
   readonly lag: SpilLag;
   readonly hud: Hud;
   pause = false;
+  /** Tiden står stille uden pausekort (den fælles burgermenu er åben). */
+  holdt = false;
   fart = 1;
   private akk = 0;
   private kort: HTMLElement | null = null;
@@ -349,7 +351,7 @@ export class Spil {
 
   private billede(delta: number): void {
     const trin = TRIN * 1000;
-    if (!this.pause && !this.slut) {
+    if (!this.pause && !this.holdt && !this.slut) {
       this.akk += Math.min(delta, 250) * this.fart;
       let n = 0;
       while (this.akk >= trin && n < MAKS_TRIN_PR_BILLEDE && !this.slut) {
@@ -359,7 +361,7 @@ export class Spil {
       }
       if (n === MAKS_TRIN_PR_BILLEDE) this.akk = Math.min(this.akk, trin);
     }
-    this.lag.tegn(this.pause || this.slut ? 1 : Math.min(1, this.akk / trin), this.valgtSaet());
+    this.lag.tegn(this.pause || this.holdt || this.slut ? 1 : Math.min(1, this.akk / trin), this.valgtSaet());
     this.tegnSkygge();
     this.hud.opdater(this.hudData());
     this.hud.hammer(this.hammerNu());

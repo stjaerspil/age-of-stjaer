@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
-import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, portalAdresse, PortalFejl, startTopBar, type Mig } from './portal';
+import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, portalAdresse, PortalFejl, startTop, type Mig } from './portal';
 import { KortScene, type KortStatus } from './render/KortScene';
 import { katalog } from './content';
 import { INDBYGGEDE_BANER } from './content/baner';
@@ -64,13 +64,19 @@ document.addEventListener(
 let ventetidOver = false;
 /** Hvem spiller (fra portalen). Uden svar: ingen spiller. */
 let mig: Mig = NO_PLAYER;
-const migKlar = startTopBar(document.getElementById('top')!).then((m) => {
+const migKlar = startTop().then((m) => {
   mig = m;
   document.body.dataset.player = m.player?.id ?? '';
-  // Musikknappen ved siden af højttaleren. Valget hører til profilen, så den laves, når vi ved, hvem der spiller.
-  musik.lavKnap(document.getElementById('top')!);
+  // Musikken er et punkt i burgermenuen. Valget hører til profilen, så det laves, når vi ved, hvem der spiller.
+  musik.lavPunkt();
   // Svarede portalen først efter ventetiden, og står startskærmen fremme, vises den igen med profilens stjerner.
   if (ventetidOver && banevalg) visBaner();
+});
+// Spillet står stille, mens burgermenuen er åben.
+let menuAaben = false;
+window.addEventListener('stjaer:menu', (e) => {
+  menuAaben = !!(e as CustomEvent<{ aaben?: boolean }>).detail?.aaben;
+  if (spil) spil.holdt = menuAaben;
 });
 const venterPaaMig = () =>
   Promise.race([
@@ -549,13 +555,15 @@ function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void;
         slut: (r) => slut(navn, verden.t.svaerhed, r),
         lavet: (figur) => tilAlbum(lager, spiller(), figur, katalog),
       });
+      spil.holdt = menuAaben;
     });
   });
   scene().scene.restart();
 }
 
 /**
- * Spillet er i gang (eller ikke). `body[data-spil]` lægger topbjælken oven på kortet på iPad (style.css). Åbnes spillet
+ * Spillet er i gang (eller ikke). Den fælles top har sin egen stribe over startskærmen og editoren; med
+ * `body[data-spil]` ligger den oven på kortet på iPad på langs (style.css). Åbnes spillet
  * fra portalens app, viser iPadOS en browserbjælke i sidens theme-color: under spillet får den græssets farve, så den
  * glider over i kortet. På startskærmen er den spillets mørkegrønne.
  */
@@ -645,6 +653,7 @@ function spilStatus() {
     tid: v.tid,
     resultat: spil.resultat ?? v.resultat,
     pause: spil.pause,
+    holdt: spil.holdt,
     byg: spil.bygNu(),
     fart: spil.fart,
     ressourcer: { ...v.ressourcer(0) },

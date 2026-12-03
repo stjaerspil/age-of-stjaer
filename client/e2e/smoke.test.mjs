@@ -17,8 +17,10 @@ for (const size of Object.keys(SIZES)) {
         const canvas = await page.locator('#game canvas').boundingBox();
         assert.ok(canvas && canvas.width > 300 && canvas.height > 200, 'kortet fylder skærmen');
 
-        // Topbjælken fra portalen tegnes, selv om portalen ikke svarer (så er der en log ind-knap).
-        await page.waitForSelector('#top [data-testid="home"]', { timeout: 8000 }).catch(() => {});
+        // Den fælles top tegnes, selv om portalen ikke svarer: kun tilbage-pil og burgermenu.
+        await page.waitForSelector('.st-top[data-klar]', { timeout: 8000 });
+        assert.equal(await page.locator('.st-top > a, .st-top > details > summary').count(), 2);
+        assert.equal(await page.locator('.sj-top, #top').count(), 0, 'den gamle topbjælke er væk');
 
         const scroll = await page.evaluate(() => ({
           x: document.documentElement.scrollWidth - window.innerWidth,
