@@ -1,8 +1,9 @@
-// iPad på langs under spillet: topbjælken ligger oven på kortet (ingen grøn stribe for sig selv), og sidens theme-color
+// Den fælles top (regel 8 i stjaerspil/mini-games docs/spil-regler.md): tilbage-pil og burgermenu.
+// iPad på langs under spillet: toppen ligger oven på kortet (ingen grøn stribe for sig selv), og sidens theme-color
 // følger landskabets græs, så browserbjælken iPadOS viser, når spillet åbnes fra portalens app, glider over i kortet.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { fingre, launch, open, screenshot, trykPaaKnap } from './helpers.mjs';
+import { aabnMenu, fingre, launch, lukMenu, open, screenshot, spilNu, trykPaaKnap } from './helpers.mjs';
 
 let browser;
 before(async () => (browser = await launch()));
@@ -30,13 +31,15 @@ describe('topbjælken på iPad', () => {
       // Kortet går helt op til toppen, og topbjælken er gennemsigtig.
       const stage = await page.locator('.stage').boundingBox();
       assert.equal(stage.y, 0, 'kortet starter øverst på skærmen');
-      const top = page.locator('#top');
+      const top = page.locator('.st-top');
       assert.equal(await top.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
+      assert.equal(await page.locator('.sj-top, #top').count(), 0, 'den gamle topbjælke er væk');
 
       // Topbjælkens knapper, træ og guld, pause og fart: alle kan ses, og intet ligger oven i hinanden.
       const kasser = [];
-      for (const el of await page.locator('#top .sj-btn:visible, #top button:visible').all()) kasser.push(['top', await el.boundingBox()]);
-      assert.ok(kasser.length >= 2, 'topbjælken har knapper');
+      for (const el of await page.locator('.st-top > a, .st-top > details > summary').all()) kasser.push(['top', await el.boundingBox()]);
+      assert.equal(kasser.length, 2, 'toppen har kun tilbage-pil og burgermenu');
+      for (const [, b] of kasser) assert.ok(b.width >= 60 && b.height >= 60, `knappen er stor nok til en finger: ${JSON.stringify(b)}`);
       kasser.push(['ressourcer', await page.locator('.ressourcer').boundingBox()]);
       for (const k of ['pause', 'fart']) {
         const b = await page.locator(`[data-knap="${k}"]`).boundingBox();
@@ -56,11 +59,27 @@ describe('topbjælken på iPad', () => {
 
       // Knapperne i topbjælken tager stadig trykket, og mellem dem rammer et tryk kortet.
       const midt = { x: hus.x + hus.width / 2, y: hus.y + hus.height / 2 };
-      assert.ok(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('#top'), midt), 'huset kan trykkes');
+      assert.ok(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.st-top'), midt), 'tilbage-pilen kan trykkes');
       const mellem = { x: Math.round(r.x / 2 + hus.x / 2 + hus.width / 2), y: midt.y };
       assert.ok(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('#game'), mellem), 'mellem knapperne er kortet');
 
       await screenshot(page, 'topbjaelke-ipad');
+
+      // Spillet står stille, mens burgermenuen er åben (uden pausekort), og går videre, når den lukkes.
+      assert.equal((await spilNu(page)).holdt, false);
+      await aabnMenu(page);
+      assert.equal(await page.locator('.st-panel [data-testid="login"]').count(), 1, 'log ind ligger i menuen');
+      assert.equal(await page.locator('.st-panel [data-testid="sound"]').count(), 1, 'lyden ligger i menuen');
+      assert.equal(await page.locator('.st-panel [data-testid="punkt-musik"]').count(), 1, 'musikken ligger i menuen');
+      const holdt = await spilNu(page);
+      assert.equal(holdt.holdt, true, 'spillet står stille');
+      assert.equal(await page.locator('.pausekort').count(), 0, 'uden pausekort');
+      await page.waitForTimeout(800);
+      assert.equal((await spilNu(page)).tid, holdt.tid, 'tiden går ikke, mens menuen er åben');
+      await screenshot(page, 'top-menu-ipad');
+      await lukMenu(page);
+      assert.equal((await spilNu(page)).holdt, false);
+      await page.waitForFunction((t) => window.aos.spil().tid > t, holdt.tid, { timeout: 5000 });
       assert.deepEqual(errors, []);
     } finally {
       await context.close();

@@ -1,14 +1,15 @@
 /**
- * Baggrundsmusikken (client/musik, CC0, se docs/musik.md) og dens knap i topbjælken.
+ * Baggrundsmusikken (client/musik, CC0, se docs/musik.md) og dens punkt i den fælles burgermenu.
  *
  * - Musikken går gennem lydspillerens Web Audio, så styrken kan sættes (også på iPad, hvor <audio>.volume ikke virker).
  *   Filen streames af et <audio>-element, så et langt stykke ikke skal pakkes ud i hukommelsen.
  * - Den starter først ved et tryk (iPad), spiller stykkerne efter hinanden og dæmpes, mens talen siger et ord.
- * - Knappen 🎵 slår kun musikken fra. Højttaleren i topbjælken slår al lyd fra, også musikken.
+ * - Punktet 🎵 i menuen slår kun musikken fra. Lyden i menuen slår al lyd fra, også musikken (hændelsen stjaer:lyd).
  * - Valget huskes pr. profil (core/musik.ts). Når siden er skjult (appskift), holder musikken pause.
  */
 import { gemMusik, hentMusik, MUSIK_STYRKE, MUSIK_UNDER_TALE, naesteStykke, SPILLELISTE } from '../core/musik';
 import type { KeyValueStore } from '../core/profil';
+import { menuPunkt, type PunktHaandtag } from '../portal';
 import { lydspiller } from './lydspiller';
 
 const FILER: Record<string, string> = Object.fromEntries(
@@ -24,7 +25,7 @@ class Musik {
   private lyd: HTMLAudioElement | null = null;
   private styrke: GainNode | null = null;
   private nr = 0;
-  private knap: HTMLButtonElement | null = null;
+  private punkt: PunktHaandtag | null = null;
   private dykTil = 0;
 
   /** Kobl musikken til profilens lager og lyt efter tryk (iPad giver først lyd efter et tryk). */
@@ -35,6 +36,8 @@ class Musik {
     window.addEventListener('pointerdown', vaek, true);
     window.addEventListener('touchend', vaek, true);
     document.addEventListener('visibilitychange', vaek);
+    // Lyden i den fælles menu slår også musikken fra og til.
+    window.addEventListener('stjaer:lyd', vaek);
     lydspiller.vedTale = (sek) => this.dyk(sek);
     this.visKnap();
   }
@@ -101,35 +104,27 @@ class Musik {
     g.gain.linearRampToValueAtTime(MUSIK_STYRKE, this.dykTil + 0.8);
   }
 
-  /** Knappen 🎵 i topbjælken, ved siden af højttaleren. */
-  lavKnap(top: HTMLElement): void {
-    if (this.knap) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'sj-btn aos-musik';
-    b.dataset.testid = 'musik';
-    b.setAttribute('aria-label', 'Musik');
-    const ikon = document.createElement('span');
-    ikon.setAttribute('aria-hidden', 'true');
-    ikon.textContent = '🎵';
-    b.append(ikon);
-    b.addEventListener('click', () => {
-      if (this.lager) gemMusik(this.lager, this.spiller(), !this.taendt);
-      lydspiller.spil('tryk');
-      this.opdater();
+  /** Punktet 🎵 i den fælles burgermenu, under lyden. */
+  lavPunkt(): void {
+    if (this.punkt) return;
+    this.punkt = menuPunkt({
+      id: 'musik',
+      ikon: '🎵',
+      tekst: 'Musik',
+      taendt: this.taendt,
+      tryk: () => {
+        if (this.lager) gemMusik(this.lager, this.spiller(), !this.taendt);
+        lydspiller.spil('tryk');
+        this.opdater();
+      },
     });
-    const lydKnap = top.querySelector('[data-testid="sound"]');
-    if (lydKnap) lydKnap.after(b);
-    else top.append(b);
-    // Højttaleren slår også musikken fra og til.
-    lydKnap?.addEventListener('click', () => this.opdater());
-    this.knap = b;
     this.visKnap();
   }
 
   private visKnap(): void {
     const til = this.taendt && !lydspiller.slukket;
-    this.knap?.setAttribute('aria-pressed', til ? 'true' : 'false');
+    // Punktet viser barnets valg, også mens al lyd er slukket.
+    this.punkt?.opdater({ taendt: this.taendt });
     document.body.dataset.musik = til ? (this.spillerNu ? 'spiller' : 'til') : 'fra';
   }
 }

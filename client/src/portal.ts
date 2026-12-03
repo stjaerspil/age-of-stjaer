@@ -5,6 +5,27 @@
  */
 /** Portalens hjælper `Stjaer`. Den finder selv spillets navn ud fra stien. */
 const SDK = '/sdk/stjaer.js';
+/**
+ * Den fælles top i alle spil (regel 8 i spil-reglerne): tilbage-pil og burgermenu. Filerne ligger på portalens domæne
+ * i /spil/shared/, altså ../shared/ set fra /spil/aos/. Køres spillet i roden (lokalt og i tests), er ../shared/ spillets
+ * egen kopi i public/shared/.
+ */
+const TOP = '../shared/stjaer-top';
+
+/** Et punkt i burgermenuen. Med `taendt` er det tænd/sluk, uden er det en handling, som lukker menuen. */
+export interface MenuPunkt {
+  id: string;
+  ikon: string;
+  tekst: string;
+  taendt?: boolean;
+  tryk?: (p: PunktHaandtag) => void;
+}
+/** Et punkt, som det står i menuen. */
+export interface PunktHaandtag {
+  taendt?: boolean;
+  opdater(nyt: { ikon?: string; tekst?: string; taendt?: boolean }): PunktHaandtag;
+  fjern(): void;
+}
 
 /** Portalens adresse (samme domæne som spillet). Billeder fra portalen må kun komme herfra. */
 export const portalAdresse = (): string => window.Stjaer?.portal ?? location.origin;
@@ -37,31 +58,56 @@ declare global {
       hentEn(id: string): Promise<{ data?: unknown }>;
       gem(type: string, title: string, data: unknown, preview?: string): Promise<unknown>;
     };
-    StjaerUI?: { start(top: HTMLElement): Promise<Mig> };
+    StjaerTop?: {
+      start(top: HTMLElement | null, valg?: { punkter?: MenuPunkt[] }): Promise<Mig>;
+      punkt(def: MenuPunkt): PunktHaandtag;
+      luk(): void;
+    };
     StjaerLyd?: { tryk(): void; plop(): void; rigtigt(): void; forkert(): void; sluk(off: boolean): void; erSlukket(): boolean };
   }
 }
 
-/** Hent portalens SDK. Er portalen nede eller langsom, går vi videre uden. */
-function loadSdk(timeoutMs: number): Promise<void> {
+/** Hent et script. Findes det ikke, eller er det langsomt, går vi videre uden. */
+function hentScript(src: string, findes: () => boolean, timeoutMs: number): Promise<void> {
   return new Promise((done) => {
-    if (window.Stjaer) return done();
+    if (findes()) return done();
     const s = document.createElement('script');
-    s.src = SDK;
+    s.src = src;
     s.onload = s.onerror = () => done();
     window.setTimeout(done, timeoutMs);
     document.head.appendChild(s);
   });
 }
 
-/** Tegn den fælles topbjælke (hjem, lyd, spillerens figur eller log ind) og find ud af, hvem der spiller. */
-export async function startTopBar(top: HTMLElement): Promise<Mig> {
-  await loadSdk(3000);
-  if (!window.StjaerUI) return NO_PLAYER;
+/** Hent den fælles top (udseende og kode). */
+function hentTop(timeoutMs: number): Promise<void> {
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = `${TOP}.css`;
+  document.head.appendChild(l);
+  return hentScript(`${TOP}.js`, () => !!window.StjaerTop, timeoutMs);
+}
+
+/**
+ * Tegn den fælles top oven på spillet (tilbage til kortet, og menuen med spiller, log ind og lyd), og find ud af,
+ * hvem der spiller. Uden portalen eller toppen spilles der som gæst.
+ */
+export async function startTop(): Promise<Mig> {
+  await Promise.all([hentScript(SDK, () => !!window.Stjaer, 3000), hentTop(3000)]);
+  if (!window.StjaerTop) return NO_PLAYER;
   try {
-    return await window.StjaerUI.start(top);
+    return await window.StjaerTop.start(null);
   } catch {
     return NO_PLAYER;
+  }
+}
+
+/** Læg et af spillets egne punkter i burgermenuen (efter startTop). Uden toppen: null. */
+export function menuPunkt(def: MenuPunkt): PunktHaandtag | null {
+  try {
+    return window.StjaerTop?.punkt(def) ?? null;
+  } catch {
+    return null;
   }
 }
 

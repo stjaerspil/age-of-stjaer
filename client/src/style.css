@@ -22,6 +22,8 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
+  /* Plads til den fælles top (tilbage-pil og burgermenu, shared/stjaer-top.css), som ligger fast øverst på skærmen. */
+  margin-top: calc(72px + env(safe-area-inset-top, 0px));
 }
 
 #game {
@@ -1534,22 +1536,6 @@ img.fig {
   }
 }
 
-/* Musikknappen i topbjælken (ui/musik.ts): slået fra = falmet node med en streg over. */
-.aos-musik { position: relative; }
-.aos-musik[aria-pressed='false'] span { opacity: 0.45; }
-.aos-musik[aria-pressed='false']::after {
-  content: '';
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  top: 50%;
-  height: 5px;
-  border-radius: 3px;
-  background: #d62828;
-  transform: rotate(-40deg);
-}
-
-
 /* Mindre banekort på en telefon (på langs og på højkant), så stjernerne under billedet kan ses. */
 @media (max-width: 600px), (max-height: 500px) {
   .start {
@@ -1738,23 +1724,14 @@ img.fig {
 }
 
 /*
- * iPad på langs under spillet: topbjælken (hus, lyd, musik, profil) ligger oven på kortet i stedet for på en grøn
+ * iPad på langs under spillet: den fælles top (tilbage-pil og burgermenu) ligger oven på kortet i stedet for på en grøn
  * stribe for sig selv, og træ, guld og figurer står i samme række mellem knapperne. Pause og fart rykker ned under
- * profilen. Åbnes spillet fra portalens app, lægger iPadOS sin egen browserbjælke ovenover; den kan spillet ikke fjerne.
+ * menuen. Åbnes spillet fra portalens app, lægger iPadOS sin egen browserbjælke ovenover; den kan spillet ikke fjerne.
  * Telefon og iPad på højkant har ikke plads til det og beholder den gamle opstilling.
  */
 @media (min-width: 900px) and (min-height: 501px) {
-  body[data-spil] .sj-top {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 6;
-    /* Kun knapperne tager trykket: mellem dem kan kortet stadig trækkes. */
-    pointer-events: none;
-  }
-  body[data-spil] .sj-top > * {
-    pointer-events: auto;
+  body[data-spil] .stage {
+    margin-top: 0;
   }
   body[data-spil] .hud-top {
     top: calc(12px + env(safe-area-inset-top, 0px));
