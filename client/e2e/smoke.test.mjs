@@ -55,18 +55,20 @@ describe('hjemmeskærmen', () => {
     const { context, page, errors } = await open(browser, 'ipad');
     try {
       const href = await page.locator('link[rel="manifest"]').getAttribute('href');
-      assert.equal(href, '/manifest.webmanifest');
+      assert.equal(href, 'manifest.webmanifest');
       assert.equal(await page.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute('content'), 'yes');
-      const res = await page.request.get(BASE_URL + href);
+      const res = await page.request.get(BASE_URL + '/' + href);
       assert.equal(res.status(), 200);
       const m = await res.json();
       assert.equal(m.display, 'fullscreen');
       assert.equal(m.orientation, 'landscape');
-      assert.equal(m.start_url, '/');
+      // Relative adresser: manifestet gælder mappen, det ligger i (roden af subdomænet eller /spil/aos/).
+      assert.equal(m.start_url, '.');
+      assert.equal(m.scope, '.');
       const stoerrelser = m.icons.map((i) => i.sizes);
       assert.ok(stoerrelser.includes('192x192') && stoerrelser.includes('512x512'));
-      for (const src of [...m.icons.map((i) => i.src), '/apple-touch-icon.png']) {
-        const r = await page.request.get(BASE_URL + src);
+      for (const src of [...m.icons.map((i) => i.src), 'apple-touch-icon.png']) {
+        const r = await page.request.get(BASE_URL + '/' + src);
         assert.equal(r.status(), 200, src);
         assert.equal(r.headers()['content-type'], 'image/png', src);
       }

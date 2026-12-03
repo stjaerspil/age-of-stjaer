@@ -11,14 +11,17 @@ const adresser = import.meta.glob<string>(['../content/figurer/*/grafik/staa.svg
   eager: true,
 });
 
-const RESERVE = '/midlertidig/';
+/** Mappen, spillet ligger i: "./" i det byggede spil, så adresserne virker både i roden og under en sti. */
+export const ROD = import.meta.env.BASE_URL;
+
+const RESERVE = `${ROD}midlertidig/`;
 
 /** Adressen på en tegning, fx tegning('figurer', 'ridder', 'staa') eller tegning('bygninger', 'hus', 'hus'). */
 export function tegning(slags: string, ting: string, fil: string): string | undefined {
   return adresser[`../content/${slags}/${ting}/grafik/${fil}.svg`];
 }
 
-export const ikon = (navn: string): string => `/ikoner/ico-${navn}.svg`;
+export const ikon = (navn: string): string => `${ROD}ikoner/ico-${navn}.svg`;
 
 export const figurBillede = (navn: string): string => tegning('figurer', navn, 'staa') ?? `${RESERVE}fig-ridder.svg`;
 

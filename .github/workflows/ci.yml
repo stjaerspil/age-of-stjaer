@@ -72,6 +72,10 @@ jobs:
           docker exec aos wget -q -O /dev/null http://127.0.0.1:8080/healthz
           curl -fsS http://127.0.0.1:8080/ | grep -q "<title>Age Of Stjær"
           curl -fsS http://127.0.0.1:8080/shared/stjaer-ui.js >/dev/null
+          # samme spil under stien på portalens domæne
+          curl -fsS http://127.0.0.1:8080/spil/aos/ | grep -q "<title>"
+          curl -fsS http://127.0.0.1:8080/spil/aos/shared/stjaer-ui.js >/dev/null
+          curl -fsS http://127.0.0.1:8080/spil/aos/healthz
 
       - name: Containerens log
         if: always()
