@@ -226,7 +226,8 @@ describe('spillet med fingre på iPad', () => {
     const { context, page, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
       const knapper = await page.locator('.hud button:visible').all();
-      assert.ok(knapper.length >= 6);
+      // pause, fart, byggeri og ALLE (huskeboksene er fjernet)
+      assert.ok(knapper.length >= 4, `knapper: ${knapper.length}`);
       for (const k of knapper) {
         const b = await k.boundingBox();
         assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: ${b.width} x ${b.height}`);
@@ -292,21 +293,15 @@ describe('spillet med fingre på iPad', () => {
     }
   });
 
-  it('ALLE vælger alle, en gruppe gemmer valget, og tryk på jorden sender dem', async () => {
+  it('ALLE vælger alle, og tryk på jorden sender dem. Der er ingen huskebokse', async () => {
     const { context, page, f, errors } = await bane('ipad', 'skoven-1-vaelt-borgen');
     try {
       const s = await spil(page);
+      assert.equal(await page.locator('[data-knap^="gruppe-"]').count(), 0, 'huskeboksene er væk');
       await trykKnap(page, f, 'alle');
       assert.equal((await spil(page)).valgt.length, s.figurer.length, 'uden soldater vælger ALLE arbejderne');
-      await trykKnap(page, f, 'gruppe-1');
-      assert.equal((await spil(page)).grupper[0].length, s.figurer.length);
-      await trykFigur(page, f, s.figurer[0].id);
-      assert.equal((await spil(page)).valgt.length, 1);
-      // En arbejder åbner byggemenuen. Luk den, så grupperne kan ses igen.
-      await trykKnap(page, f, 'byg-tilbage');
-      await trykKnap(page, f, 'gruppe-1');
-      assert.equal((await spil(page)).valgt.length, s.figurer.length, 'gruppen vælges igen');
-      await screenshot(page, 'spil-gruppe-ipad');
+      assert.equal(await page.locator('[data-knap="valgt"]:visible').count(), 1, 'det valgte vises nederst');
+      await screenshot(page, 'spil-alle-ipad');
       const borg = s.bygninger.find((b) => b.navn === 'borg');
       await trykTern(page, f, borg.kol + 4, borg.raek + 1);
       const efter = await spil(page);

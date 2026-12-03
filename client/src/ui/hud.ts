@@ -2,7 +2,7 @@
  * Menuen oven på kortet, uden tekst: billeder, tal og store knapper (mindst 64 punkter), som i designets tavle "Spillet".
  *
  * - Øverst: træ og guld (og hvor mange figurer, der er plads til). Til højre: pause og fart.
- * - Nederst til venstre: det valgte (med antal) og tre gruppeknapper. Nederst til højre: ALLE.
+ * - Nederst til venstre: det valgte (med antal). Nederst til højre: byggeri og ALLE.
  * - Er en bygning valgt, viser den nederste strimmel de figurer, bygningen laver, med pris.
  * - Banevalg, pause og slut er store kort midt på skærmen.
  *
@@ -71,31 +71,6 @@ function handelKnap(fra: 'trae' | 'guld', give: number, faa: number, tryk: () =>
   return knap('bt handel', `handel-${fra}`, [side(fra, give), billede(ikon('play'), 'handel-pil'), side(til, faa)], tryk);
 }
 
-/** Hold fingeren på knappen et øjeblik. Så kaldes `hold`, og det efterfølgende tryk (click) tæller ikke. */
-function holdKnap(b: HTMLButtonElement, hold: () => void, ms = 600): void {
-  let ur = 0;
-  let holdt = false;
-  const stop = () => window.clearTimeout(ur);
-  b.addEventListener('pointerdown', () => {
-    holdt = false;
-    stop();
-    ur = window.setTimeout(() => {
-      holdt = true;
-      hold();
-    }, ms);
-  });
-  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, stop);
-  b.addEventListener(
-    'click',
-    (e) => {
-      if (!holdt) return;
-      holdt = false;
-      e.stopImmediatePropagation();
-    },
-    true,
-  );
-}
-
 /** Knappen, der opgraderer en bygning: bygningen med en stjerne for hvert niveau over det første, og prisen. */
 function opgraderKnap(o: { billede: string; niveau: number; pris: Pris }, tryk: () => void): HTMLButtonElement {
   const stjerner = el('span', 'stjerner', ...Array.from({ length: o.niveau - 1 }, () => billede(ikon('stjerne'), 'stjerne')));
@@ -108,7 +83,6 @@ export interface HudData {
   ressourcer: Pris;
   befolkning: { brugt: number; plads: number };
   valgt: { navn: string | null; antal: number };
-  grupper: { navn: string | null; antal: number }[];
   /** Den valgte bygning og de figurer, den laver. */
   bygning: {
     navn: string;
@@ -133,8 +107,6 @@ export interface HudHandlinger {
   pause(): void;
   fart(): void;
   alle(): void;
-  gruppe(i: number): void;
-  gemGruppe(i: number): boolean;
   visValgt(): void;
   traen(figur: string): void;
   /** Byt på markedet: giv træ og få guld, eller omvendt. */
@@ -158,7 +130,6 @@ export class Hud {
   private readonly valgtKnap: HTMLButtonElement;
   private readonly valgtBillede: HTMLImageElement;
   private readonly valgtAntal: HTMLElement;
-  private readonly gruppeKnapper: { knap: HTMLButtonElement; billede: HTMLImageElement; antal: HTMLElement }[] = [];
   private readonly pauseKnap: HTMLButtonElement;
   private readonly fartKnap: HTMLButtonElement;
   private readonly bund: HTMLElement;
@@ -204,28 +175,13 @@ export class Hud {
       lyd.tryk();
       h.visValgt();
     });
-    const grupper = el('div', 'grupper');
-    for (let i = 0; i < 3; i++) {
-      const b = billede(figurBillede('ridder'), 'fig');
-      const antal = el('span', 'maerkat');
-      const k = knap('firkant gruppe tom', `gruppe-${i + 1}`, [b, antal], () => h.gruppe(i));
-      holdKnap(k, () => {
-        if (h.gemGruppe(i)) lyd.tryk();
-        else {
-          lyd.forkert();
-          this.ryst(`gruppe-${i + 1}`);
-        }
-      });
-      grupper.append(k);
-      this.gruppeKnapper.push({ knap: k, billede: b, antal });
-    }
     const alle = knap('rund alle', 'alle', [billede(ikon('alle'))], () => h.alle());
     const byg = knap('firkant byg-knap', 'byg', [billede(figurBillede('arbejder'), 'fig')], () => {
       lyd.tryk();
       h.aabnByg();
     });
     this.bundHoejre = el('div', 'hud-bund-del', byg, alle);
-    this.bund = el('div', 'hud-bund', el('div', 'hud-bund-del', this.valgtKnap, grupper), this.bundHoejre);
+    this.bund = el('div', 'hud-bund', el('div', 'hud-bund-del', this.valgtKnap), this.bundHoejre);
 
     this.laver = el('div', 'strimmel-knapper');
     this.strimmel = el(
@@ -278,14 +234,6 @@ export class Hud {
     if (d.valgt.navn) this.valgtBillede.src = figurBillede(d.valgt.navn);
     this.valgtAntal.textContent = String(d.valgt.antal);
     this.valgtAntal.hidden = d.valgt.antal < 2;
-    d.grupper.forEach((g, i) => {
-      const k = this.gruppeKnapper[i];
-      k.knap.classList.toggle('tom', g.antal === 0);
-      k.billede.hidden = g.antal === 0;
-      if (g.navn) k.billede.src = figurBillede(g.navn);
-      k.antal.textContent = String(g.antal);
-      k.antal.hidden = g.antal < 2;
-    });
 
     this.pauseKnap.querySelector('img')!.src = ikon(d.pause ? 'play' : 'pause');
     this.fartKnap.querySelector('img')!.src = ikon(d.fart > 1 ? 'langsom' : 'hurtig');

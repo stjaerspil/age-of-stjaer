@@ -52,7 +52,7 @@ Derudover en **sandkasse** uden fjender, hvor man bare bygger.
 - Tryk på en figur eller bygning for at vælge den. Tryk på jorden for at sende den valgte derhen. Tryk på en fjende for at angribe.
 - Træk med én finger flytter kortet. Knib med to fingre zoomer.
 - Byggeri: tryk på en bygning i menuen, tryk på jorden. Grøn skygge betyder plads, rød betyder ingen plads. Mure og voldgrave trækkes med fingeren, og imens flyttes kortet med to fingre.
-- Flere soldater vælges med en ALLE-knap og gruppeknapper med billeder, ikke ved at trække en firkant.
+- Flere soldater vælges med en ALLE-knap, ikke ved at trække en firkant. (Gruppeknapperne er fjernet, afsnit 13, 3. december.)
 - Ingen funktioner kræver hover, højreklik eller tastatur. Alle knapper er store nok til en barnefinger (mindst ca. 64 punkter).
 - Safaris egne bevægelser (dobbelttryk-zoom, træk for at genindlæse) slås fra inde i spillet. Lyd starter efter første tryk, som iPad kræver.
 - Spillet kan lægges på hjemmeskærmen og åbner i fuld skærm.
@@ -278,3 +278,4 @@ Går forud for teksten ovenfor, hvor de to er uenige.
 - Hånd-guiden på første bane er fjernet. Børnene kunne ikke finde ud af den.
 - Arbejderne går selv i gang som i Borgvogterne: de tre fra start henter træ, guld og træ, en ny arbejder tager det, færrest henter, og efter et byggeri går arbejderen tilbage til sit arbejde.
 - Et tryk på en arbejder åbner byggemenuen. Byg-knappen i hjørnet er der stadig som genvej.
+- De tre huskebokse (gruppeknapper) er fjernet. Børnene forstod dem ikke. ALLE-knappen er der stadig.

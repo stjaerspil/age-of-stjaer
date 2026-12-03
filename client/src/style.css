@@ -57,8 +57,7 @@ body {
 }
 .hud button,
 .bagtaeppe,
-.ressourcer,
-.grupper {
+.ressourcer {
   /* Flader i menuen tager selv trykket, så et tryk ved siden af en knap ikke sender hæren af sted. */
   pointer-events: auto;
 }
@@ -236,7 +235,7 @@ body {
   gap: 14px;
 }
 
-/* Nederst: det valgte og grupperne til venstre, ALLE (og byggeri) til højre. */
+/* Nederst: det valgte til venstre, ALLE (og byggeri) til højre. */
 .hud-bund {
   position: absolute;
   left: max(16px, env(safe-area-inset-left, 0px));
@@ -251,27 +250,6 @@ body {
   display: flex;
   align-items: flex-end;
   gap: 14px;
-}
-.grupper {
-  display: flex;
-  gap: 10px;
-  padding: 8px;
-  border-radius: 30px;
-  background: rgba(255, 255, 255, 0.55);
-}
-.gruppe {
-  width: 80px;
-  height: 80px;
-  border-radius: 22px;
-}
-.gruppe img {
-  width: 62px;
-  height: 62px;
-}
-.gruppe.tom {
-  background: #eef3ea;
-  border-style: dashed;
-  border-color: #9fb5a0;
 }
 
 /* Strimlen nederst, når en bygning er valgt (og byggemenuen): billeder med pris. */
@@ -384,14 +362,6 @@ body {
   .firkant img {
     width: 54px;
     height: 54px;
-  }
-  .gruppe {
-    width: 64px;
-    height: 64px;
-  }
-  .gruppe img {
-    width: 48px;
-    height: 48px;
   }
   .rund {
     width: 84px;
@@ -1751,7 +1721,7 @@ img.fig {
     top: 72px;
     right: 10px;
   }
-  /* Forneden: byggeri og ALLE i en række over det valgte og grupperne. */
+  /* Forneden: byggeri og ALLE i en række over det valgte. */
   .hud-bund {
     left: 10px;
     right: 10px;
@@ -1764,10 +1734,6 @@ img.fig {
   }
   .hud-bund-del {
     gap: 10px;
-  }
-  .grupper {
-    gap: 8px;
-    padding: 6px;
   }
 }
 
