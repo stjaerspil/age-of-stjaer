@@ -2,7 +2,7 @@ namespace AgeOfStjaer.Web;
 
 /// <summary>
 /// Spillet ligger under en sti på portalens domæne (/spil/aos/). I drift fjerner Coolify stien, før værten ser adressen.
-/// Sættes PathBase, gør værten det selv: så kan browsertesten køre spillet under stien, som det ligger live.
+/// Med PathBase gør værten det selv, når stien ikke er fjernet (lokalt, i Docker og i browsertesten).
 /// </summary>
 public static class StiBase
 {
@@ -11,7 +11,7 @@ public static class StiBase
         if (string.IsNullOrWhiteSpace(sti) || sti == "/") return app;
 
         app.UsePathBase(sti);
-        // Klientens adresser er relative, så mappen skal ende på en skråstreg: /spil/aos sendes til /spil/aos/.
+        // Adressen ender altid på en skråstreg: /spil/aos sendes til /spil/aos/.
         app.Use((context, next) =>
         {
             var req = context.Request;
