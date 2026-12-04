@@ -64,14 +64,16 @@ document.addEventListener(
 let ventetidOver = false;
 /** Hvem spiller (fra portalen). Uden svar: ingen spiller. */
 let mig: Mig = NO_PLAYER;
-const migKlar = startTop().then((m) => {
+/** Svaret på, hvem der spiller: med det samme, eller senere, hvis den fælles top kom frem efter ventetiden. */
+function migKendt(m: Mig): void {
   mig = m;
   document.body.dataset.player = m.player?.id ?? '';
   // Musikken er et punkt i burgermenuen. Valget hører til profilen, så det laves, når vi ved, hvem der spiller.
   musik.lavPunkt();
   // Svarede portalen først efter ventetiden, og står startskærmen fremme, vises den igen med profilens stjerner.
   if (ventetidOver && banevalg) visBaner();
-});
+}
+const migKlar = startTop(migKendt).then(migKendt);
 // Spillet står stille, mens burgermenuen er åben.
 let menuAaben = false;
 window.addEventListener('stjaer:menu', (e) => {
