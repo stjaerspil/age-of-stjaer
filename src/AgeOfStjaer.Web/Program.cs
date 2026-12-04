@@ -2,7 +2,8 @@ using AgeOfStjaer.Web;
 using Microsoft.Net.Http.Headers;
 
 // Værten leverer kun klienten. Spillet ligger på https://stjaerspillet.dk/spil/aos/, og Coolify fjerner /spil/aos, før
-// værten ser adressen. Sættes PathBase (browsertesten gør det), skærer værten selv stien af.
+// værten ser adressen. Klienten henter sine filer under /spil/aos/ (vite.config.ts), så værten skærer selv stien af
+// (PathBase i appsettings.json), når den ikke er fjernet: lokalt, i Docker og i browsertesten.
 // Data (baner) ligger i portalen via /api/v1/indhold, og login ejes af portalen.
 // Portalens login-cookie sendes også hertil (fælles overdomæne), så værten må aldrig logge cookies eller
 // request-headers: ingen HttpLogging, og Microsoft.AspNetCore logger kun advarsler (appsettings.json).

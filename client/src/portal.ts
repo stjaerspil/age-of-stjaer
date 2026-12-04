@@ -7,10 +7,10 @@
 const SDK = '/sdk/stjaer.js';
 /**
  * Den fælles top i alle spil (regel 8 i spil-reglerne): tilbage-pil og burgermenu. Filerne ligger på portalens domæne
- * i /spil/shared/, altså ../shared/ set fra /spil/aos/. Køres spillet i roden (lokalt og i tests), er ../shared/ spillets
+ * i /spil/shared/, altså ../shared/ set fra /spil/aos/ (regnet fra spillets base, så det også virker uden skråstreg). Køres spillet i roden (lokalt og i tests), er ../shared/ spillets
  * egen kopi i public/shared/.
  */
-const TOP = '../shared/stjaer-top';
+const TOP = `${import.meta.env.BASE_URL}../shared/stjaer-top`;
 
 /** Et punkt i burgermenuen. Med `taendt` er det tænd/sluk, uden er det en handling, som lukker menuen. */
 export interface MenuPunkt {
