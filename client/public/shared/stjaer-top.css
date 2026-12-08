@@ -27,7 +27,7 @@
     width: min(18rem, calc(100vw - 16px)); max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); overflow-y: auto;
     margin-top: .5rem; padding: .5rem; border-radius: 1.5rem; background: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, .28); text-align: left; }
 .st-gruppe { display: flex; flex-direction: column; gap: .25rem; }
-.st-egne { padding-top: .25rem; border-top: 2px solid #eef1f5; }
+.st-egne, .st-ud { padding-top: .25rem; border-top: 2px solid #eef1f5; }
 .st-hvem { display: flex; align-items: center; gap: .75rem; padding: .35rem .75rem .6rem; margin-bottom: .25rem; border-bottom: 2px solid #eef1f5; }
 .st-avatar { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: #f1ead6; font-size: 2rem; line-height: 1; }
 .st-navn { min-width: 0; font-size: 1.35rem; font-weight: 700; overflow-wrap: anywhere; }

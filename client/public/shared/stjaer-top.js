@@ -1,4 +1,4 @@
-// Stjær Spillet: den fælles top i alle spil. Tilbage-pil til kortet øverst til venstre, burgermenu øverst til højre.
+// Stjær Spillet: den fælles top i alle spil. Tilbage-pil øverst til venstre, burgermenu øverst til højre.
 // Bruges af spillene her i repoet gennem StjaerUI.start(...) og af spil i egne repoer direkte (de ligger på samme domæne):
 //   <link rel="stylesheet" href="../shared/stjaer-top.css" />
 //   <script src="../shared/stjaer-top.js"></script>
@@ -7,12 +7,18 @@
 // Menuen viser spilleren, Skift spiller eller Log ind, lyd til/fra og spillets egne punkter:
 //   var p = StjaerTop.punkt({ ikon: "🐢", tekst: "Langsom", taendt: false, tryk: function (p) { p.opdater({ taendt: !p.taendt }); } });
 //   p.opdater({ tekst: "..." });  p.fjern();     // et punkt uden "taendt" er en handling og lukker menuen ved tryk
+// Tilbage-pilen går ét skridt tilbage. Som udgangspunkt går den til kortet (/). Et spil med egen menu (bane, sværhedsgrad)
+// fortæller toppen, når et barn er inde i en bane, så pilen går til spillets menu i stedet (spillet gemmer selv først):
+//   StjaerTop.tilbage(function () { visMenu(); });   // inde i banen
+//   StjaerTop.tilbage(null);                          // i spillets menu: pilen går igen til kortet
+// Kan kaldes før start(...). Burgermenuen har altid punktet "Til bykortet", så man kan komme helt ud.
 // Hændelser på window: "stjaer:lyd" (detail.slukket) og "stjaer:menu" (detail.aaben), fx til at holde pause.
 // Lyden deles med forsiden og alle spil i localStorage-nøglen stjaer:lyd-slukket ("1" = slukket).
 (function (global) {
   "use strict";
   var KEY = "stjaer:lyd-slukket", SVG = "http://www.w3.org/2000/svg";
   var doc = global.document, menu = null, egne = null;
+  var pil = null, tilbageTil = null; // tilbageTil: spillets eget skridt tilbage, eller null = til kortet
 
   function el(tag, cls, text) {
     var e = doc.createElement(tag);
@@ -89,6 +95,21 @@
 
   function luk() { if (menu) menu.open = false; }
 
+  /** Pilen går til spillets menu (fn) eller til kortet (null). */
+  function tilbage(fn) {
+    tilbageTil = typeof fn === "function" ? fn : null;
+    if (pil) {
+      pil.setAttribute("aria-label", tilbageTil ? "Tilbage" : "Tilbage til kortet");
+      pil.setAttribute("data-maal", tilbageTil ? "spil" : "kort");
+    }
+  }
+  function pilTryk(e) {
+    if (!tilbageTil) return; // almindeligt link til kortet
+    e.preventDefault();
+    luk();
+    try { tilbageTil(); } catch (fejl) { global.location.href = "/"; } // går spillets eget skridt galt, kommer barnet i det mindste ud
+  }
+
   function spillerLinjer(mig, hvem) {
     hvem.textContent = "";
     if (mig.loggedIn && mig.player) {
@@ -117,11 +138,13 @@
     top.classList.add("st-top");
     top.textContent = "";
 
-    var tilbage = el("a", "st-knap");
-    tilbage.href = "/"; // portalen ligger på samme domæne som spillene
-    tilbage.setAttribute("aria-label", "Tilbage til kortet");
-    tilbage.setAttribute("data-testid", "home");
-    tilbage.appendChild(tegning("st-streg", "M20 12H5M12 5l-7 7 7 7"));
+    pil = el("a", "st-knap");
+    pil.href = "/"; // portalen ligger på samme domæne som spillene
+    pil.setAttribute("data-testid", "home");
+    pil.appendChild(tegning("st-streg", "M20 12H5M12 5l-7 7 7 7"));
+    pil.addEventListener("click", pilTryk);
+    if (valg.tilbage !== undefined) tilbageTil = valg.tilbage;
+    tilbage(tilbageTil);
 
     menu = el("details", "st-menu");
     var knap = el("summary", "st-knap"), maerke = el("span", "st-maerke");
@@ -133,9 +156,12 @@
     var bag = el("div", "st-bag"), panel = el("nav", "st-panel"), hvem = el("div", "st-gruppe");
     panel.setAttribute("aria-label", "Menu");
     egne = el("div", "st-gruppe st-egne"); egne.hidden = true;
-    panel.appendChild(hvem); panel.appendChild(lydLinje()); panel.appendChild(egne);
+    var kort = el("div", "st-gruppe st-ud"), hjem = linje("a", "🏠", "Til bykortet", "kort");
+    hjem.knap.href = "/";
+    kort.appendChild(hjem.knap);
+    panel.appendChild(hvem); panel.appendChild(lydLinje()); panel.appendChild(egne); panel.appendChild(kort);
     menu.appendChild(knap); menu.appendChild(bag); menu.appendChild(panel);
-    top.appendChild(tilbage); top.appendChild(menu);
+    top.appendChild(pil); top.appendChild(menu);
 
     bag.addEventListener("click", luk);
     // Browseren kan slå hurtige åbn/luk sammen til én toggle-hændelse: send kun, når tilstanden faktisk er en anden end sidst.
@@ -155,5 +181,5 @@
     });
   }
 
-  global.StjaerTop = { start: start, punkt: punkt, luk: luk };
+  global.StjaerTop = { start: start, punkt: punkt, luk: luk, tilbage: tilbage };
 })(window);
