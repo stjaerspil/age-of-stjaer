@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
-import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, portalAdresse, PortalFejl, startTop, type Mig } from './portal';
+import { gemPortalBane, hentPortalBane, hentPortalBaner, logInd, NO_PLAYER, portalAdresse, PortalFejl, startTop, topTilbage, type Mig } from './portal';
 import { KortScene, type KortStatus } from './render/KortScene';
 import { katalog } from './content';
 import { INDBYGGEDE_BANER } from './content/baner';
@@ -200,6 +200,8 @@ function visBaner(): void {
   }
   banevalg?.remove();
   stage.querySelector('.album')?.remove();
+  // På startskærmen går den fælles tilbage-pil ud til kortet.
+  topTilbage(null);
   const f = hentFremskridt(lager, spiller());
   const navne = medFjender.map((b) => b.navn);
   const startBaner: StartBane[] = medFjender.map((b, i) => {
@@ -275,8 +277,14 @@ function visBaner(): void {
       },
       svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
       fortsaet,
-      album: () =>
-        visAlbum(stage, { figurer: albumFigurer(katalog), fundet: hentAlbum(lager, spiller()), lydFor: (n) => katalog.figurer.get(n)?.lyd }, () => undefined),
+      album: () => {
+        // I albummet går tilbage-pilen til startskærmen (lukker albummet), som albummets egen pil.
+        const a = visAlbum(stage, { figurer: albumFigurer(katalog), fundet: hentAlbum(lager, spiller()), lydFor: (n) => katalog.figurer.get(n)?.lyd }, () => topTilbage(null));
+        topTilbage(() => {
+          a.remove();
+          topTilbage(null);
+        });
+      },
     },
   );
 }
@@ -485,12 +493,13 @@ function aabnEditor(tiled: string | null, maade: 'kladde' | 'ret' | 'proev'): vo
     if (reddet) forhaand.delete(egenNavn(reddet.id));
     nyKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
   } else if (!fundet) nyKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
+  const tilStart = () => {
+    fane = 'boern';
+    visBaner();
+  };
   editor = new Editor(stage, bane, katalog, {
     visKort,
-    tilbage: () => {
-      fane = 'boern';
-      visBaner();
-    },
+    tilbage: tilStart,
     proev: (t) => {
       proevBane = t;
       proev();
@@ -506,6 +515,11 @@ function aabnEditor(tiled: string | null, maade: 'kladde' | 'ret' | 'proev'): vo
     kladde: (t) => gemKladde(lager, spiller(), t),
   });
   document.body.dataset.editor = '1';
+  // I editoren går tilbage-pilen til startskærmen (kladden gemmes først), som editorens egen pil.
+  topTilbage(() => {
+    editor?.gemKladdeNu();
+    tilStart();
+  });
 }
 
 function lukEditor(): void {
@@ -536,6 +550,9 @@ function fortsaet(): void {
 }
 
 function startVerden(navn: string, verden: Verden, egne: { tilbage?: () => void; igen?: () => void } = {}): void {
+  // Inde i en bane går tilbage-pilen til startskærmen (bane og sværhedsgrad), og spillet gemmes først (visBaner kalder
+  // gemNu). Fra PRØV går den til editoren.
+  topTilbage(egne.tilbage ?? visBaner);
   banevalg?.remove();
   banevalg = null;
   spil?.luk();

@@ -62,6 +62,8 @@ declare global {
       start(top: HTMLElement | null, valg?: { punkter?: MenuPunkt[] }): Promise<Mig>;
       punkt(def: MenuPunkt): PunktHaandtag;
       luk(): void;
+      /** Pilen går til spillets menu (fn) eller til kortet (null). Findes fra mini-games #13. */
+      tilbage?(fn: (() => void) | null): void;
     };
     StjaerLyd?: { tryk(): void; plop(): void; rigtigt(): void; forkert(): void; sluk(off: boolean): void; erSlukket(): boolean };
   }
@@ -98,10 +100,30 @@ function hentTop(timeoutMs: number, senere: () => void): Promise<void> {
   return hentScript(`${TOP}.js`, () => !!window.StjaerTop, timeoutMs, senere);
 }
 
+/** Hvor tilbage-pilen går hen: spillets menu (inde i en bane eller editoren) eller kortet (null). */
+let tilbageTil: (() => void) | null = null;
+function saetPil(): void {
+  try {
+    window.StjaerTop?.tilbage?.(tilbageTil);
+  } catch {
+    /* en ældre top uden tilbage(): pilen går til kortet */
+  }
+}
+
+/**
+ * Tilbage-pilen går ét skridt tilbage (spil-reglerne punkt 8): inde i en bane til spillets menu (`fn`), på startskærmen
+ * til kortet (`null`). Huskes, så det også gælder, når toppen først kommer frem senere.
+ */
+export function topTilbage(fn: (() => void) | null): void {
+  tilbageTil = fn;
+  saetPil();
+}
+
 /** Toppen tegnes kun én gang, også hvis den først kommer frem efter ventetiden. */
 let topStartet: Promise<Mig> | null = null;
 function tegnTop(): Promise<Mig> {
   if (!topStartet) {
+    saetPil();
     try {
       topStartet = window.StjaerTop!.start(null).catch(() => NO_PLAYER);
     } catch {

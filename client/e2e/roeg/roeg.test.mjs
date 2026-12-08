@@ -36,6 +36,19 @@ describe('røgtest', () => {
       await trykPaaKnap(page, await fingre(page), 'bane-skoven-1-vaelt-borgen');
       await page.waitForSelector('body[data-spil="skoven-1-vaelt-borgen"]', { timeout: 20000 });
       assert.equal(await page.locator('.start').count(), 0, 'startskærmen er væk');
+
+      // Tilbage-pilen går ét skridt tilbage: fra banen til startskærmen (spillet gemmes), og derfra til kortet.
+      const pil = page.getByTestId('home');
+      assert.equal(await pil.getAttribute('data-maal'), 'spil', 'i banen går pilen til spillets menu');
+      await page.waitForTimeout(400);
+      await pil.click();
+      await page.waitForSelector('.start [data-knap="fortsaet-gemt"]', { timeout: 20000 });
+      assert.equal(await page.locator('body[data-spil]').count(), 0, 'banen er lukket');
+      assert.ok(new URL(page.url()).pathname.startsWith(STI), 'stadig i spillet');
+      assert.equal(await pil.getAttribute('data-maal'), 'kort', 'på startskærmen går pilen til kortet');
+      await screenshot(page, 'roeg-tilbage-til-start-ipad');
+      await page.getByTestId('menu').click();
+      assert.equal(await page.getByTestId('kort').getAttribute('href'), '/', 'burgermenuen har altid Til bykortet');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
