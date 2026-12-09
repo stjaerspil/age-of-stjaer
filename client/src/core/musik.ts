@@ -5,8 +5,8 @@
  */
 import { load, save, storageKey, type KeyValueStore } from './profil';
 
-/** Musikstykkerne i den rækkefølge, de spilles (filnavn i client/musik uden endelse). Alle er CC0, se docs/musik.md. */
-export const SPILLELISTE = ['den-smukke-skov', 'paa-opdagelse'] as const;
+/** Musikstykkerne i den rækkefølge, de spilles (filnavn i client/musik uden endelse). Licenser i docs/musik.md. */
+export const SPILLELISTE = ['den-smukke-skov', 'riget', 'paa-opdagelse', 'haeren'] as const;
 
 /** Musikkens styrke i forhold til lydeffekter og tale (filerne er selv lagt på -27 LUFS, talen på ca. -18). */
 export const MUSIK_STYRKE = 0.6;
