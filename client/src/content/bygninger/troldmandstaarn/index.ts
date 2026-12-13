@@ -8,6 +8,8 @@ const troldmandstaarn: BygningsData = {
   pris: { trae: 80, guld: 100 },
   byggetid: 14,
   kanBygges: true,
+  kraever: 'markedsplads',
+  kunEn: true,
   lyd: 'magi',
   evner: { skyder: { skade: 14, raekkevidde: 5, pause: 1.6 }, laver: { figurer: ['troldmand'] } },
 };

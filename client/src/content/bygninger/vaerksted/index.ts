@@ -8,6 +8,8 @@ const vaerksted: BygningsData = {
   pris: { trae: 150, guld: 50 },
   byggetid: 14,
   kanBygges: true,
+  kraever: 'markedsplads',
+  kunEn: true,
   evner: { laver: { figurer: ['katapult'] } },
 };
 export default vaerksted;

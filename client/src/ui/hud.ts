@@ -98,7 +98,14 @@ export interface HudData {
   pause: boolean;
   fart: number;
   /** Byggemenuen: åben eller lukket, hvad der er valgt, og hvad der kan bygges. */
-  byg: { aaben: boolean; valgt: string | null; bygninger: { navn: string; pris: Pris; kanBetale: boolean }[] };
+  byg: {
+    aaben: boolean;
+    valgt: string | null;
+    /** Trappen: de åbne bygninger og derefter det næste trin med lås. `ny` er lige åbnet og ikke prøvet endnu. */
+    bygninger: { navn: string; pris: Pris; kanBetale: boolean; laast: boolean; ny: boolean }[];
+    /** Nøglebygningen, der åbner de låste (vises foran dem). */
+    noegle: string | null;
+  };
   /** Kan den valgte bygning fjernes (skraldespanden vises)? */
   kanFjernes: boolean;
 }
@@ -244,23 +251,34 @@ export class Hud {
     this.strimmel.hidden = !b;
     this.bygStrimmel.hidden = !d.byg.aaben;
     this.bund.hidden = !!b || d.byg.aaben;
-    const bygNoegle = d.byg.bygninger.map((x) => x.navn).join(',');
+    const bygNoegle = `${d.byg.noegle}:${d.byg.bygninger.map((x) => `${x.navn}${x.laast ? '!' : ''}`).join(',')}`;
     if (bygNoegle !== this.bygNoegle) {
       this.bygNoegle = bygNoegle;
-      this.bygKnapper.replaceChildren(
-        ...d.byg.bygninger.map((x) =>
-          knap('bt', `byg-${x.navn}`, [el('span', 'pic-boks', billede(bygBillede(x.navn), 'bygpic')), pris(x.pris)], () => {
-            lyd.tryk();
-            this.h.vaelgByg(x.navn);
-          }),
-        ),
-      );
+      const knapper: HTMLElement[] = [];
+      for (const x of d.byg.bygninger) {
+        // Foran det låste trin står nøglen: den bygning, der åbner det.
+        if (x.laast && d.byg.noegle && !knapper.some((k) => k.dataset.knap === 'byg-noegle')) {
+          const n = el('div', 'byg-noegle', billede(bygBillede(d.byg.noegle), 'bygpic'), billede(ikon('laas'), 'laas'));
+          n.dataset.knap = 'byg-noegle';
+          knapper.push(n);
+        }
+        const k = knap(x.laast ? 'bt laast' : 'bt', `byg-${x.navn}`, [el('span', 'pic-boks', billede(bygBillede(x.navn), 'bygpic')), pris(x.pris)], () => {
+          if (!x.laast) lyd.tryk();
+          this.h.vaelgByg(x.navn);
+        });
+        if (x.laast) k.append(billede(ikon('laas'), 'laas'));
+        else k.append(billede(ikon('stjerne'), 'ny-stjerne'));
+        knapper.push(k);
+      }
+      this.bygKnapper.replaceChildren(...knapper);
     }
-    d.byg.bygninger.forEach((x, i) => {
-      const k = this.bygKnapper.children[i] as HTMLElement;
-      k.classList.toggle('off', !x.kanBetale);
+    for (const x of d.byg.bygninger) {
+      const k = this.bygKnapper.querySelector<HTMLElement>(`[data-knap="byg-${x.navn}"]`);
+      if (!k) continue;
+      k.classList.toggle('off', !x.laast && !x.kanBetale);
       k.classList.toggle('on', d.byg.valgt === x.navn);
-    });
+      k.classList.toggle('ny', x.ny);
+    }
     // Knapperne laves kun, når en anden bygning vælges, så et tryk ikke går tabt, mens tallene skifter.
     const laverNoegle = b ? `${b.navn}:${b.laver.map((f) => f.navn).join(',')}:${b.marked ? 'marked' : ''}:${b.port?.billede ?? ''}:${b.opgrader ? `${b.opgrader.niveau}/${b.opgrader.pris.trae}/${b.opgrader.pris.guld}` : ''}` : '';
     if (laverNoegle !== this.laverNoegle) {

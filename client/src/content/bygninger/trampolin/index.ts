@@ -8,6 +8,7 @@ const trampolin: BygningsData = {
   pris: { trae: 60, guld: 10 },
   byggetid: 8,
   kanBygges: true,
+  kraever: 'markedsplads',
   lyd: 'boing',
   evner: { trampolin: { raekkevidde: 8 } },
 };

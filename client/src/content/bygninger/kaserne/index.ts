@@ -8,6 +8,7 @@ const kaserne: BygningsData = {
   pris: { trae: 120, guld: 0 },
   byggetid: 14,
   kanBygges: true,
+  kunEn: true,
   evner: { laver: { figurer: ['ridder', 'bueskytte'] } },
 };
 export default kaserne;

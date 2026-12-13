@@ -10,6 +10,7 @@
  */
 import { fjendtlige, SPILLER } from '../core/indhold';
 import { TERRAEN_REGLER } from '../core/terraen';
+import { maaBygge } from '../core/trappe';
 import type { ByggeSvar, Bygning, Figur, Ting, Verden } from '../core/verden';
 import type { Tern } from '../core/sti';
 import { screenToTile, screenToTileF, tileToScreen, TILE_H, TILE_W } from '../render/iso';
@@ -222,7 +223,7 @@ export class Styring {
   /** Grøn eller rød skygge: kan bygningen stå her, og er der råd? */
   kanBygge(navn: string, kol: number, raek: number): boolean {
     const d = this.v.katalog.bygninger.get(navn);
-    return !!d && d.kanBygges && this.v.kanPlacere(navn, kol, raek) && this.v.kanBetale(SPILLER, d.pris);
+    return !!d && maaBygge(this.v, SPILLER, navn) && this.v.kanPlacere(navn, kol, raek) && this.v.kanBetale(SPILLER, d.pris);
   }
 
   /** De valgte arbejdere, eller undefined (så sendes den nærmeste ledige). */
@@ -232,6 +233,8 @@ export class Styring {
   }
 
   byg(navn: string, kol: number, raek: number): ByggeSvar {
+    // Trappen: det låste og det, man kun må have én af, kan ikke bygges fra menuen.
+    if (!maaBygge(this.v, SPILLER, navn)) return 'kan-ikke-bygges';
     return this.v.byg(SPILLER, navn, kol, raek, this.bygherrer());
   }
 
@@ -253,7 +256,7 @@ export class Styring {
     const d = this.v.katalog.bygninger.get(navn);
     const r = { ...this.v.ressourcer(SPILLER) };
     return tern.map(([kol, raek]) => {
-      let ok = !!d && d.kanBygges && this.v.kanPlacere(navn, kol, raek) && r.trae >= d.pris.trae && r.guld >= d.pris.guld;
+      let ok = !!d && maaBygge(this.v, SPILLER, navn) && this.v.kanPlacere(navn, kol, raek) && r.trae >= d.pris.trae && r.guld >= d.pris.guld;
       if (ok && d) {
         r.trae -= d.pris.trae;
         r.guld -= d.pris.guld;

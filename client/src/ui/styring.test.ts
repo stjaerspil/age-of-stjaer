@@ -184,6 +184,10 @@ describe('Styring: byggeri', () => {
   it('en voldgrav trækkes som en mur', () => {
     const { v, s } = spil();
     v.skab('arbejder', 0, 8, 8);
+    // Trappen: voldgraven er låst, til kasernen står.
+    expect(s.bygLinje('voldgrav', Styring.linje([8, 12], [10, 12]))).toBe(0);
+    expect(s.byg('dyrehule', 14, 14)).toBe('kan-ikke-bygges');
+    v.saetBygning('kaserne', 0, 16, 16, true);
     expect(s.bygLinje('voldgrav', Styring.linje([8, 12], [10, 12]))).toBe(3);
   });
 
