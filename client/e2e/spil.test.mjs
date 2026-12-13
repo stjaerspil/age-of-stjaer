@@ -81,7 +81,9 @@ describe('forsiden', () => {
       assert.equal(await page.locator('[data-knap="maal"] img[src*="fjendeborg"]').count(), 1, 'målet er den røde borg');
       assert.equal(await page.locator('[data-knap="spil-let"].on').count(), 1);
       assert.equal(await page.locator('.modstander-medalje.vundet').count(), 0);
-      assert.equal(await page.locator('[data-knap="spil-svaer"] img[src*="kaempetrold"]').count(), 1, 'svær har en kæmpetrold');
+      // én fjenderidder, to, og tre med en kæmpetrold i midten
+      for (const [s, n] of [['let', 1], ['normal', 2], ['svaer', 3]]) assert.equal(await page.locator(`[data-knap="spil-${s}"] .modstander-hold img`).count(), n, s);
+      assert.equal(await page.locator('[data-knap="spil-svaer"] .modstander-hold img.stor').count(), 1, 'svær har en kæmpetrold');
       await store();
       await screenshot(page, 'start-modstander-ny-ipad');
       // sværhedsgraden huskes
