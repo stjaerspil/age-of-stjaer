@@ -1,6 +1,6 @@
 # Tale: de danske ord
 
-Spillet siger, hvad en ting er, første gang barnet trykker på den i en bane (en bygning i byggemenuen, en figur eller bygning på kortet, en figur i bygningens strimmel). Startskærmen siger sværhedsgraden og banetypen, og slutkortet siger "vundet" eller "tabt". Albummet siger figurens navn, hver gang man trykker på den.
+Spillet siger, hvad en ting er, første gang barnet trykker på den i en bane (en bygning i byggemenuen, en figur eller bygning på kortet, en figur i bygningens strimmel). Forsiden siger kortets navn, banens side siger målet (banetypen) og modstanderens sværhed, og slutkortet siger "vundet" eller "tabt". Albummet siger figurens navn, hver gang man trykker på den.
 
 Talen er små lydfiler i `client/tale/`, én fil pr. ord, med filnavnet herunder (`trex.mp3`). Spillet finder filerne selv, når det bygges. Mangler en fil, er der bare stille. En test afviser filer med et navn, spillet ikke kender.
 
@@ -23,6 +23,9 @@ Talen er små lydfiler i `client/tale/`, én fil pr. ord, med filnavnet herunder
 | `album` | album |
 | `vundet` | du vandt |
 | `tabt` | øv, prøv igen |
+| `eventyr` | eventyr (forsiden, 13/12-2026: mangler optagelse) |
+| `mine-baner` | mine baner (mangler optagelse) |
+| `alles-baner` | alles baner (mangler optagelse) |
 
 ### Baneeditoren
 

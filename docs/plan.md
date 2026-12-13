@@ -296,3 +296,14 @@ Byggemenuen viste alle 20 bygninger fra start, og ingen kunne overskue det. Nu l
 - Det åbnede bliver ved med at være åbent i resten af spillet. Trappen gælder i hvert spil for sig, også i sandkassen, børnenes egne baner og de fælles baner. Fjenden er ikke omfattet.
 - Det, man kun har brug for én af, forsvinder fra menuen, mens man har det, og kommer igen, hvis det væltes: kaserne, markedsplads, værksted, troldmandstårn, dyrehule, dinorede, dyrehospital, kattecafé og havn (Martins liste). Resten kan bygges igen og igen.
 - Trinene står i bygningernes egne filer (`kraever` og `kunEn`).
+
+### 13. december 2026 (en mere overskuelig forside)
+
+Børnene forstod hverken de 1-3 stjerner eller de forskellige slags baner. Martin sagde go 13/12 til et forslag med tre trin, der hver stiller ét spørgsmål:
+
+- **Forsiden:** fem store billedkort: eventyret (spillets baner), byg frit (sandkassen, tegnet som en glad by med dyr og uden riddere), mine baner (et banekort med penslen), alles baner og albummet. FORTSÆT er en grøn play på eventyret.
+- **Eventyret** er en sti, hvor banerne ligger i rækkefølge. Ridderen står ved den næste bane, og låste baner er grå med hængelås.
+- **Banen:** billedet, målet som stort billede (den røde borg eller fjendeporten) og tre modstandere: én fjenderidder (let), to (normal), riddere med en kæmpetrold (svær). Et tryk på en modstander starter banen.
+- Stjernerne er væk. Det, man har vundet, er medaljer: bronze (let), sølv (normal), guld (svær). De bygger på de gemte stjerner, så intet fremskridt går tabt.
+- Ret, smid ud og del en egen bane ligger på banens side. Tilbage-pilen går ét trin tilbage (banen, listen, forsiden, bykortet).
+

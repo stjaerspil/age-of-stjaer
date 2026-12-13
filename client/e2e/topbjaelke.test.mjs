@@ -3,7 +3,7 @@
 // følger landskabets græs, så browserbjælken iPadOS viser, når spillet åbnes fra portalens app, glider over i kortet.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { aabnMenu, fingre, launch, lukMenu, open, screenshot, spilNu, trykPaaKnap } from './helpers.mjs';
+import { aabnMenu, fingre, launch, lukMenu, open, screenshot, spilNu, trykPaaKnap, spilBane } from './helpers.mjs';
 
 let browser;
 before(async () => (browser = await launch()));
@@ -18,12 +18,12 @@ describe('topbjælken på iPad', () => {
     const { context, page, errors } = await open(browser, 'ipad', '/');
     try {
       const f = await fingre(page);
-      await page.waitForSelector('.start [data-knap="spil"]', { timeout: 15000 });
+      await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 15000 });
       assert.equal(await temaFarve(page), '#2f7a22', 'startskærmen har spillets mørkegrønne farve');
       const stageFoer = await page.locator('.stage').boundingBox();
       assert.ok(stageFoer.y > 40, 'på startskærmen står topbjælken for sig selv');
 
-      await trykPaaKnap(page, f, 'spil');
+      await spilBane(page, f, 'skoven-1-vaelt-borgen');
       await page.waitForSelector('body[data-spil]', { timeout: 15000 });
       await page.waitForTimeout(500);
       assert.equal(await temaFarve(page), '#8fd15c', 'under spillet har browserbjælken græssets farve');

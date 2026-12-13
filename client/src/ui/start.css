@@ -1,0 +1,731 @@
+/* ---------- Startskærmen (13/12-2026): forsiden, eventyrets sti, mine og alles baner, og banen med modstandere ---------- */
+.start {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  padding: 20px 24px 22px;
+  background: linear-gradient(#7fd3ee 0, #7fd3ee 90px, #8fd15c 90px);
+  font-family: Nunito, ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+}
+.start button {
+  cursor: pointer;
+}
+.start button:active {
+  transform: translateY(3px) scale(0.98);
+}
+
+/* ---------- 1. Forsiden: fem store kort ---------- */
+.start-forside {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'ev byg mine' 'ev alle album';
+  gap: 20px;
+}
+.start-forside.uden-mine {
+  grid-template-areas: 'ev byg alle' 'ev album album';
+}
+.start-doer-plads {
+  grid-area: ev;
+  position: relative;
+  min-height: 0;
+}
+.doer-byg {
+  grid-area: byg;
+}
+.doer-mine {
+  grid-area: mine;
+}
+.doer-alle {
+  grid-area: alle;
+}
+.doer-album {
+  grid-area: album;
+}
+.start-doer {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 5px solid #fff;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--skygge);
+  overflow: hidden;
+}
+.start-doer-billede {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.start-doer-billede img,
+.start-doer-billede canvas {
+  object-fit: contain;
+}
+/* Eventyret: vores ridder, borgen og den røde fjenderidder. */
+.doer-eventyr {
+  border-color: #1d3557;
+  background: #ffd23f;
+}
+.doer-eventyr img {
+  width: 60%;
+  max-height: 70%;
+  margin: 0 -16%;
+}
+.doer-eventyr img:nth-child(2) {
+  position: relative;
+  z-index: 1;
+  width: 56%;
+  margin: 0 -2%;
+}
+.start-fortsaet {
+  position: absolute;
+  right: -8px;
+  top: -12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 120px;
+  height: 120px;
+  padding: 0;
+  border: 6px solid #fff;
+  border-radius: 999px;
+  background: #2e9e4f;
+  box-shadow: var(--skygge);
+}
+.start-fortsaet img {
+  width: 58px;
+  height: 58px;
+  margin-left: 8px;
+}
+.start-fortsaet[hidden] {
+  display: none;
+}
+/* Byg frit: en glad by med dyr, uden riddere. */
+.doer-byg {
+  background: linear-gradient(#cfeefc 0, #cfeefc 42%, #a9dd78 42%);
+}
+/* Byen tegnes i en firkant, så dyrene og husene står ens på et bredt og et højt kort. */
+.doer-byg .start-doer-billede {
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+.doer-byg img {
+  position: absolute;
+  height: auto;
+}
+.by-borg {
+  width: 46%;
+  left: 27%;
+  top: 2%;
+}
+.by-moelle {
+  width: 30%;
+  right: 0;
+  top: 0;
+}
+.by-hus {
+  width: 28%;
+  left: 1%;
+  top: 14%;
+}
+.by-kat {
+  width: 30%;
+  left: 2%;
+  bottom: 2%;
+}
+.by-enhjoerning {
+  width: 40%;
+  left: 30%;
+  bottom: 0;
+}
+.by-pindsvin {
+  width: 28%;
+  right: 2%;
+  bottom: 2%;
+}
+/* Mine baner: et banekort med penslen. */
+.doer-mine canvas {
+  width: 88%;
+  height: 80%;
+}
+.mine-pensel {
+  position: absolute;
+  right: 6%;
+  top: 6%;
+  width: 34%;
+  height: 34%;
+}
+.doer-alle img,
+.doer-album img {
+  width: 56%;
+  height: 56%;
+}
+
+/* ---------- 2a. Eventyret: stien ---------- */
+.start[data-side='eventyr'] {
+  padding: 0;
+}
+.start-sti {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.sti-flade-boks {
+  position: relative;
+  width: 100%;
+}
+.sti-vej {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.sti-flade {
+  fill: none;
+  stroke: #ecdcaa;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sti-streg {
+  fill: none;
+  stroke: #c9b27a;
+  stroke-width: 5;
+  stroke-dasharray: 16 20;
+  stroke-linecap: round;
+}
+.sti-stop {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 5px solid #fff;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--skygge);
+}
+.sti-billede {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  background: #cfe9f5;
+  overflow: hidden;
+}
+.sti-billede canvas,
+.sti-billede img,
+.start-billede canvas,
+.start-billede img,
+.start-banebillede canvas,
+.start-banebillede > img {
+  width: 94%;
+  height: 90%;
+  object-fit: contain;
+}
+.sti-stop.laast .sti-billede {
+  filter: grayscale(0.8);
+  opacity: 0.7;
+}
+.sti-laas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sti-laas img {
+  width: 34%;
+  height: 46%;
+}
+.sti-stop.naeste {
+  border-color: #1d3557;
+  background: #ffd23f;
+  box-shadow:
+    0 0 0 8px rgba(255, 210, 63, 0.55),
+    var(--skygge);
+}
+.sti-medalje {
+  position: absolute;
+  right: -16px;
+  bottom: -22px;
+  width: 34%;
+  max-width: 76px;
+  height: auto;
+}
+.sti-ridder {
+  position: absolute;
+  left: -24%;
+  bottom: -16%;
+  height: 72%;
+  width: auto;
+  animation: sti-hop 0.8s ease-in-out infinite alternate;
+}
+@keyframes sti-hop {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-10px);
+  }
+}
+
+/* Landskabernes farver bag forhåndsbillederne. */
+.land-sne .sti-billede,
+.land-sne .start-billede,
+.start-banebillede.land-sne {
+  background: #dfeef7;
+}
+.land-vulkan .sti-billede,
+.land-vulkan .start-billede,
+.start-banebillede.land-vulkan {
+  background: #6f6660;
+}
+.land-jungle .sti-billede,
+.land-jungle .start-billede,
+.start-banebillede.land-jungle {
+  background: #2f7a3a;
+}
+.land-oe .sti-billede,
+.land-oe .start-billede,
+.start-banebillede.land-oe {
+  background: #2f7fb8;
+}
+
+/* ---------- 2b. Mine og alles baner: gitteret ---------- */
+.start-gitter {
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 236px);
+  grid-auto-rows: 180px;
+  justify-content: center;
+  align-content: start;
+  gap: 18px 20px;
+  overflow-y: auto;
+  padding: 4px 4px 10px;
+}
+.start-kort {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: var(--skygge);
+  overflow: hidden;
+}
+.start-billede {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #cfe9f5;
+}
+.start-medalje {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  width: 58px;
+  height: 58px;
+}
+.start-ny,
+.start-ny .start-billede {
+  background: #ffd23f;
+}
+.start-ny .start-billede img {
+  width: 110px;
+  height: 110px;
+}
+.start-tom,
+.start-tom .start-billede {
+  background: #e8eef5;
+}
+.start-titel {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.start-titel img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.start-skaber,
+.start-status {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 28px;
+  line-height: 1;
+}
+.start-status {
+  left: 52px;
+}
+.start-status img {
+  width: 32px;
+  height: 32px;
+}
+.start-status.status-venter {
+  background: #ffd23f;
+}
+
+/* ---------- 3. Banen: billedet, målet og de tre modstandere ---------- */
+.start-bane {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 20px;
+}
+.start-bane-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px;
+  min-height: 0;
+}
+.start-bane.uden-maal .start-bane-top {
+  grid-template-columns: minmax(0, 1fr);
+}
+.start-banebillede,
+.start-maal,
+.start-modstander {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 0;
+  border: 5px solid #fff;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--skygge);
+}
+.start-banebillede {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #cfe9f5;
+  overflow: hidden;
+}
+.start-maal {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px;
+}
+.maal-bygning {
+  height: 86%;
+  max-width: 68%;
+  object-fit: contain;
+}
+.maal-ikon {
+  height: 36%;
+  max-width: 30%;
+  object-fit: contain;
+}
+.start-modstandere {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  min-height: 0;
+}
+.start-modstander {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 10px 14px;
+}
+.start-modstander.on {
+  border-color: #1d3557;
+  background: #ffd23f;
+}
+.modstander-hold {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+.modstander-hold img {
+  width: 54%;
+  max-height: 100%;
+  margin: 0 -14%;
+  object-fit: contain;
+  object-position: bottom;
+}
+.modstander-hold img.stor {
+  position: relative;
+  z-index: 1;
+}
+.modstander-medalje {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 84px;
+  height: 84px;
+}
+.modstander-play {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 88px;
+  height: 88px;
+  border: 5px solid #fff;
+  border-radius: 999px;
+  background: #2e9e4f;
+  box-shadow: var(--skygge);
+}
+.modstander-play img {
+  width: 44px;
+  height: 44px;
+  margin-left: 6px;
+}
+/* Rette, smide ud og dele: runde knapper på banens billede. */
+.start-handling {
+  position: absolute;
+  bottom: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 4px solid #fff;
+  border-radius: 999px;
+  background: #ffd23f;
+  box-shadow: var(--skygge);
+}
+.start-handling img {
+  width: 42px;
+  height: 42px;
+}
+.start-handling[data-knap='ret-bane'] {
+  left: 10px;
+}
+.start-slet {
+  right: 10px;
+  background: #fff;
+}
+.start-slet.klar {
+  background: #ff5a4a;
+}
+.start-del {
+  top: 10px;
+  bottom: auto;
+  right: 10px;
+  background: #57d163;
+}
+.start-del.sender {
+  animation: sender 0.8s ease-in-out infinite alternate;
+}
+@keyframes sender {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-8px);
+  }
+}
+.start-banebillede .start-titel {
+  top: auto;
+  bottom: 14px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+/* ---------- Højkant (iPad og telefon): forsiden i rækker ---------- */
+@media (orientation: portrait) {
+  .start-forside {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'ev ev' 'byg mine' 'alle album';
+  }
+  .start-forside.uden-mine {
+    grid-template-areas: 'ev ev' 'byg alle' 'album album';
+  }
+  .doer-eventyr img {
+    width: 40%;
+    margin: 0 -10%;
+  }
+  .doer-eventyr img:nth-child(2) {
+    width: 40%;
+  }
+}
+
+/* ---------- Telefon (på langs og på højkant) ---------- */
+@media (max-width: 600px), (max-height: 500px) {
+  .start {
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(#7fd3ee 0, #7fd3ee 46px, #8fd15c 46px);
+  }
+  .start-forside,
+  .start-bane,
+  .start-bane-top,
+  .start-modstandere {
+    gap: 12px;
+  }
+  .start-doer,
+  .start-banebillede,
+  .start-maal,
+  .start-modstander {
+    border-radius: 22px;
+  }
+  .start-fortsaet {
+    width: 88px;
+    height: 88px;
+    border-width: 5px;
+  }
+  .start-fortsaet img {
+    width: 42px;
+    height: 42px;
+  }
+  .start-gitter {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-auto-rows: 120px;
+    gap: 12px;
+  }
+  .start-medalje {
+    width: 44px;
+    height: 44px;
+  }
+  .start-skaber,
+  .start-status {
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+  }
+  .start-status img {
+    width: 26px;
+    height: 26px;
+  }
+  .start-status {
+    left: 44px;
+  }
+  .start-ny .start-billede img {
+    width: 72px;
+    height: 72px;
+  }
+  .modstander-medalje {
+    width: 48px;
+    height: 48px;
+    top: 4px;
+    right: 4px;
+  }
+  .modstander-play {
+    width: 72px;
+    height: 72px;
+  }
+  .modstander-play img {
+    width: 36px;
+    height: 36px;
+  }
+  .start-handling {
+    width: 64px;
+    height: 64px;
+  }
+  .start-handling img {
+    width: 38px;
+    height: 38px;
+  }
+  .sti-medalje {
+    right: -10px;
+    bottom: -16px;
+  }
+}
+
+/* Telefon: modstanderne som brede kort med fjenderne til venstre og play til højre. */
+@media (max-width: 600px), (max-height: 500px) {
+  .start-modstander {
+    flex-direction: row;
+    padding: 6px 12px;
+  }
+  .modstander-hold {
+    height: 100%;
+    justify-content: flex-start;
+  }
+
+  .modstander-medalje {
+    position: static;
+    flex-shrink: 0;
+  }
+}
+/* Telefon på højkant: banens billede og mål øverst, og de tre modstandere under hinanden. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .start-bane {
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 2.2fr);
+  }
+  .start-bane-top {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .start-modstandere {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Telefon på langs: lavere billede øverst, modstanderne side om side. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .start-bane {
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+  .start-modstander {
+    flex-direction: column;
+    padding: 4px 6px;
+  }
+  .modstander-hold {
+    width: 100%;
+    justify-content: center;
+    padding-right: 56px;
+    box-sizing: border-box;
+  }
+  .modstander-hold img {
+    width: 52%;
+  }
+  .modstander-medalje {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+  .modstander-play {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 64px;
+    height: 64px;
+  }
+}

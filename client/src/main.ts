@@ -15,7 +15,7 @@ import { Spil } from './ui/spil';
 import { lyd } from './ui/hud';
 import { lydspiller } from './ui/lydspiller';
 import { musik } from './ui/musik';
-import { visStart, type Fane, type StartBane } from './ui/start';
+import { visStart, type StartBane, type StartSide } from './ui/start';
 import { tegnForhaand, tegnForhaandKlar, terraenFarve } from './render/forhaand';
 import { bygBillede, figurBillede } from './ui/billeder';
 import { browserStore } from './core/profil';
@@ -160,10 +160,8 @@ const kunKort = params.get('kort') === 'proeve';
 let spil: Spil | null = null;
 let banevalg: HTMLElement | null = null;
 let editor: Editor | null = null;
-/** Fanen på startskærmen: spillets egne baner, børnenes baner fra editoren eller de fælles baner i portalen. */
-let fane: Fane = 'spillet';
-/** Det valgte kort i hver fane (så det bliver valgt, når startskærmen vises igen). */
-const valgtKort: Partial<Record<Fane, string | null>> = {};
+/** Hvor startskærmen står (forsiden, en liste eller en bane), så den står samme sted, når den vises igen. */
+let startSide: StartSide = { side: 'forside' };
 /** Den bane, PRØV i editoren spiller (Tiled-JSON). */
 let proevBane: string | null = null;
 const PROEV = 'proev';
@@ -244,9 +242,15 @@ function visBaner(): void {
     });
   banevalg = visStart(
     stage,
-    { baner: startBaner, sandkasse, svaerhed: f.svaerhed, gemt: !!hentGemtSpil(lager, spiller()), egne, delte, fane, valgt: valgtKort },
+    { baner: startBaner, sandkasse, gemt: !!hentGemtSpil(lager, spiller()), egne, delte, side: startSide },
     {
-      spil: (navn, s) => (navn.startsWith('egen-') ? startEgen(navn, s) : erDeltNavn(navn) ? void startDelt(navn, s) : startBane(navn, s)),
+      spil: (navn, s) => {
+        // Den sidst valgte sværhed huskes (?bane= og FORTSÆT bruger den).
+        gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s });
+        if (navn.startsWith('egen-')) startEgen(navn, s);
+        else if (erDeltNavn(navn)) void startDelt(navn, s);
+        else startBane(navn, s);
+      },
       editor: (navn) => {
         if (!navn) return aabnEditor(hentKladde(lager, spiller()), 'kladde');
         if (navn.startsWith('egen-')) return aabnEditor(hentEgenBane(lager, spiller(), navn.slice('egen-'.length)), 'ret');
@@ -259,7 +263,6 @@ function visBaner(): void {
         });
       },
       del: (navn) => void del(navn),
-      valgt: (f, n) => (valgtKort[f] = n),
       slet: (navn) => {
         sletEgenBane(lager, spiller(), navn.slice('egen-'.length));
         forhaand.delete(navn);
@@ -270,15 +273,16 @@ function visBaner(): void {
           gemFremskridt(lager, spiller(), { ...fr, stjerner });
         }
       },
-      fane: (x) => {
-        fane = x;
-        // De fælles baner hentes igen, når fanen vises (de kan være godkendt siden sidst).
-        if (x !== 'spillet') void opdaterPortal();
+      side: (s) => {
+        const ny = s.side !== startSide.side;
+        startSide = s;
+        // De fælles baner hentes igen, når mine eller alles baner vises (de kan være godkendt siden sidst).
+        if (ny && (s.side === 'mine' || s.side === 'alle')) void opdaterPortal();
       },
-      svaerhed: (s) => gemFremskridt(lager, spiller(), { ...hentFremskridt(lager, spiller()), svaerhed: s }),
+      tilbage: (gaa) => topTilbage(gaa),
       fortsaet,
       album: () => {
-        // I albummet går tilbage-pilen til startskærmen (lukker albummet), som albummets egen pil.
+        // I albummet går tilbage-pilen til forsiden (lukker albummet), som albummets egen pil.
         const a = visAlbum(stage, { figurer: albumFigurer(katalog), fundet: hentAlbum(lager, spiller()), lydFor: (n) => katalog.figurer.get(n)?.lyd }, () => topTilbage(null));
         topTilbage(() => {
           a.remove();
@@ -434,8 +438,7 @@ function efterLogin(): void {
       // Banen er normalt flyttet fra gæsten til profilen lige før: brug den, i stedet for at lave en kopi.
       const g = findEgenBane(lager, id, tiled) ?? gemEgenBane(lager, id, tiled, Date.now());
       if (g) {
-        fane = 'boern';
-        valgtKort.boern = egenNavn(g.id);
+        startSide = { side: 'bane', bane: egenNavn(g.id), fra: 'mine' };
         void send(tiled, g.id, false).then(() => banevalg && visBaner());
       }
     }
@@ -494,7 +497,7 @@ function aabnEditor(tiled: string | null, maade: 'kladde' | 'ret' | 'proev'): vo
     nyKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
   } else if (!fundet) nyKladde(lager, spiller(), JSON.stringify(skrivTiled(bane)));
   const tilStart = () => {
-    fane = 'boern';
+    startSide = { side: 'mine' };
     visBaner();
   };
   editor = new Editor(stage, bane, katalog, {

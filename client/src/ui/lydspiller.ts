@@ -173,6 +173,8 @@ export const EKSTRA_ORD = [
   // baneeditoren (fase 9): terrænet, størrelserne og landskaberne
   'graes', 'skov', 'vand', 'vadested', 'bjerg', 'guld', 'lava', 'lille', 'mellem', 'stor',
   'skoven', 'flod', 'vulkan', 'sne', 'jungle', 'oe',
+  // forsiden (13/12-2026): de nye kort. Optagelserne mangler endnu; indtil da er der stille.
+  'eventyr', 'mine-baner', 'alles-baner',
 ] as const;
 
 /** Navnene på de indtalte ord (til tests). */
