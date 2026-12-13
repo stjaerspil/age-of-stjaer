@@ -8,6 +8,8 @@ const markedsplads: BygningsData = {
   pris: { trae: 120, guld: 40 },
   byggetid: 14,
   kanBygges: true,
+  kraever: 'moelle',
+  kunEn: true,
   evner: { marked: { give: 50, faa: 30, karavane: 90, gave: 20 } },
 };
 export default markedsplads;

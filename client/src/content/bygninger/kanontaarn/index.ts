@@ -11,6 +11,7 @@ const kanontaarn: BygningsData = {
   pris: { trae: 100, guld: 100 },
   byggetid: 14,
   kanBygges: true,
+  kraever: 'kaserne',
   evner: { skyder: { skade: 24, raekkevidde: 6.5, pause: 2.6, omraade: 1.5 }, opgraderes: { niveauer: 2, trae: 50, guld: 80, fast: 1, kunUdseende: 1 } },
 };
 export default kanontaarn;

@@ -8,6 +8,8 @@ const dyrehule: BygningsData = {
   pris: { trae: 120, guld: 120 },
   byggetid: 16,
   kanBygges: true,
+  kraever: 'kaserne',
+  kunEn: true,
   evner: { laver: { figurer: ['elefant', 'drage', 'abe', 'oern', 'jordhaj', 'lavabamse', 'pindsvin', 'pingvin'] } },
 };
 export default dyrehule;

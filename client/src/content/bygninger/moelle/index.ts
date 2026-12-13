@@ -8,6 +8,7 @@ const moelle: BygningsData = {
   pris: { trae: 120, guld: 60 },
   byggetid: 12,
   kanBygges: true,
+  kraever: 'kaserne',
   evner: { 'laver-ressourcer': { trae: 3, guld: 3, hver: 4 } },
 };
 export default moelle;

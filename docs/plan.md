@@ -279,3 +279,20 @@ Går forud for teksten ovenfor, hvor de to er uenige.
 - Arbejderne går selv i gang som i Borgvogterne: de tre fra start henter træ, guld og træ, en ny arbejder tager det, færrest henter, og efter et byggeri går arbejderen tilbage til sit arbejde.
 - Et tryk på en arbejder åbner byggemenuen. Byg-knappen i hjørnet er der stadig som genvej.
 - De tre huskebokse (gruppeknapper) er fjernet. Børnene forstod dem ikke. ALLE-knappen er der stadig.
+
+### 13. december 2026: trappen i byggemenuen
+
+Byggemenuen viste alle 20 bygninger fra start, og ingen kunne overskue det. Nu låses de op trin for trin (`client/src/core/trappe.ts`):
+
+| Trin | Åbner når | Bygninger |
+|---|---|---|
+| 1 | fra start | hus, mur, kaserne, tårn |
+| 2 | kasernen står | voldgrav, mølle, kanontårn, dyrehule |
+| 3 | møllen står | bistade, udkigstårn, kattecafé, markedsplads |
+| 4 | markedspladsen står | trampolin, dyrehospital, troldmandstårn, værksted |
+| 5 | værkstedet står | havn, dinorede |
+
+- Menuen viser de åbne bygninger og kun det næste trin, gråt med lås. Foran de låste står nøglebygningen. Nye knapper får en stjerne, til de er prøvet.
+- Det åbnede bliver ved med at være åbent i resten af spillet. Trappen gælder i hvert spil for sig, også i sandkassen, børnenes egne baner og de fælles baner. Fjenden er ikke omfattet.
+- Det, man kun har brug for én af, forsvinder fra menuen, mens man har det, og kommer igen, hvis det væltes: kaserne, markedsplads, værksted, troldmandstårn, dyrehule, dinorede, dyrehospital, kattecafé og havn (Martins liste). Resten kan bygges igen og igen.
+- Trinene står i bygningernes egne filer (`kraever` og `kunEn`).

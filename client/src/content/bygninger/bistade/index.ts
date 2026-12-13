@@ -8,6 +8,7 @@ const bistade: BygningsData = {
   pris: { trae: 60, guld: 40 },
   byggetid: 8,
   kanBygges: true,
+  kraever: 'moelle',
   evner: { svaerm: { skade: 5, raekkevidde: 3, pause: 20, afstand: 3 } },
 };
 export default bistade;

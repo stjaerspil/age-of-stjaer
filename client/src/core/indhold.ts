@@ -33,6 +33,10 @@ export interface BygningsData {
   staarPaa?: Terraen[];
   /** Kan barnet bygge den? Borgen og fjendens ting kan ikke. */
   kanBygges: boolean;
+  /** Trappen i byggemenuen (core/trappe.ts): bygningen åbner, når denne nøglebygning har stået færdig. Mangler den, er den åben fra start. */
+  kraever?: string;
+  /** Man har kun brug for én: den forsvinder fra byggemenuen, så længe man har den. */
+  kunEn?: boolean;
   /** Bygges ved at trække en linje med fingeren (mur, voldgrav). Kun 1x1. */
   traekkes?: boolean;
   /** Skal ligge lige ved vandet (havnen), så skibene kan komme ud. */

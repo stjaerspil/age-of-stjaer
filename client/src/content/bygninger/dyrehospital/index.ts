@@ -8,6 +8,8 @@ const dyrehospital: BygningsData = {
   pris: { trae: 100, guld: 60 },
   byggetid: 14,
   kanBygges: true,
+  kraever: 'markedsplads',
+  kunEn: true,
   evner: { heler: { styrke: 5, raekkevidde: 4, pause: 1.5 }, laver: { figurer: ['enhjoerning'] } },
 };
 export default dyrehospital;

@@ -8,6 +8,8 @@ const havn: BygningsData = {
   pris: { trae: 180, guld: 80 },
   byggetid: 16,
   kanBygges: true,
+  kraever: 'vaerksted',
+  kunEn: true,
   vedVand: true,
   kunHold: 'spiller',
   lyd: 'plask',
