@@ -18,18 +18,34 @@ const STI = '/spil/aos/';
 
 async function start(size, portal, sti = STI) {
   const s = await open(browser, size, sti, portal.installer);
-  await s.page.waitForSelector('.start', { timeout: 20000 });
+  await s.page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 20000 });
   return { ...s, f: await fingre(s.page) };
 }
 
-/** Tegn og gem en bane i editoren (som gæst eller spiller), og gå tilbage til børnenes baner. */
+/** Den fælles tilbage-pil: ét trin tilbage (banen -> listen -> forsiden). */
+async function tilbage(page, gange = 1) {
+  for (let i = 0; i < gange; i++) {
+    await page.getByTestId('home').click();
+    await vent(page, 200);
+  }
+}
+
+/** Tryk på den første af barnets egne baner i mine baner, så banens side med modstanderne vises. */
+async function foersteEgen(page, f) {
+  await page.waitForSelector('.start[data-side="mine"] [data-knap^="bane-egen-"]', { timeout: 15000 });
+  await trykPaaKnap(page, f, await page.locator('[data-knap^="bane-egen-"]').first().getAttribute('data-knap'));
+  await page.waitForSelector('.start[data-side="bane"]', { timeout: 15000 });
+}
+
+/** Tegn og gem en bane i editoren (som gæst eller spiller) fra forsiden, og vis banens side. */
 async function lavBane(page, f) {
-  await trykPaaKnap(page, f, 'editor');
+  await trykPaaKnap(page, f, 'mine');
+  await trykPaaKnap(page, f, 'ny-bane');
   await page.waitForFunction(() => window.aos.editor() && document.querySelector('.editor'), null, { timeout: 15000 });
   await vent(page, 600);
   await trykPaaKnap(page, f, 'gem');
   await trykPaaKnap(page, f, 'tilbage');
-  await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
+  await foersteEgen(page, f);
 }
 
 async function storeKnapperUdenTekst(page) {
@@ -45,7 +61,7 @@ describe('fælles baner i portalen', () => {
     const { context, page, errors, f } = await start('ipad', portal);
     try {
       await lavBane(page, f);
-      assert.equal(await page.locator('[data-knap="del-bane"]').count(), 1, 'DEL ved den valgte bane');
+      assert.equal(await page.locator('[data-knap="del-bane"]').count(), 1, 'DEL på banens side');
       await storeKnapperUdenTekst(page);
       await screenshot(page, 'del-knap-ipad');
       // DEL uden login: portalens login, og tilbage til spillet
@@ -70,16 +86,18 @@ describe('fælles baner i portalen', () => {
       assert.equal(await page.locator('[data-knap="del-bane"]').count(), 0);
       await screenshot(page, 'del-venter-ipad');
       // de ventende vises også under de fælles baner (kun for barnet selv), med timeglas
-      await trykPaaKnap(page, f, 'fane-alle');
+      await tilbage(page, 2);
+      await trykPaaKnap(page, f, 'alle');
       assert.equal(await page.locator(`[data-knap="bane-delt-${i.id}"] .start-status.status-venter`).count(), 1);
 
       // Martin godkender i portalen: banen er godkendt (flueben), og alle kan spille den
       portal.godkend(i.id);
       await page.reload();
-      await page.waitForSelector('.start', { timeout: 20000 });
-      await trykPaaKnap(page, f, 'fane-boern');
+      await page.waitForSelector('.start [data-knap="mine"]', { timeout: 20000 });
+      await trykPaaKnap(page, f, 'mine');
       await page.waitForSelector('.start-status.status-godkendt', { timeout: 15000 });
-      await trykPaaKnap(page, f, 'fane-alle');
+      await tilbage(page);
+      await trykPaaKnap(page, f, 'alle');
       const kort = `bane-delt-${i.id}`;
       await page.waitForSelector(`[data-knap="${kort}"] .start-skaber`, { timeout: 15000 });
       assert.equal(await page.locator(`[data-knap="${kort}"] .start-status`).count(), 0);
@@ -87,6 +105,8 @@ describe('fælles baner i portalen', () => {
       await page.waitForFunction((k) => document.querySelector(`[data-knap="${k}"] .start-billede img`)?.naturalWidth > 0, kort, { timeout: 15000 });
       await screenshot(page, 'faelles-baner-ipad');
       await trykPaaKnap(page, f, kort);
+      await screenshot(page, 'faelles-bane-modstander-ipad');
+      await trykPaaKnap(page, f, 'spil-normal');
       await page.waitForSelector(`body[data-spil="delt-${i.id}"]`, { timeout: 20000 });
       assert.deepEqual(errors, []);
     } finally {
@@ -100,21 +120,24 @@ describe('fælles baner i portalen', () => {
     const oedelagt = portal.laeg({ data: { version: 1, tiled: { width: 3, height: 3, layers: 'nej' } }, title: 'Kat' });
     const { context, page, errors, f } = await start('ipad', portal);
     try {
-      await trykPaaKnap(page, f, 'fane-alle');
+      await trykPaaKnap(page, f, 'alle');
       await page.waitForSelector(`[data-knap="bane-delt-${oedelagt.id}"]`, { timeout: 15000 });
       await trykPaaKnap(page, f, `bane-delt-${oedelagt.id}`);
-      await trykPaaKnap(page, f, `bane-delt-${oedelagt.id}`);
+      await trykPaaKnap(page, f, 'spil-normal');
       await vent(page, 1500);
       assert.equal(await page.evaluate(() => document.body.dataset.spil ?? null), null, 'den ødelagte bane startes ikke');
       assert.ok((await page.evaluate(() => window.aos.lyde())).includes('forkert'));
       // ret en andens bane: den bliver barnets egen, nye bane i editoren
+      await tilbage(page);
       await trykPaaKnap(page, f, `bane-delt-${god.id}`);
       await trykPaaKnap(page, f, 'ret-bane');
       await page.waitForFunction((n) => window.aos.editor()?.n === n, skovBane.width, { timeout: 15000 });
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
-      await trykPaaKnap(page, f, 'fane-alle');
+      await page.waitForSelector('.start[data-side="mine"]', { timeout: 15000 });
+      await tilbage(page);
+      await trykPaaKnap(page, f, 'alle');
       await trykPaaKnap(page, f, `bane-delt-${god.id}`);
+      await trykPaaKnap(page, f, 'spil-let');
       await page.waitForSelector(`body[data-spil="delt-${god.id}"]`, { timeout: 20000 });
       assert.deepEqual(errors, []);
     } finally {
@@ -127,11 +150,12 @@ describe('fælles baner i portalen', () => {
     const venter = portal.laeg({ status: 'pending', data: { version: 1, tiled: skovBane }, title: 'Enhjørning' });
     const { context, page, errors, f } = await start('ipad', portal);
     try {
-      await trykPaaKnap(page, f, 'fane-alle');
+      await trykPaaKnap(page, f, 'alle');
       const kort = `bane-delt-${venter.id}`;
       await page.waitForSelector(`[data-knap="${kort}"] .start-status.status-venter`, { timeout: 15000 });
       await screenshot(page, 'martin-ventende-ipad');
       await trykPaaKnap(page, f, kort);
+      await trykPaaKnap(page, f, 'spil-svaer');
       await page.waitForSelector(`body[data-spil="delt-${venter.id}"]`, { timeout: 20000 });
       assert.deepEqual(errors, []);
     } finally {
@@ -145,7 +169,8 @@ describe('fælles baner i portalen', () => {
     try {
       await lavBane(page, f);
       // penslen åbner kladden: tegn lidt vand, og gå tilbage uden at gemme
-      await trykPaaKnap(page, f, 'editor');
+      await tilbage(page);
+      await trykPaaKnap(page, f, 'ny-bane');
       await page.waitForFunction(() => window.aos.editor() && document.querySelector('.editor'), null, { timeout: 15000 });
       await vent(page, 600);
       await trykPaaKnap(page, f, 'mal-vand');
@@ -154,15 +179,15 @@ describe('fælles baner i portalen', () => {
       const til = await ternPunkt(page, borg.kol + 12, borg.raek - 6);
       await f.bevaeg([[fra.x, fra.y]], [[til.x, til.y]], 16);
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
       // ret den gemte bane: kladden gemmes først som en ny bane
+      await foersteEgen(page, f);
       await trykPaaKnap(page, f, 'ret-bane');
       await page.waitForFunction(() => window.aos.editor(), null, { timeout: 15000 });
       const liste = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:egne-baner')));
       assert.equal(liste.length, 2, 'kladden er gemt som en ny bane');
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
-      assert.equal(await page.locator('.start-kort-boks').count(), 2);
+      await page.waitForSelector('.start[data-side="mine"]', { timeout: 15000 });
+      assert.equal(await page.locator('[data-knap^="bane-egen-"]').count(), 2);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -174,7 +199,7 @@ describe('fælles baner i portalen', () => {
     portal.laeg({ data: { version: 1, tiled: skovBane }, title: 'Ridder' });
     const { context, page, errors, f } = await start('telefon', portal);
     try {
-      await trykPaaKnap(page, f, 'fane-alle');
+      await trykPaaKnap(page, f, 'alle');
       await page.waitForSelector('.start-skaber', { timeout: 15000 });
       await storeKnapperUdenTekst(page);
       await screenshot(page, 'faelles-baner-telefon');

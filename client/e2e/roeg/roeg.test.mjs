@@ -15,7 +15,7 @@ after(async () => browser?.close());
 const STI = '/spil/aos/';
 
 describe('røgtest', () => {
-  it('startskærmen under /spil/aos/ har den fælles top og store knapper, og et tryk starter den første bane', async () => {
+  it('forsiden under /spil/aos/ har den fælles top og store knapper, og eventyret, stien og en modstander starter den første bane', async () => {
     const portal = falskPortal();
     const { context, page, errors } = await open(browser, 'ipad', STI, portal.installer);
     try {
@@ -25,28 +25,46 @@ describe('røgtest', () => {
       assert.match(csp, /script-src 'self';/);
       assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
 
-      await page.waitForSelector('.start [data-knap^="bane-"]', { timeout: 20000 });
+      await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 20000 });
       await page.waitForSelector('.st-top[data-klar]', { timeout: 15000 });
       assert.equal(await page.locator('.st-top > a, .st-top > details > summary').count(), 2, 'tilbage-pil og burgermenu');
-      for (const k of await page.locator('.start button:visible').all()) {
-        const b = await k.boundingBox();
-        assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: ${b.width} x ${b.height}`);
-      }
-      await screenshot(page, 'roeg-start-ipad');
-      await trykPaaKnap(page, await fingre(page), 'bane-skoven-1-vaelt-borgen');
+      const storeKnapper = async () => {
+        for (const k of await page.locator('.start button:visible').all()) {
+          const b = await k.boundingBox();
+          assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: ${b.width} x ${b.height}`);
+        }
+      };
+      await storeKnapper();
+      assert.equal((await page.locator('.start').innerText()).trim(), '', 'ingen tekst');
+      await screenshot(page, 'roeg-forside-ipad');
+      const f = await fingre(page);
+      await trykPaaKnap(page, f, 'eventyr');
+      await page.waitForSelector('.start[data-side="eventyr"] .sti-stop.naeste', { timeout: 15000 });
+      await storeKnapper();
+      await screenshot(page, 'roeg-sti-ipad');
+      await trykPaaKnap(page, f, 'bane-skoven-1-vaelt-borgen');
+      await page.waitForSelector('.start[data-side="bane"] [data-knap="spil-let"].on', { timeout: 15000 });
+      assert.equal(await page.locator('.start-modstander').count(), 3, 'tre modstandere');
+      await storeKnapper();
+      await screenshot(page, 'roeg-modstander-ipad');
+      await trykPaaKnap(page, f, 'spil-let');
       await page.waitForSelector('body[data-spil="skoven-1-vaelt-borgen"]', { timeout: 20000 });
       assert.equal(await page.locator('.start').count(), 0, 'startskærmen er væk');
 
-      // Tilbage-pilen går ét skridt tilbage: fra banen til startskærmen (spillet gemmes), og derfra til kortet.
+      // Tilbage-pilen går ét skridt tilbage: fra banen til modstanderne (spillet gemmes), stien, forsiden og kortet.
       const pil = page.getByTestId('home');
       assert.equal(await pil.getAttribute('data-maal'), 'spil', 'i banen går pilen til spillets menu');
       await page.waitForTimeout(400);
       await pil.click();
-      await page.waitForSelector('.start [data-knap="fortsaet-gemt"]', { timeout: 20000 });
+      await page.waitForSelector('.start[data-side="bane"]', { timeout: 20000 });
       assert.equal(await page.locator('body[data-spil]').count(), 0, 'banen er lukket');
       assert.ok(new URL(page.url()).pathname.startsWith(STI), 'stadig i spillet');
-      assert.equal(await pil.getAttribute('data-maal'), 'kort', 'på startskærmen går pilen til kortet');
-      await screenshot(page, 'roeg-tilbage-til-start-ipad');
+      await pil.click();
+      await page.waitForSelector('.start[data-side="eventyr"]', { timeout: 5000 });
+      await pil.click();
+      await page.waitForSelector('.start [data-knap="fortsaet-gemt"]:visible', { timeout: 5000 });
+      assert.equal(await pil.getAttribute('data-maal'), 'kort', 'på forsiden går pilen til kortet');
+      await screenshot(page, 'roeg-tilbage-til-forside-ipad');
       await page.getByTestId('menu').click();
       assert.equal(await page.getByTestId('kort').getAttribute('href'), '/', 'burgermenuen har altid Til bykortet');
       assert.deepEqual(errors, []);
@@ -100,14 +118,16 @@ describe('røgtest', () => {
     const portal = falskPortal();
     const { context, page, errors } = await open(browser, 'ipad', STI, portal.installer);
     try {
-      await page.waitForSelector('.start', { timeout: 20000 });
+      await page.waitForSelector('.start [data-knap="mine"]', { timeout: 20000 });
       const f = await fingre(page);
-      await trykPaaKnap(page, f, 'editor');
+      await trykPaaKnap(page, f, 'mine');
+      await trykPaaKnap(page, f, 'ny-bane');
       await page.waitForFunction(() => window.aos.editor() && document.querySelector('.editor'), null, { timeout: 20000 });
       await page.waitForTimeout(600);
       await trykPaaKnap(page, f, 'gem');
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
+      await page.waitForSelector('.start[data-side="mine"] [data-knap^="bane-egen-"]', { timeout: 15000 });
+      await trykPaaKnap(page, f, await page.locator('[data-knap^="bane-egen-"]').first().getAttribute('data-knap'));
       await trykPaaKnap(page, f, 'del-bane');
       await page.waitForSelector('.start-status.status-venter', { timeout: 20000 });
       assert.equal(portal.logIndKald, 1, 'portalens login');
@@ -121,16 +141,26 @@ describe('røgtest', () => {
     }
   });
 
-  it('startskærmen passer på en telefon på højkant, og SPIL kan ses', async () => {
+  it('forsiden, stien og modstanderne passer på en telefon på højkant, og alle play-knapper kan ses', async () => {
     const { context, page, errors } = await open(browser, 'hoejkant', STI);
     try {
-      await page.waitForSelector('.start [data-knap="spil"]', { timeout: 20000 });
+      await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 20000 });
       const vp = page.viewportSize();
-      const spil = await page.locator('.start [data-knap="spil"]').boundingBox();
-      assert.ok(spil.width >= 63.5 && spil.height >= 63.5, `SPIL er stor nok: ${spil.width} x ${spil.height}`);
-      assert.ok(spil.x >= 0 && spil.x + spil.width <= vp.width + 0.5 && spil.y + spil.height <= vp.height + 0.5, 'SPIL er inde på skærmen');
+      const inde = async (navn) => {
+        const b = await page.locator(`.start [data-knap="${navn}"]`).boundingBox();
+        assert.ok(b.width >= 63.5 && b.height >= 63.5, `${navn} er stor nok: ${b.width} x ${b.height}`);
+        assert.ok(b.x >= 0 && b.x + b.width <= vp.width + 0.5 && b.y + b.height <= vp.height + 0.5, `${navn} er inde på skærmen`);
+      };
+      for (const n of ['eventyr', 'byg-frit', 'alle', 'album']) await inde(n);
+      assert.equal(await page.locator('[data-knap="mine"]').count(), 0, 'ingen mine baner på telefon');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ingen vandret rulning');
-      await screenshot(page, 'roeg-start-telefon');
+      await screenshot(page, 'roeg-forside-telefon');
+      const f = await fingre(page);
+      await trykPaaKnap(page, f, 'eventyr');
+      await trykPaaKnap(page, f, 'bane-skoven-1-vaelt-borgen');
+      await page.waitForSelector('.start[data-side="bane"]', { timeout: 15000 });
+      for (const s of ['let', 'normal', 'svaer']) await inde(`spil-${s}`);
+      await screenshot(page, 'roeg-modstander-telefon');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -151,7 +181,7 @@ describe('røgtest', () => {
     };
     const { context, page, errors } = await open(browser, 'ipad', STI, langsomTop);
     try {
-      await page.waitForSelector('.start [data-knap^="bane-"]', { timeout: 20000 });
+      await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 20000 });
       await page.waitForSelector('.st-top[data-klar] [data-testid="home"]', { state: 'visible', timeout: 20000 });
       assert.equal(await page.locator('.st-top').count(), 1, 'toppen tegnes kun én gang');
       assert.equal(await page.locator('.st-top [data-testid="home"]').getAttribute('href'), '/');

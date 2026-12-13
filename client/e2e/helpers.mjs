@@ -106,10 +106,22 @@ export async function trykPaaKnap(page, f, navn) {
   // CI-maskinen kan være meget langsom, så vent på knappen i stedet for at kræve den med det samme
   const knap = page.locator(`[data-knap="${navn}"]`);
   await knap.waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+  // En bane på eventyrets sti kan ligge uden for skærmen på en telefon: rul den frem først.
+  await knap.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
   const b = await knap.boundingBox();
   if (!b) throw new Error(`knappen ${navn} kan ikke ses`);
   await f.tryk(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(200);
+}
+/**
+ * Start en af spillets baner fra forsiden, som et barn gør det: eventyret, banen på stien og en modstander
+ * (let, normal eller svær).
+ */
+export async function spilBane(page, f, bane, svaerhed = 'normal') {
+  await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 30000 });
+  await trykPaaKnap(page, f, 'eventyr');
+  await trykPaaKnap(page, f, `bane-${bane}`);
+  await trykPaaKnap(page, f, `spil-${svaerhed}`);
 }
 export async function trykPaaTern(page, f, kol, raek) {
   const p = await ternPunkt(page, kol, raek);

@@ -45,29 +45,47 @@ async function trykKnap(page, f, navn) {
   await vent(page);
 }
 
-describe('startskærmen', () => {
-  it('viser banerne som billeder med stjerner og lås, og et tryk på det valgte kort starter banen', async () => {
+describe('forsiden', () => {
+  it('forsiden har fem store billedkort, eventyret viser banerne på en sti med lås, og en modstander starter banen', async () => {
     const { context, page, errors } = await open(browser, 'ipad', '/');
     try {
-      await page.waitForSelector('.start [data-knap^="bane-"]', { timeout: 15000 });
-      const knapper = await page.locator('.start-gitter [data-knap^="bane-"]').all();
-      assert.ok(knapper.length >= 6, `mindst 6 baner med fjender: ${knapper.length}`);
-      for (const k of await page.locator('.start button:visible').all()) {
-        const b = await k.boundingBox();
-        assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: store knapper`);
-      }
-      assert.equal((await page.locator('.start').innerText()).trim(), '', 'ingen tekst');
-      // en ny spiller: kun den første bane er åben, resten har en lås
-      assert.equal(await page.locator('.start-kort.laast').count(), knapper.length - 1);
+      await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 15000 });
+      const store = async () => {
+        for (const k of await page.locator('.start button:visible').all()) {
+          const b = await k.boundingBox();
+          assert.ok(b.width >= 64 && b.height >= 64, `${await k.getAttribute('data-knap')}: store knapper`);
+        }
+        assert.equal((await page.locator('.start').innerText()).trim(), '', 'ingen tekst');
+      };
+      for (const n of ['eventyr', 'byg-frit', 'mine', 'alle', 'album']) assert.equal(await page.locator(`[data-knap="${n}"]`).count(), 1, n);
       assert.equal(await page.locator('[data-knap="fortsaet-gemt"]:visible').count(), 0, 'intet gemt spil');
-      await screenshot(page, 'start-ny-ipad');
+      assert.equal(await page.locator('.start [class*="stjerne"], .start img[src*="stjerne"]').count(), 0, 'ingen stjerner');
+      await store();
+      await screenshot(page, 'start-forside-ipad');
       const f = await fingre(page);
-      // en låst bane starter ikke
+      await trykKnap(page, f, 'eventyr');
+      await page.waitForSelector('.start[data-side="eventyr"] .sti-stop.naeste', { timeout: 15000 });
+      const knapper = await page.locator('.sti-stop').all();
+      assert.ok(knapper.length >= 6, `mindst 6 baner med fjender: ${knapper.length}`);
+      // en ny spiller: kun den første bane er åben, resten har en lås, og ridderen står ved den første
+      assert.equal(await page.locator('.sti-stop.laast').count(), knapper.length - 1);
+      assert.equal(await page.locator('[data-knap="bane-skoven-1-vaelt-borgen"].naeste .sti-ridder').count(), 1);
+      await store();
+      await screenshot(page, 'start-sti-ny-ipad');
+      // en låst bane åbner ikke
       await trykKnap(page, f, 'bane-oe-vaelt-borgen');
-      assert.equal(await page.locator('.start').count(), 1);
-      // sværhedsgraden huskes
-      await trykKnap(page, f, 'svaerhed-let');
+      assert.equal(await page.locator('.start[data-side="eventyr"]').count(), 1);
+      // banen: målet og tre modstandere, den lette er fremhævet, og ingen medaljer endnu
       await trykKnap(page, f, 'bane-skoven-1-vaelt-borgen');
+      await page.waitForSelector('.start[data-side="bane"]', { timeout: 15000 });
+      assert.equal(await page.locator('[data-knap="maal"] img[src*="fjendeborg"]').count(), 1, 'målet er den røde borg');
+      assert.equal(await page.locator('[data-knap="spil-let"].on').count(), 1);
+      assert.equal(await page.locator('.modstander-medalje.vundet').count(), 0);
+      assert.equal(await page.locator('[data-knap="spil-svaer"] img[src*="kaempetrold"]').count(), 1, 'svær har en kæmpetrold');
+      await store();
+      await screenshot(page, 'start-modstander-ny-ipad');
+      // sværhedsgraden huskes
+      await trykKnap(page, f, 'spil-let');
       await page.waitForSelector('body[data-spil="skoven-1-vaelt-borgen"]', { timeout: 15000 });
       assert.equal(await page.locator('.start').count(), 0, 'startskærmen er væk');
       const gemt = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:fremskridt')));
@@ -78,24 +96,34 @@ describe('startskærmen', () => {
     }
   });
 
-  it('stjerner åbner den næste bane, og SPIL starter det valgte kort', async () => {
+  it('vundne baner har medaljer, den næste bane åbner, og den næste modstander er fremhævet', async () => {
     const s = await open(browser, 'ipad', '/?kort=proeve');
     try {
       await s.page.evaluate(() =>
         localStorage.setItem('stjaer:aos:gaest:fremskridt', JSON.stringify({ stjerner: { 'skoven-1-vaelt-borgen': 3, 'skoven-2-hold-stand': 1 }, svaerhed: 'normal' })),
       );
       await s.page.goto(s.page.url().replace('?kort=proeve', ''));
-      await s.page.waitForSelector('.start', { timeout: 15000 });
-      const stjerner = await s.page.locator('[data-knap="bane-skoven-1-vaelt-borgen"]').getAttribute('data-stjerner');
-      assert.equal(stjerner, '3');
+      const f = await fingre(s.page);
+      await trykKnap(s.page, f, 'eventyr');
+      await s.page.waitForSelector('.start[data-side="eventyr"] .sti-stop.naeste', { timeout: 15000 });
+      assert.equal(await s.page.locator('[data-knap="bane-skoven-1-vaelt-borgen"]').getAttribute('data-stjerner'), '3');
+      assert.equal(await s.page.locator('[data-knap="bane-skoven-1-vaelt-borgen"] img[src*="medalje-guld"]').count(), 1, 'guld for svær');
+      assert.equal(await s.page.locator('[data-knap="bane-skoven-2-hold-stand"] img[src*="medalje-bronze"]').count(), 1, 'bronze for let');
       assert.equal(await s.page.locator('[data-knap="bane-flod-hold-stand"].laast').count(), 0, 'floden er åben');
       assert.equal(await s.page.locator('[data-knap="bane-vulkan-vaelt-borgen"].laast').count(), 1, 'vulkanen er låst');
-      // den første bane uden stjerner er valgt
-      assert.equal(await s.page.locator('[data-knap="bane-flod-hold-stand"].on').count(), 1);
-      await screenshot(s.page, 'start-stjerner-ipad');
-      const f = await fingre(s.page);
-      await trykKnap(s.page, f, 'spil');
-      await s.page.waitForSelector('body[data-spil="flod-hold-stand"]', { timeout: 15000 });
+      // ridderen står ved den første bane uden medalje
+      assert.equal(await s.page.locator('[data-knap="bane-flod-hold-stand"].naeste').count(), 1);
+      await screenshot(s.page, 'start-sti-medaljer-ipad');
+      // på en bane vundet på let er bronzen vundet, og normal er den næste
+      await trykKnap(s.page, f, 'bane-skoven-2-hold-stand');
+      await s.page.waitForSelector('.start[data-side="bane"]', { timeout: 15000 });
+      assert.equal(await s.page.locator('[data-knap="maal"] img[src*="fjendeport"]').count(), 1, 'hold stand ved fjendeporten');
+      assert.equal(await s.page.locator('[data-knap="spil-let"] .modstander-medalje.vundet').count(), 1);
+      assert.equal(await s.page.locator('.modstander-medalje.vundet').count(), 1);
+      assert.equal(await s.page.locator('[data-knap="spil-normal"].on').count(), 1);
+      await screenshot(s.page, 'start-modstander-bronze-ipad');
+      await trykKnap(s.page, f, 'spil-normal');
+      await s.page.waitForSelector('body[data-spil="skoven-2-hold-stand"]', { timeout: 15000 });
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();

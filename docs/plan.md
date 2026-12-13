@@ -279,3 +279,14 @@ Går forud for teksten ovenfor, hvor de to er uenige.
 - Arbejderne går selv i gang som i Borgvogterne: de tre fra start henter træ, guld og træ, en ny arbejder tager det, færrest henter, og efter et byggeri går arbejderen tilbage til sit arbejde.
 - Et tryk på en arbejder åbner byggemenuen. Byg-knappen i hjørnet er der stadig som genvej.
 - De tre huskebokse (gruppeknapper) er fjernet. Børnene forstod dem ikke. ALLE-knappen er der stadig.
+
+### 13. december 2026 (en mere overskuelig forside)
+
+Børnene forstod hverken de 1-3 stjerner eller de forskellige slags baner. Martin sagde go 13/12 til et forslag med tre trin, der hver stiller ét spørgsmål:
+
+- **Forsiden:** fem store billedkort: eventyret (spillets baner), byg frit (sandkassen, tegnet som en glad by med dyr og uden riddere), mine baner (et banekort med penslen), alles baner og albummet. FORTSÆT er en grøn play på eventyret.
+- **Eventyret** er en sti, hvor banerne ligger i rækkefølge. Ridderen står ved den næste bane, og låste baner er grå med hængelås.
+- **Banen:** billedet, målet som stort billede (den røde borg eller fjendeporten) og tre modstandere: én fjenderidder (let), to (normal), riddere med en kæmpetrold (svær). Et tryk på en modstander starter banen.
+- Stjernerne er væk. Det, man har vundet, er medaljer: bronze (let), sølv (normal), guld (svær). De bygger på de gemte stjerner, så intet fremskridt går tabt.
+- Ret, smid ud og del en egen bane ligger på banens side. Tilbage-pilen går ét trin tilbage (banen, listen, forsiden, bykortet).
+

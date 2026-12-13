@@ -1,7 +1,7 @@
-// Spillet på en telefon: startskærmen og selve spillet på højkant og på langs. Editoren er skjult på telefon.
+// Spillet på en telefon: forsiden, stien, modstanderne og selve spillet på højkant og på langs. Editoren er skjult på telefon.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { fingre, launch, open, screenshot, trykPaaKnap } from './helpers.mjs';
+import { fingre, launch, open, screenshot, spilBane, trykPaaKnap } from './helpers.mjs';
 
 let browser;
 before(async () => (browser = await launch()));
@@ -16,8 +16,8 @@ async function knapperPaaSkaermen(page, vaelger) {
     const b = await k.boundingBox();
     const navn = await k.getAttribute('data-knap');
     assert.ok(b.width >= 63.5 && b.height >= 63.5, `${navn}: ${b.width} x ${b.height}`);
-    // Banekortene må rulle i deres liste. Alle andre knapper skal kunne ses hele.
-    if (navn?.startsWith('bane-') && (await k.evaluate((e) => e.classList.contains('start-kort')))) continue;
+    // Banekortene og stiens baner må rulle i deres liste. Alle andre knapper skal kunne ses hele.
+    if (navn?.startsWith('bane-') && (await k.evaluate((e) => e.classList.contains('start-kort') || e.classList.contains('sti-stop')))) continue;
     assert.ok(b.x >= -0.5 && b.x + b.width <= vp.width + 0.5, `${navn} er inde på skærmen i bredden (${b.x}, ${b.width})`);
     assert.ok(b.y >= -0.5 && b.y + b.height <= vp.height + 0.5, `${navn} er inde på skærmen i højden (${b.y}, ${b.height})`);
   }
@@ -28,22 +28,31 @@ const overlapper = (a, b) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 
 
 for (const size of ['hoejkant', 'hoejkantStor', 'telefon']) {
   describe(`telefon (${size})`, () => {
-    it('startskærmen passer, kortene viser stjernerne, og der er ingen editor', async () => {
+    it('forsiden, stien og modstanderne passer, og der er ingen editor', async () => {
       const { context, page, errors } = await open(browser, size, '/');
       try {
-        await page.waitForSelector('.start [data-knap="spil"]', { timeout: 15000 });
+        await page.waitForSelector('.start [data-knap="eventyr"]', { timeout: 15000 });
         await page.waitForTimeout(300);
         await knapperPaaSkaermen(page, '.start');
-        assert.equal(await page.locator('[data-knap="editor"]').count(), 0, 'ingen pensel');
-        assert.equal(await page.locator('[data-knap="fane-boern"]').count(), 0, 'ingen fane med egne baner');
-        // Siden ruller ikke sidelæns, og det første kort viser hele sig selv med stjernerne.
+        assert.equal(await page.locator('[data-knap="mine"]').count(), 0, 'ingen mine baner (editoren)');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ingen vandret rulning');
-        const kort = await page.locator('.start-kort').first().boundingBox();
-        const stjerner = await page.locator('.start-kort').first().locator('.start-stjerner').boundingBox();
-        assert.ok(stjerner.y + stjerner.height <= kort.y + kort.height + 0.5, 'stjernerne er inde i kortet');
-        const gitter = await page.locator('.start-gitter').boundingBox();
-        assert.ok(kort.y + kort.height <= gitter.y + gitter.height + 0.5, 'det første kort kan ses helt');
         await screenshot(page, `start-${size}`);
+        const f = await fingre(page);
+        await trykPaaKnap(page, f, 'eventyr');
+        await page.waitForSelector('.start[data-side="eventyr"] .sti-stop.naeste', { timeout: 15000 });
+        await page.waitForTimeout(300);
+        await knapperPaaSkaermen(page, '.start');
+        // Den næste bane kan ses hele på stien.
+        const vp = page.viewportSize();
+        const naeste = await page.locator('.sti-stop.naeste').boundingBox();
+        assert.ok(naeste.y >= 0 && naeste.y + naeste.height <= vp.height + 0.5, 'den næste bane kan ses');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'ingen vandret rulning på stien');
+        await screenshot(page, `sti-${size}`);
+        await trykPaaKnap(page, f, 'bane-skoven-1-vaelt-borgen');
+        await page.waitForSelector('.start[data-side="bane"]', { timeout: 15000 });
+        await knapperPaaSkaermen(page, '.start');
+        assert.equal(await page.locator('[data-knap="ret-bane"]').count(), 0, 'ingen pensel');
+        await screenshot(page, `modstander-${size}`);
         assert.deepEqual(errors, []);
       } finally {
         await context.close();
@@ -54,8 +63,7 @@ for (const size of ['hoejkant', 'hoejkantStor', 'telefon']) {
       const { context, page, errors } = await open(browser, size, '/');
       try {
         const f = await fingre(page);
-        await page.waitForSelector('.start [data-knap="spil"]', { timeout: 15000 });
-        await trykPaaKnap(page, f, 'spil');
+        await spilBane(page, f, 'skoven-1-vaelt-borgen');
         await page.waitForSelector('body[data-spil]', { timeout: 15000 });
         await page.waitForTimeout(500);
         await knapperPaaSkaermen(page, '.hud');

@@ -10,12 +10,13 @@ after(async () => browser?.close());
 const ed = (page) => page.evaluate(() => window.aos.editor());
 const vent = (page, ms = 250) => page.waitForTimeout(ms);
 
-/** Åbn editoren fra startskærmen med penslen. */
+/** Åbn editoren fra forsiden: mine baner og kortet med penslen. */
 async function editor(size) {
   const s = await open(browser, size, '/');
-  await s.page.waitForSelector('.start [data-knap="editor"]', { timeout: 15000 });
+  await s.page.waitForSelector('.start [data-knap="mine"]', { timeout: 15000 });
   const f = await fingre(s.page);
-  await trykPaaKnap(s.page, f, 'editor');
+  await trykPaaKnap(s.page, f, 'mine');
+  await trykPaaKnap(s.page, f, 'ny-bane');
   await s.page.waitForFunction(() => window.aos.editor() && document.querySelector('.editor'), null, { timeout: 15000 });
   await vent(s.page, 600);
   return { ...s, f };
@@ -153,13 +154,16 @@ describe('baneeditoren', () => {
       const liste = await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:egne-baner')));
       assert.equal(liste.length, 1);
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
+      await page.waitForSelector('.start[data-side="mine"]', { timeout: 15000 });
       const navn = `bane-egen-${liste[0].id}`;
       assert.equal(await page.locator(`[data-knap="${navn}"]`).count(), 1);
       assert.equal(await page.locator('.start-titel img').count(), 3);
       await screenshot(page, 'boernenes-baner-ipad');
-      // det valgte kort starter med et tryk mere
+      // banen og en modstander starter den
       await trykPaaKnap(page, f, navn);
+      await page.waitForSelector('.start[data-side="bane"] [data-knap="ret-bane"]', { timeout: 15000 });
+      await screenshot(page, 'boernenes-bane-modstander-ipad');
+      await trykPaaKnap(page, f, 'spil-normal');
       await page.waitForSelector(`body[data-spil="egen-${liste[0].id}"]`, { timeout: 15000 });
       assert.deepEqual(errors, []);
     } finally {
@@ -172,15 +176,21 @@ describe('baneeditoren', () => {
     try {
       await trykPaaKnap(page, f, 'gem');
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
+      const forste = async () => {
+        await page.waitForSelector('.start[data-side="mine"] [data-knap^="bane-egen-"]', { timeout: 15000 });
+        await trykPaaKnap(page, f, await page.locator('[data-knap^="bane-egen-"]').first().getAttribute('data-knap'));
+      };
+      await forste();
       await trykPaaKnap(page, f, 'ret-bane');
       await page.waitForFunction(() => window.aos.editor(), null, { timeout: 15000 });
       await trykPaaKnap(page, f, 'tilbage');
-      await page.waitForSelector('.start[data-fane="boern"]', { timeout: 15000 });
+      await forste();
       await trykPaaKnap(page, f, 'slet-bane');
       assert.equal(await page.locator('.start-slet.klar').count(), 1, 'første tryk: skraldespanden er klar');
       await trykPaaKnap(page, f, 'slet-bane');
-      assert.equal(await page.locator('[data-knap="ny-bane"]').count(), 1, 'ingen baner tilbage');
+      await page.waitForSelector('.start[data-side="mine"]', { timeout: 5000 });
+      assert.equal(await page.locator('[data-knap^="bane-egen-"]').count(), 0, 'ingen baner tilbage');
+      assert.equal(await page.locator('[data-knap="ny-bane"]').count(), 1, 'kortet med penslen er der');
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('stjaer:aos:gaest:egne-baner'))), []);
       assert.deepEqual(errors, []);
     } finally {
@@ -188,13 +198,12 @@ describe('baneeditoren', () => {
     }
   });
 
-  it('er skjult på telefonens startskærm, men ?editor=1 åbner den stadig', async () => {
+  it('er skjult på telefonens forside, men ?editor=1 åbner den stadig', async () => {
     const s = await open(browser, 'telefon', '/');
     try {
       await s.page.waitForSelector('.start [data-knap="album"]', { timeout: 15000 });
-      assert.equal(await s.page.locator('[data-knap="editor"]').count(), 0, 'ingen pensel');
-      assert.equal(await s.page.locator('[data-knap="fane-boern"]').count(), 0, 'ingen fane med egne baner');
-      assert.equal(await s.page.locator('[data-knap="fane-alle"]').count(), 1, 'de fælles baner er der');
+      assert.equal(await s.page.locator('[data-knap="mine"]').count(), 0, 'ingen mine baner med penslen');
+      assert.equal(await s.page.locator('[data-knap="alle"]').count(), 1, 'de fælles baner er der');
       await s.page.goto(new URL('./?editor=1', s.page.url()).href);
       await s.page.waitForFunction(() => window.aos.editor() && document.querySelector('.editor'), null, { timeout: 15000 });
       await storeKnapperUdenTekst(s.page);
