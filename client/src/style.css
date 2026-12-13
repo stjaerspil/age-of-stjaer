@@ -1740,3 +1740,64 @@ img.fig {
     top: calc(84px + env(safe-area-inset-top, 0px));
   }
 }
+
+/* Trappen i byggemenuen: det næste trin er gråt med lås, og foran står nøglen (den bygning, der åbner det). */
+.bt.laast {
+  background: #d9dde3;
+  border-color: #d9dde3;
+  box-shadow: none;
+}
+.bt.laast .pic-boks,
+.bt.laast .pris {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.bt img.laas {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 34px;
+  height: 34px;
+}
+.byg-noegle {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 124px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.8);
+}
+.byg-noegle .bygpic {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+.byg-noegle .laas {
+  width: 30px;
+  height: 30px;
+}
+/* Lige åbnet og ikke prøvet endnu: gul kant og en stjerne. */
+.bt .ny-stjerne {
+  display: none;
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 32px;
+  height: 32px;
+}
+.bt.ny {
+  border-color: var(--gul);
+  animation: ny-knap 0.9s ease-in-out 3;
+}
+.bt.ny .ny-stjerne {
+  display: block;
+}
+@keyframes ny-knap {
+  50% {
+    transform: scale(1.08);
+  }
+}

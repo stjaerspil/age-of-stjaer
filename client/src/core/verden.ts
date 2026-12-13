@@ -145,6 +145,8 @@ export interface Tilstand {
   resultat: Resultat;
   /** Banetypens egen tilstand. */
   banetype: Record<string, unknown>;
+  /** Trappen (trappe.ts): de bygninger, hvert hold har bygget færdig i dette spil. Mangler i gamle gemte spil. */
+  aabnet?: string[][];
 }
 
 export interface Valg {
@@ -1208,6 +1210,8 @@ export class Verden {
       b.liv = Math.min(b.maksLiv, b.liv + skridt * b.maksLiv * 0.9);
       if (b.fremdrift >= 1) {
         b.faerdig = true;
+        const aabnet = ((this.t.aabnet ??= [])[b.hold] ??= []);
+        if (!aabnet.includes(b.navn)) aabnet.push(b.navn);
         this.haendelse({ t: 'bygget', id: b.id, navn: b.navn, hold: b.hold });
       }
       return;

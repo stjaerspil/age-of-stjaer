@@ -23,7 +23,7 @@ describe('byggeri med fingeren på iPad', () => {
     try {
       await trykPaaKnap(page, f, 'byg');
       const knapper = await page.locator('[data-knap^="byg-"]:visible').all();
-      assert.ok(knapper.length >= 6, 'hus, kaserne, mølle, mur, tårn, voldgrav og tilbage');
+      assert.ok(knapper.length >= 6, 'hus, kaserne, mur, tårn, det låste trin og tilbage');
       for (const k of knapper) {
         const b = await k.boundingBox();
         assert.ok(b.width >= 64 && b.height >= 64);
@@ -118,6 +118,8 @@ describe('byggeri med fingeren på iPad', () => {
   it('en voldgrav trækkes på samme måde, og en bygning kan fjernes med skraldespanden', async () => {
     const { context, page, f, errors, borg } = await bane('ipad', 'skoven-sandkasse');
     try {
+      // Trappen: voldgraven åbner, når kasernen står.
+      await page.evaluate(([k, r]) => window.aos.saet('kaserne', 0, k, r), [borg.kol - 4, borg.raek + 4]);
       await trykPaaKnap(page, f, 'byg');
       await trykPaaKnap(page, f, 'byg-voldgrav');
       const a = await ternPunkt(page, borg.kol + 5, borg.raek - 2);

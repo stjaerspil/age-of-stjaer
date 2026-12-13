@@ -6,6 +6,7 @@
 import Phaser from 'phaser';
 import { SPILLER, type Resultat } from '../core/indhold';
 import { stjernerFor } from '../core/fremskridt';
+import { aabnede, byggemenu, erAabnet } from '../core/trappe';
 import { TRIN, type Bygning, type Verden } from '../core/verden';
 import type { KortScene } from '../render/KortScene';
 import { tileToScreen, TILE_H } from '../render/iso';
@@ -76,6 +77,7 @@ export class Spil {
     // Banens egne figurer (arbejderne fra start) er ikke lavet af barnet: de tæller ikke i albummet.
     for (const h of v.tagHaendelser()) if (h.t !== 'lavet') v.haendelse(h);
     this.styring = new Styring(v);
+    this.tjekTrappe();
     this.lag = new SpilLag(scene, v);
     this.hud = new Hud(stage, {
       pause: () => this.saetPause(!this.pause),
@@ -147,8 +149,41 @@ export class Spil {
     if (!this.sagt.has(navn) && lyd.sig(navn)) this.sagt.add(navn);
   }
 
+  /** Trappen: det, der var åbnet sidst, og det, der er åbnet siden og ikke er prøvet endnu (de knapper får en stjerne). */
+  private aabnet: Set<string> | null = null;
+  private readonly nye = new Set<string>();
+
+  /** Er et nyt trin åbnet? Så lyder der en fanfare, og de nye knapper får en stjerne. */
+  private tjekTrappe(): void {
+    const nu = new Set(aabnede(this.v, SPILLER));
+    const foer = this.aabnet;
+    this.aabnet = nu;
+    if (!foer) return;
+    const friske = [...nu].filter((n) => !foer.has(n));
+    for (const n of friske) this.nye.add(n);
+    if (friske.length > 0) lyd.spil('ny');
+  }
+
+  /** Byggemenuens knapper: de åbne, og det næste trin med lås. */
+  private bygMenu(): Pick<HudData['byg'], 'bygninger' | 'noegle'> {
+    const m = byggemenu(this.v, SPILLER);
+    return {
+      noegle: m.noegle,
+      bygninger: m.punkter.map((p) => ({ navn: p.navn, pris: p.pris, kanBetale: this.v.kanBetale(SPILLER, p.pris), laast: p.laast, ny: this.nye.has(p.navn) })),
+    };
+  }
+
   private vaelgByg(navn: string): void {
     if (this.bygValgt !== navn) this.sigFoersteGang(navn);
+    if (!erAabnet(this.v, SPILLER, navn)) {
+      // Låst: navnet siges, og nøglebygningens knap hopper, så barnet ser, hvad der skal bygges først.
+      lyd.forkert();
+      const noegle = this.v.katalog.bygninger.get(navn)?.kraever;
+      if (noegle) this.hud.ryst(`byg-${noegle}`);
+      this.hud.ryst('byg-noegle');
+      return;
+    }
+    this.nye.delete(navn);
     if (this.bygValgt === navn) {
       this.fravaelgByg();
       return;
@@ -341,6 +376,7 @@ export class Spil {
     for (const h of this.v.tagHaendelser()) {
       const l = lydFor(h, this.v);
       if (l) lyd.spil(l);
+      if (h.t === 'bygget' && h.hold === SPILLER) this.tjekTrappe();
       if (h.t === 'lavet' && h.hold === SPILLER && this.valg.lavet?.(h.navn)) visNyIAlbum(this.hud.rod, h.navn);
       if (h.t === 'tomt') this.scene.tegnTernIgen(h.kol, h.raek);
       else if (h.t === 'slut') this.visSlut(h.resultat);
@@ -401,11 +437,7 @@ export class Spil {
       byg: {
         aaben: this.bygAaben,
         valgt: this.bygValgt,
-        bygninger: [...v.katalog.bygninger.values()]
-          .filter((d) => d.kanBygges && d.kunHold !== 'fjende')
-          // de billige grundting (mur, voldgrav, hus) først, de store og dyre sidst, så de vigtigste altid kan ses
-          .sort((a, b) => a.pris.trae + a.pris.guld - (b.pris.trae + b.pris.guld) || a.navn.localeCompare(b.navn))
-          .map((d) => ({ navn: d.navn, pris: d.pris, kanBetale: v.kanBetale(SPILLER, d.pris) })),
+        ...this.bygMenu(),
       },
       kanFjernes: !this.bygAaben && st.kanFjernes(),
     };

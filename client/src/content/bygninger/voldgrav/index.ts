@@ -8,6 +8,7 @@ const voldgrav: BygningsData = {
   pris: { trae: 0, guld: 5 },
   byggetid: 2,
   kanBygges: true,
+  kraever: 'kaserne',
   traekkes: true,
   lyd: 'plask',
   evner: { port: {} },

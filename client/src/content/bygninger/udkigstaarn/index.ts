@@ -8,6 +8,7 @@ const udkigstaarn: BygningsData = {
   pris: { trae: 80, guld: 20 },
   byggetid: 10,
   kanBygges: true,
+  kraever: 'moelle',
   evner: { vagt: { raekkevidde: 8, kald: 6, pause: 12 } },
 };
 export default udkigstaarn;
